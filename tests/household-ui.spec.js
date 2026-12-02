@@ -139,3 +139,32 @@ test('Re-completing an older chore preserves its already-completed successor',as
 test('Event options expand for keyboard validation and dialogs keep focus',async({page})=>{
  await local(page);await go(page,'Calendar');await page.click('#createBtn');await expect(page.locator('#eventTitle')).toBeFocused();await expect(page.locator('#eventMore')).not.toHaveAttribute('open','');await page.fill('#eventTitle','A quiet evening');await page.locator('#eventMore summary').click();await page.selectOption('#eventRepeat','weekly');await page.fill('#eventRepeatCount','0');await page.locator('#eventMore summary').click();await page.click('#saveEventBtn');await expect(page.locator('#eventMore')).toHaveAttribute('open','');await expect(page.locator('#eventRepeatCount')).toBeFocused();await page.keyboard.press('Escape');await expect(page.locator('#eventDialog')).not.toBeVisible();
 });
+
+test('Food logs can be corrected, repeated on another day, and restored after removal',async({page})=>{
+ await local(page);await go(page,'Meals');
+ await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();await page.click('#logRecipeBtn');
+ await page.locator('[data-edit-macro]').click();await page.fill('#macroEntryServings','2');await page.fill('#macroEntryDate','2026-09-14');await page.click('#macroEntrySave');
+ await expect(page.locator('#macroDate')).toHaveValue('2026-09-14');await expect(page.locator('#macroLogList')).toContainText('30 g protein');
+ await page.click('#macroDayToday');await expect(page.locator('#macroLogCount')).toHaveText('');
+ await page.locator('.macro-recent summary').click();await page.locator('[data-repeat-macro]').click();
+ await expect(page.locator('#macroEntryDate')).toHaveValue(day);await page.fill('#macroEntryServings','0.5');await page.click('#macroEntrySave');
+ await expect(page.locator('#macroLogList')).toContainText('7.5 g protein');
+ await page.locator('[data-delete-macro]').click();await expect(page.locator('#macroLogCount')).toHaveText('');await page.click('#undoMacroDelete');
+ await expect(page.locator('#macroLogCount')).toHaveText('1 logged');await page.reload();
+ const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')));expect(logs).toHaveLength(2);
+ expect(logs.find(row=>row.date===day).macros).toEqual({protein:7.5,carbs:1.5,fat:6});
+ await go(page,'Home');await expect(page.locator('#homeMacroSummary')).toContainText('7.5');await expect(page.locator('#homeWorkoutSummary')).toContainText('Set up workouts');
+ await page.setViewportSize({width:390,height:844});await go(page,'Meals');await page.locator('[data-meal-jump=recipesPanel]').click();
+ await expect(page.locator('#recipesPanel')).toBeFocused();await expect(page.locator('#recipesPanel h2')).toBeInViewport();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('Assigned to me uses the Hearth member and refresh preserves unfinished setup fields',async({page})=>{
+ const store=sharedStore([{id:id(),kind:'tasks',name:'My errand',assignedTo:'owner@example.com',done:false},{id:id(),kind:'tasks',name:'Their errand',assignedTo:'partner@example.com',done:false}]);
+ await sharedSetup(page,store);await go(page,'Tasks');await page.selectOption('#taskFilter','mine');
+ await expect(page.locator('#taskList')).toContainText('My errand');await expect(page.locator('#taskList')).not.toContainText('Their errand');
+ await go(page,'Meals');await page.fill('#macroTargetProtein','77');await page.clock.fastForward(16000);await expect(page.locator('#macroTargetProtein')).toHaveValue('77');
+ await go(page,'Workouts');await page.check('#workoutEquipment input[value=bands]');await page.fill('#workoutNotes','Avoid overhead movements');
+ await page.clock.fastForward(16000);await expect(page.locator('#workoutNotes')).toHaveValue('Avoid overhead movements');await expect(page.locator('#workoutEquipment input[value=bands]')).toBeChecked();
+ await expect(page.locator('#workoutProfileStatus')).toContainText('Unsaved');
+});

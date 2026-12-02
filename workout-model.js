@@ -1,3 +1,4 @@
+import {isDateKey} from './calendar-model.js';
 // A small, inspectable exercise library. Restrictions describe movements to avoid,
 // not diagnoses or claims that an exercise is safe for a particular injury.
 export const EQUIPMENT = [
@@ -56,7 +57,7 @@ export const EXERCISES = [
   {id:'seated-row-machine',name:'Seated row machine',pattern:'pull',requires:['machines'],avoid:['shoulder','wrist'],reps:'8–12',cue:'Pull toward your ribs without jerking.'},
   {id:'cable-row',name:'Seated cable row',pattern:'pull',requires:['cable'],avoid:['shoulder','wrist'],reps:'8–12',cue:'Keep the torso still as you pull.'},
   {id:'dead-bug',name:'Dead bug',pattern:'core',requires:['bodyweight'],avoid:['back','hip'],reps:'8–12 / side',cue:'Keep your lower back comfortable against the floor.'},
-  {id:'side-plank',name:'Side plank',pattern:'core',requires:['bodyweight'],avoid:['shoulder','wrist','back'],reps:'20–30 sec / side',cue:'Use your forearm and hold only while comfortable.'},
+  {id:'side-plank',name:'Side plank',pattern:'core',measure:'seconds',requires:['bodyweight'],avoid:['shoulder','wrist','back'],reps:'20–30 sec / side',cue:'Use your forearm and hold only while comfortable.'},
   {id:'bird-dog',name:'Bird dog',pattern:'core',requires:['bodyweight'],avoid:['wrist','shoulder','back','knee'],reps:'8–12 / side',cue:'Move one arm and opposite leg slowly.'},
   {id:'pallof-press-band',name:'Band Pallof press',pattern:'core',requires:['bands'],avoid:['shoulder','wrist','back'],reps:'8–12 / side',cue:'Press away from your chest without twisting.'},
   {id:'pallof-press-cable',name:'Cable Pallof press',pattern:'core',requires:['cable'],avoid:['shoulder','wrist','back'],reps:'8–12 / side',cue:'Keep the resistance light and torso steady.'},
@@ -91,9 +92,9 @@ export function effectiveLimitations(profile){const p=normalizeProfile(profile);
 
 export function normalizeSessions(value=[]){
  if(!Array.isArray(value))return [];
- return value.filter(s=>s&&typeof s==='object'&&/^\d{4}-\d{2}-\d{2}$/.test(s.date)&&Array.isArray(s.entries)).map(s=>({
+ return value.filter(s=>s&&typeof s==='object'&&isDateKey(s.date)&&Array.isArray(s.entries)).map(s=>({
   id:String(s.id||''),date:s.date,recordedAt:String(s.recordedAt||''),
-  entries:s.entries.filter(e=>e&&(getExercise(e.exerciseId)||e.exerciseId==='custom'&&String(e.name||'').trim())&&Array.isArray(e.sets)).map(e=>({exerciseId:e.exerciseId,...(e.exerciseId==='custom'?{name:String(e.name).trim().slice(0,80),pattern:patternIds.has(e.pattern)?e.pattern:'core'}:{}),sets:e.sets.filter(set=>Number.isFinite(Number(set.reps))&&Number(set.reps)>0&&Number.isFinite(Number(set.effort))&&Number(set.effort)>=1&&Number(set.effort)<=10).map(set=>({reps:clamp(Number(set.reps),1,200),effort:clamp(Number(set.effort),1,10),load:Number.isFinite(Number(set.load))&&Number(set.load)>=0?Math.min(Number(set.load),10000):0}))})).filter(e=>e.sets.length)
+  entries:s.entries.filter(e=>e&&(getExercise(e.exerciseId)||e.exerciseId==='custom'&&String(e.name||'').trim())&&Array.isArray(e.sets)).map(e=>({exerciseId:e.exerciseId,...(e.exerciseId==='custom'?{name:String(e.name).trim().slice(0,80),pattern:patternIds.has(e.pattern)?e.pattern:'core'}:{}),sets:e.sets.filter(set=>set&&Number.isInteger(Number(set.reps))&&Number(set.reps)>0&&Number.isFinite(Number(set.effort))&&Number(set.effort)>=1&&Number(set.effort)<=10).map(set=>({reps:clamp(Number(set.reps),1,getExercise(e.exerciseId)?.measure==='seconds'?3600:200),...(getExercise(e.exerciseId)?.measure==='seconds'?{unit:'seconds'}:{}),effort:clamp(Number(set.effort),1,10),load:Number.isFinite(Number(set.load))&&Number(set.load)>=0?Math.min(Number(set.load),10000):0}))})).filter(e=>e.sets.length)
  })).filter(s=>s.entries.length).sort((a,b)=>b.date.localeCompare(a.date)||b.recordedAt.localeCompare(a.recordedAt)).slice(0,200);
 }
 
@@ -135,14 +136,14 @@ export function recommendWorkout(profile,sessions,date){
 }
 
 export function recommendSchedule(profile,sessions,startDate){
- const p=normalizeProfile(profile),actual=normalizeSessions(sessions),planned=[],days=[];
+ const p=normalizeProfile(profile),actual=normalizeSessions(sessions).filter(s=>s.date<=startDate),planned=[],days=[];
  for(let offset=0;offset<7;offset++){
   const date=addDay(startDate,offset),weekday=new Date(`${date}T12:00:00`).getDay(),done=actual.filter(s=>s.date===date);
   if(done.length){days.push({date,type:'done',sessions:done});continue;}
   if(!p.availableDays.includes(weekday)){days.push({date,type:'unavailable'});continue;}
   const recent=actual.filter(s=>s.date<date&&s.date>=addDay(date,-6));
   const recentPlanned=planned.filter(d=>d<date&&d>=addDay(date,-6));
-  if(recent.length+recentPlanned.length>=p.days){days.push({date,type:'recovery',reason:'Your recent sessions meet this week’s target.'});continue;}
+  if(new Set(recent.map(s=>s.date)).size+recentPlanned.length>=p.days){days.push({date,type:'recovery',reason:'Your recent training days meet this week’s target.'});continue;}
   const last=[...actual.map(s=>s.date),...planned].filter(d=>d<date).sort().at(-1);
   const hard=last&&actual.some(s=>s.date===last)&&averageEffort(actual,last,last)>=8.5;
   const gap=p.days===2?3:2;

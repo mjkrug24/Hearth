@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeMacros,recipeMacros,dayMacros,remainingMacros,mealFit} from '../nutrition.js';
+import {normalizeMacros,normalizeMacroLogs,recipeMacros,dayMacros,remainingMacros,mealFit} from '../nutrition.js';
 
 const targets={protein:100,carbs:100,fat:40};
 
@@ -51,4 +51,10 @@ test('meal fit gives no target-based recommendation without targets or nutrition
  assert.equal(mealFit(meal,null,{protein:0,carbs:0,fat:0}),null);
  assert.equal(mealFit({},targets,{protein:0,carbs:0,fat:0}),null);
  assert.deepEqual(mealFit(meal,targets,targets),{score:0,reason:'Daily targets reached'});
+});
+
+test('invalid cached food logs cannot poison daily totals or crash rendering',()=>{
+ const valid={id:'food',date:'2026-12-02',name:'Lunch',macros:{protein:30,carbs:40,fat:10}};
+ assert.deepEqual(normalizeMacroLogs([null,{},valid,{...valid,id:'bad-date',date:'2026-02-30'},{...valid,id:'bad-macros',macros:{protein:Infinity,carbs:2,fat:3}}]),[valid]);
+ assert.deepEqual(dayMacros([null,{date:valid.date,macros:{protein:Infinity,carbs:-1}},valid],valid.date),valid.macros);
 });

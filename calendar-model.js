@@ -1,5 +1,6 @@
 export const pad = n => String(n).padStart(2, '0');
 export const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+export const isDateKey = value => {if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T12:00:00Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;};
 export const parseDay = s => new Date(s + 'T00:00:00');
 export const addDays = (d,n) => { const copy=new Date(d); copy.setDate(copy.getDate()+n); return copy; };
 export const clock = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;

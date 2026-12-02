@@ -30,3 +30,22 @@ test('workout setup and completed set change the next schedule',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('workout logging shows previous sets, supports timed holds, and rejects future completion',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-02T16:00:00Z')});
+ await page.addInitScript(()=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-workouts-device',JSON.stringify({profile:{equipment:['bands'],days:3},sessions:[{id:'previous',date:'2026-12-01',entries:[{exerciseId:'band-row',sets:[{reps:12,effort:8,load:25}]}]}]}));});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{connected:false,configured:false}}));
+ await page.goto('/');await page.locator('[data-app=workouts]').click();await page.click('#workoutLogToday');
+ await page.selectOption('#workoutAddExercise','band-row');await page.click('#workoutAddExerciseBtn');
+ await expect(page.locator('.workout-previous')).toContainText('12 reps at 25 lb');
+ await page.locator('.workout-reps').first().fill('10');await page.locator('.workout-effort').first().selectOption('7');
+ await page.fill('#workoutDate','2026-12-03');await page.locator('#workoutSessionForm button[type=submit]').click();
+ expect(await page.locator('#workoutDate').evaluate(input=>input.validity.rangeOverflow)).toBe(true);await expect(page.locator('#workoutDialog')).toBeVisible();
+ await page.fill('#workoutDate','2026-12-02');await page.locator('#workoutSessionForm button[type=submit]').click();
+ await page.click('#workoutLogToday');await page.selectOption('#workoutAddExercise','side-plank');await page.click('#workoutAddExerciseBtn');
+ await page.getByLabel('Seconds for Side plank set 1',{exact:true}).fill('30');await page.locator('.workout-effort').first().selectOption('7');await page.locator('#workoutSessionForm button[type=submit]').click();
+ await expect(page.locator('#workoutPlanSummary')).toContainText('2 training days');
+ const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-workouts-device')).sessions);
+ expect(logs).toHaveLength(3);expect(logs.flatMap(s=>s.entries).find(e=>e.exerciseId==='side-plank').sets[0]).toMatchObject({reps:30,unit:'seconds'});
+ await page.locator('[data-workout-start]').first().click();await expect(page.locator('#workoutDate')).toHaveValue('2026-12-02');
+});

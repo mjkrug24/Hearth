@@ -38,3 +38,17 @@ test('custom completed movements count toward schedule and history stays bounded
  const many=Array.from({length:220},(_,index)=>({...session('2026-12-02',7),id:String(index)}));
  assert.equal(normalizeSessions(many).length,200);
 });
+
+test('separate workout logs on one day count as one training day',()=>{
+ const profile={days:2},single=[session('2026-12-02',6)],split=[...single,session('2026-12-02',6,'wall-pushup')];
+ assert.equal(recommendSchedule(profile,single,'2026-12-03').find(day=>day.type==='planned').date,'2026-12-05');
+ assert.equal(recommendSchedule(profile,split,'2026-12-03').find(day=>day.type==='planned').date,'2026-12-05');
+});
+test('future logs do not count as completed or change the current schedule',()=>{
+ const empty=recommendSchedule({days:3},[],'2026-12-02'),future=recommendSchedule({days:3},[session('2026-12-04',10)],'2026-12-02');
+ assert.deepEqual(future,empty);
+});
+test('invalid dates and empty sets are ignored, and timed holds retain seconds',()=>{
+ const invalid=session('2026-02-30',7),timed=session('2026-12-02',7,'side-plank');timed.entries[0].sets=[null,{reps:240,effort:7,load:0}];
+ const result=normalizeSessions([invalid,timed]);assert.equal(result.length,1);assert.deepEqual(result[0].entries[0].sets,[{reps:240,unit:'seconds',effort:7,load:0}]);
+});

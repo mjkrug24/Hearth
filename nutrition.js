@@ -1,14 +1,15 @@
+import {isDateKey} from './calendar-model.js';
 export const macroNames=['protein','carbs','fat'];
 export const emptyMacros=()=>({protein:0,carbs:0,fat:0});
 
-export function normalizeMacros(value,{optional=false}={}){
+export function normalizeMacros(value,{optional=false,max=1000}={}){
  if(optional&&(!value||macroNames.every(name=>value[name]===''||value[name]==null)))return null;
  if(!value||typeof value!=='object')throw new Error('Enter protein, carbs, and fat in grams.');
  const result={};
  for(const name of macroNames){
   if(value[name]===''||value[name]==null)throw new Error('Enter protein, carbs, and fat in grams.');
   const amount=Number(value[name]);
-  if(!Number.isFinite(amount)||amount<0||amount>1000)throw new Error('Each macro must be between 0 and 1,000 g.');
+  if(!Number.isFinite(amount)||amount<0||amount>max)throw new Error(`Each macro must be between 0 and ${max.toLocaleString('en-US')} g.`);
   result[name]=Math.round(amount*10)/10;
  }
  return result;
@@ -27,10 +28,19 @@ export function macroCalories(macros){
 }
 
 export function dayMacros(logs,date){
- return (Array.isArray(logs)?logs:[]).filter(entry=>entry.date===date).reduce((total,entry)=>{
-  for(const name of macroNames)total[name]+=Math.max(0,Number(entry.macros?.[name])||0);
+ return (Array.isArray(logs)?logs:[]).filter(entry=>entry?.date===date).reduce((total,entry)=>{
+  for(const name of macroNames){const amount=Number(entry.macros?.[name]);if(Number.isFinite(amount)&&amount>=0)total[name]+=amount;}
   return total;
  },emptyMacros());
+}
+
+export function normalizeMacroLogs(value){
+ if(!Array.isArray(value))return [];
+ return value.flatMap(entry=>{try{
+  if(!entry||typeof entry.id!=='string'||!entry.id||!isDateKey(entry.date)||typeof entry.name!=='string'||!entry.name.trim())return [];
+  const macros=normalizeMacros(entry.macros,{max:20000});
+  return [{...entry,name:entry.name.trim().slice(0,100),macros}];
+ }catch{return [];}});
 }
 
 export function remainingMacros(targets,consumed){
