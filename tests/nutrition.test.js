@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeMacros,recipeMacros,dayMacros,remainingMacros,mealFit} from '../nutrition.js';
+
+const targets={protein:100,carbs:100,fat:40};
+
+test('macro input normalizes grams and rejects incomplete or invalid values',()=>{
+ assert.deepEqual(normalizeMacros({protein:'12.34',carbs:'0',fat:5}),{protein:12.3,carbs:0,fat:5});
+ assert.equal(normalizeMacros({protein:'',carbs:null,fat:''},{optional:true}),null);
+ assert.equal(normalizeMacros(null,{optional:true}),null);
+ for(const value of [
+  {protein:10,carbs:'',fat:5},
+  {protein:-1,carbs:10,fat:5},
+  {protein:10,carbs:Infinity,fat:5},
+  {protein:10,carbs:10,fat:1001}
+ ])assert.throws(()=>normalizeMacros(value),/macro|protein|carbs|fat/i);
+});
+
+test('recipe macros scale to the portion eaten without changing the recipe',()=>{
+ const recipe={macros:{protein:20,carbs:35.5,fat:8}};
+ assert.deepEqual(recipeMacros(recipe,1.5),{protein:30,carbs:53.3,fat:12});
+ assert.deepEqual(recipe.macros,{protein:20,carbs:35.5,fat:8});
+ assert.equal(recipeMacros({},1),null);
+ assert.throws(()=>recipeMacros(recipe,0),/servings/i);
+});
+
+test('daily totals use consumed log snapshots for only the selected day',()=>{
+ const logs=[
+  {date:'2026-12-02',macros:{protein:30,carbs:40,fat:10}},
+  {date:'2026-12-02',macros:{protein:12.5,carbs:15,fat:4.5}},
+  {date:'2026-12-03',macros:{protein:100,carbs:100,fat:100}}
+ ];
+ assert.deepEqual(dayMacros(logs,'2026-12-02'),{protein:42.5,carbs:55,fat:14.5});
+ assert.deepEqual(dayMacros(logs,'2026-12-04'),{protein:0,carbs:0,fat:0});
+ assert.deepEqual(remainingMacros(targets,dayMacros(logs,'2026-12-02')),{protein:57.5,carbs:45,fat:25.5});
+});
+
+test('meal recommendation order responds to the macros actually remaining',()=>{
+ const proteinMeal={macros:{protein:40,carbs:10,fat:5}};
+ const carbMeal={macros:{protein:10,carbs:60,fat:5}};
+ const needCarbs={protein:90,carbs:10,fat:20};
+ const needProtein={protein:10,carbs:90,fat:20};
+ assert(mealFit(carbMeal,targets,needCarbs).score>mealFit(proteinMeal,targets,needCarbs).score);
+ assert(mealFit(proteinMeal,targets,needProtein).score>mealFit(carbMeal,targets,needProtein).score);
+ assert.match(mealFit(carbMeal,targets,needCarbs).reason,/carbs/);
+ assert.match(mealFit(proteinMeal,targets,needProtein).reason,/protein/);
+});
+
+test('meal fit gives no target-based recommendation without targets or nutrition data',()=>{
+ const meal={macros:{protein:20,carbs:30,fat:10}};
+ assert.equal(mealFit(meal,null,{protein:0,carbs:0,fat:0}),null);
+ assert.equal(mealFit({},targets,{protein:0,carbs:0,fat:0}),null);
+ assert.deepEqual(mealFit(meal,targets,targets),{score:0,reason:'Daily targets reached'});
+});

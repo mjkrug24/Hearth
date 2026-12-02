@@ -1,3 +1,4 @@
+@import url('./workouts.css');
 /* Hearth's visual system. Calendar colors continue to come from Google. */
 :root{--bg:#fffdf8;--surface:#f6f3ec;--soft:#ebece3;--text:#273d34;--muted:#626b60;--line:#dedfd3;--blue:#285740;--selected:#e0eadc;--danger:#a13e2e;--accent:#9e4d33;--shadow:0 12px 40px #243d3414}
 :root[data-theme=dark]{--bg:#202e27;--surface:#17231d;--soft:#2c3d32;--text:#f0eee2;--muted:#b6c2b4;--line:#465448;--blue:#b5d6ad;--selected:#354c3a;--danger:#ffa78d;--accent:#e6ac8f;--shadow:0 12px 40px #0004}

@@ -1,3 +1,5 @@
+import {normalizeMacros} from './nutrition.js';
+
 export const recipes = [
  {id:'builtin-chicken-and-broccoli-rice-bowls',name:'Chicken & broccoli rice bowls',image:'/images/recipes/chicken-and-broccoli-rice-bowls.jpg',minutes:30,servings:2,ingredients:['chicken','broccoli','brown rice','olive oil'],portions:[{name:'chicken',amount:300,unit:'g'},{name:'broccoli',amount:2,unit:'cup'},{name:'brown rice',amount:1,unit:'cup'},{name:'olive oil',amount:1,unit:'tbsp'}],steps:['Cook 1 cup brown rice according to the package.','Cut 300 g chicken into bite-size pieces. Sauté in 1 tablespoon olive oil until cooked through (165°F / 74°C).','Steam 2 cups broccoli until tender. Divide everything between two bowls. Season to taste.']},
  {id:'builtin-tomato-and-spinach-pasta',name:'Tomato & spinach pasta',image:'/images/recipes/tomato-and-spinach-pasta.jpg',minutes:25,servings:2,ingredients:['pasta','tomato','spinach','garlic','olive oil'],portions:[{name:'pasta',amount:180,unit:'g'},{name:'tomato',amount:3,unit:'each'},{name:'spinach',amount:2,unit:'cup'},{name:'garlic',amount:2,unit:'clove'},{name:'olive oil',amount:1,unit:'tbsp'}],steps:['Cook 180 g pasta, reserving a little cooking water.','Soften 2 chopped garlic cloves in 1 tablespoon oil. Add 3 chopped tomatoes and simmer for 10 minutes.','Fold in 2 handfuls spinach, then pasta. Loosen with cooking water. Serves two.']},
@@ -8,6 +10,19 @@ export const recipes = [
  {id:'builtin-peanut-oat-breakfast',name:'Peanut oat breakfast',image:'/images/recipes/peanut-oat-breakfast.jpg',minutes:10,servings:2,ingredients:['oats','milk','banana','peanut butter'],portions:[{name:'oats',amount:1,unit:'cup'},{name:'milk',amount:2,unit:'cup'},{name:'banana',amount:1,unit:'each'},{name:'peanut butter',amount:2,unit:'tbsp'}],steps:['Simmer 1 cup oats in 2 cups milk or a suitable alternative until soft.','Stir in 2 tablespoons peanut butter.','Divide into two bowls and top with sliced banana. Contains peanuts; substitute as needed.']},
  {id:'builtin-baked-salmon-and-potatoes',name:'Baked salmon & potatoes',image:'/images/recipes/baked-salmon-and-potatoes.jpg',minutes:35,servings:2,ingredients:['salmon','potato','broccoli','olive oil'],portions:[{name:'salmon',amount:2,unit:'fillet'},{name:'potato',amount:2,unit:'each'},{name:'broccoli',amount:2,unit:'cup'},{name:'olive oil',amount:1,unit:'tbsp'}],steps:['Heat oven to 400°F / 200°C. Dice 2 potatoes, toss with oil, and roast 15 minutes.','Add 2 salmon fillets and broccoli florets to the tray. Roast until salmon reaches 145°F / 63°C and vegetables are tender.','Divide into two servings.']}
 ];
+// Approximate grams per serving for the example recipes. Brands, ingredient sizes,
+// and preparation change the actual totals; people can enter exact values for their own recipes.
+const exampleMacros={
+ 'builtin-chicken-and-broccoli-rice-bowls':{protein:43,carbs:77,fat:13},
+ 'builtin-tomato-and-spinach-pasta':{protein:15,carbs:77,fat:9},
+ 'builtin-vegetable-omelet':{protein:15,carbs:3,fat:12},
+ 'builtin-bean-and-rice-bowls':{protein:17,carbs:108,fat:14},
+ 'builtin-lentil-vegetable-soup':{protein:13,carbs:41,fat:1},
+ 'builtin-chickpea-cucumber-salad':{protein:11,carbs:34,fat:11},
+ 'builtin-peanut-oat-breakfast':{protein:20,carbs:55,fat:16},
+ 'builtin-baked-salmon-and-potatoes':{protein:36,carbs:32,fat:27}
+};
+for(const recipe of recipes){recipe.macros=exampleMacros[recipe.id];recipe.macroSource='estimate';}
 const aliases={eggs:['egg','eggs'],tomato:['tomato','tomatoes'],potato:['potato','potatoes'],chickpeas:['chickpea','chickpeas','garbanzo'], 'black beans':['black bean','black beans','beans'], 'bell pepper':['bell pepper','bell peppers','pepper'], oats:['oat','oats','oatmeal']};
 export function hasIngredient(items,ingredient){return items.some(item=>(aliases[ingredient]||[ingredient]).some(alias=>new RegExp('(^|\\W)'+alias+'(s)?($|\\W)','i').test(item.name)));}
 export function matches(items, list = recipes){return list.map((r,id)=>({...r,id:r.id??id,missing:r.ingredients.filter(i=>!hasIngredient(items,i))})).sort((a,b)=>(a.missing.length/a.ingredients.length)-(b.missing.length/b.ingredients.length));}
@@ -40,8 +55,9 @@ export function normalizeCustomRecipe(recipe){
   ingredients,
   portions,
   steps,
+  macros:normalizeMacros(recipe.macros,{optional:true}),
+  macroSource:recipe.macros&&Object.values(recipe.macros).some(value=>value!==''&&value!=null)?'entered':null,
   custom:true
  };
 }
 export function mealGroups(text){const groups={'Vegetables / fruit':['broccoli','spinach','carrot','tomato','pepper','cucumber','banana','apple','fruit','vegetable'],'Protein':['chicken','fish','salmon','egg','tofu','lentil','beans','chickpea','beef','yogurt'],'Whole grains':['brown rice','whole wheat','whole grain','oats','quinoa'],'Unsaturated fat sources':['olive oil','avocado','nuts','peanut','seeds']};return Object.entries(groups).map(([name,words])=>({name,found:words.filter(w=>new RegExp('(^|\\W)'+w+'(s)?($|\\W)','i').test(text))}));}
-

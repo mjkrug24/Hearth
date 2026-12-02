@@ -171,7 +171,7 @@ test('PocketBase account UI connects, displays status, and disconnects', async({
  await expect(page.locator('#pbConnectedState')).not.toBeVisible();
 });
 
-test('Booknook-style login overlay appears on first visit, supports sign in, guest bypass, and topbar account', async({page})=>{
+test('First-visit login overlay supports guest access and the account dialog signs in', async({page})=>{
  await page.clock.install({time:new Date(day+'T14:00:00Z')});
  await page.addInitScript(()=>{localStorage.clear();sessionStorage.clear();});
  await page.route('**/api/google/status',r=>r.fulfill({json:{configured:true,connected:false}}));
@@ -217,17 +217,19 @@ test('Booknook-style login overlay appears on first visit, supports sign in, gue
  await expect(overlay).not.toBeVisible();
  await expect(page.locator('#pbAccountText')).toHaveText('Sign In');
 
- // Click topbar Sign In button to bring back overlay
+ // The topbar opens account details after guest access.
  await page.click('#pbAccountBtn');
- await expect(overlay).toBeVisible();
+ await expect(page.locator('#accountDialog')).toBeVisible();
+ await expect(page.locator('#pbDisconnectedState')).toBeVisible();
 
- // Sign in with credentials
- await page.fill('#authEmail', 'reader@example.com');
- await page.fill('#authPassword', 'secretpass123');
- await page.click('#authSubmitBtn');
+ // Sign in with credentials from the account dialog.
+ await page.fill('#pbEmailInput', 'reader@example.com');
+ await page.fill('#pbPasswordInput', 'secretpass123');
+ await page.click('#pbSignInBtn');
 
- // Overlay closes and topbar updates
+ // The connected account appears without reopening the entry overlay.
  await expect(overlay).not.toBeVisible();
+ await expect(page.locator('#pbConnectedState')).toBeVisible();
  await expect(page.locator('#pbAccountText')).toHaveText('reader');
 });
 
@@ -334,7 +336,7 @@ test('Household calendar sharing modal displays members with permission selector
  await expect(page.locator('#sharingRules')).toContainText('external@example.com');
 });
 
-test('Google login automatically connects to PocketBase, provisions credentials, and activates household store', async({page})=>{
+test('Google Calendar connection keeps the Hearth account separate', async({page})=>{
  await page.route('**/api/google/status', r => r.fulfill({
   json: {
    configured: true,
@@ -344,44 +346,15 @@ test('Google login automatically connects to PocketBase, provisions credentials,
    partner: null,
    householdConfigured: false
   }
- }));
- await page.route('**/api/google/events*', r => r.fulfill({json:{calendars:[], events:[]}}));
- let bridgeCalled = false;
- await page.route('**/api/google/pocketbase', r => {
-  bridgeCalled = true;
-  return r.fulfill({
-   status: 200,
-   json: {
-    token: 'mock-google-pb-token',
-    record: { id: 'usr-google-1', email: 'alex.hearth@gmail.com', name: 'alex' }
-   }
-  });
- });
- await page.route('**/api/hearth/snapshot', r => r.fulfill({
-  json: {
-   household: { id: 'home-alex', name: "Alex's Hearth" },
-   members: [{ id: 'usr-google-1', email: 'alex.hearth@gmail.com' }],
-   items: [],
-   events: [],
-   settings: {}
-  }
- }));
- await page.route('**/api/hearth/settings', r => r.fulfill({json:{}}));
- await page.route('**/api/collections/hearth_*', r => r.fulfill({json:{items:[]}}));
+  }));
+  await page.route('**/api/google/events*', r => r.fulfill({json:{calendars:[], events:[]}}));
 
- await page.goto('/?sync=connected');
+  await page.goto('/?sync=connected');
 
- // Verify auth overlay is hidden and bridge was triggered
- await expect(page.locator('#authOverlay')).not.toBeVisible();
- await expect.poll(() => bridgeCalled).toBe(true);
-
- // Verify topbar shows the user from PocketBase auth
- await expect(page.locator('#pbAccountText')).toHaveText('alex.hearth');
-
- // Check that hearth-pb-auth was stored in localStorage
- const storedAuth = await page.evaluate(() => JSON.parse(localStorage.getItem('hearth-pb-auth') || '{}'));
- expect(storedAuth.token).toBe('mock-google-pb-token');
- expect(storedAuth.record?.email).toBe('alex.hearth@gmail.com');
+  // Calendar access is enough to enter the app, without creating a Hearth account.
+  await expect(page.locator('#authOverlay')).not.toBeVisible();
+  await expect(page.locator('#pbAccountText')).toHaveText('alex.hearth');
+  expect(await page.evaluate(() => localStorage.getItem('hearth-pb-auth'))).toBeNull();
 
  // Preferences remain separate from account and household controls
  await page.click('#settingsBtn');
@@ -389,25 +362,25 @@ test('Google login automatically connects to PocketBase, provisions credentials,
  await expect(page.locator('#themeSelect')).toBeVisible();
  await expect(page.locator('#defaultView')).toBeVisible();
  await expect(page.locator('#timezoneLabel')).toBeVisible();
- await expect(page.locator('#settingsDialog #pbSection, #settingsDialog #householdName, #settingsDialog #accountStatus, #settingsDialog #spouseSetting')).toHaveCount(0);
+  await expect(page.locator('#settingsDialog #pbSection, #settingsDialog #householdName, #settingsDialog #accountStatus')).toHaveCount(0);
  await expect(page.locator('#accountDialog')).not.toBeVisible();
  await page.getByRole('button',{name:'Close settings',exact:true}).click();
 
- // Signed-in account opens its own accessible dialog with connected status
- await page.click('#pbAccountBtn');
- const accountDialog=page.getByRole('dialog',{name:'Account & household',exact:true});
- await expect(accountDialog).toBeVisible();
- await expect(accountDialog).toHaveAttribute('id','accountDialog');
- await expect(page.locator('#settingsDialog')).not.toBeVisible();
- await expect(page.locator('#pbConnectedState')).toBeVisible();
- await expect(page.locator('#pbDisconnectedState')).not.toBeVisible();
- await expect(page.locator('#pbUserEmail')).toHaveText('alex.hearth@gmail.com');
- await expect(page.locator('#householdName')).toHaveText("Alex's Hearth");
- await expect(page.locator('#householdMembers')).toContainText('alex.hearth@gmail.com');
- await page.getByRole('button',{name:'Close account',exact:true}).click();
- await expect(accountDialog).not.toBeVisible();
+  // The account dialog shows a disconnected Hearth account and connected Google.
+  await page.click('#pbAccountBtn');
+  const accountDialog=page.getByRole('dialog',{name:'Account & household',exact:true});
+  await expect(accountDialog).toBeVisible();
+  await expect(accountDialog).toHaveAttribute('id','accountDialog');
+  await expect(page.locator('#settingsDialog')).not.toBeVisible();
+  await expect(page.locator('#pbDisconnectedState')).toBeVisible();
+  await expect(page.locator('#pbConnectedState')).not.toBeVisible();
+  await expect(page.locator('#accountStatus')).toContainText('Google Calendar is connected');
+  await expect(page.locator('#signInBtn')).toHaveText('Switch Google account');
+  await expect(page.locator('#disconnectBtn')).toBeVisible();
+  await page.getByRole('button',{name:'Close account',exact:true}).click();
+  await expect(accountDialog).not.toBeVisible();
 
- // Verify navigation to Home functions smoothly with active household
- await page.getByRole('button', {name: 'Home', exact: true}).click();
- await expect(page.locator('#dashboard')).toBeVisible();
-});
+  // Calendar access still permits local household workflows.
+  await page.getByRole('button', {name: 'Home', exact: true}).click();
+  await expect(page.locator('#dashboard')).toBeVisible();
+ });

@@ -1,0 +1,32 @@
+import {test,expect} from '@playwright/test';
+
+test('workout setup and completed set change the next schedule',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-02T16:00:00Z')});
+ await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',route=>route.fulfill({json:{connected:false,configured:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=workouts]').click();
+ await expect(page.locator('#workoutWorkspace')).toBeVisible();
+ await page.locator('#workoutEquipment input[value=bands]').check();
+ await page.locator('#workoutNotes').fill('Avoid squats and pushing because of a knee issue');
+ await page.locator('#workoutProfileForm button[type=submit]').click();
+ await expect(page.locator('#workoutInferred')).toContainText('squats');
+ await expect(page.locator('#workoutPlan')).toContainText('Filtered out movements');
+ await expect(page.locator('#workoutPlan')).not.toContainText('Band squat');
+ await page.locator('#workoutLogToday').click();
+ await page.locator('#workoutAddExercise').selectOption('band-row');
+ await page.locator('#workoutAddExerciseBtn').click();
+ await page.locator('.workout-reps').first().fill('10');
+ await page.locator('.workout-effort').first().selectOption('9');
+ await page.locator('#workoutSessionForm button[type=submit]').click();
+ await expect(page.locator('#workoutHistory')).toContainText('Seated band row');
+ await expect(page.locator('#workoutPlan')).toContainText('Extra recovery after a hard session.');
+ const firstFuture=await page.locator('[data-workout-start]').first().getAttribute('data-workout-start');
+ expect(firstFuture).toBe('2026-12-05');
+ await page.reload();
+ await page.locator('[data-app=workouts]').click();
+ await expect(page.locator('#workoutHistory')).toContainText('Seated band row');
+ await expect(page.locator('#workoutNotes')).toHaveValue('Avoid squats and pushing because of a knee issue');
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
