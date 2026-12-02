@@ -47,11 +47,11 @@ const post=(url,body,method='POST')=>api(url,{method,body:JSON.stringify(body)})
 function notice(message=''){$('#calendarNotice').textContent=message;$('#calendarNotice').classList.toggle('hidden',!message);}
 // Household identity is independent of the connected Google calendar.
 let householdStore=null,unsubscribeHousehold=null,applyingSettings=false;
-function syncSettingsToPocketBase(){if(applyingSettings||!householdStore)return;householdStore.saveSettings({theme:settings.theme,view:settings.view,spouse:settings.spouse||'',calendarColors:read(calColorKey,{}),hiddenCalendars:state.hidden,favorites:read('hearth-favorites-'+state.homeAccount,[])});householdStore.flush();}
-function applyPocketBaseSettings(data){if(!data)return;applyingSettings=true;try{if(['light','dark','system'].includes(data.theme)){settings.theme=data.theme;theme();}if(['month','week','day','schedule'].includes(data.view)){settings.view=data.view;$('#defaultView').value=data.view;}if(data.spouse!==undefined)settings.spouse=data.spouse;if(data.calendarColors&&typeof data.calendarColors==='object'){write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();}if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}if(Array.isArray(data.favorites))write('hearth-favorites-'+state.homeAccount,data.favorites);write('hearth-settings',settings);}finally{applyingSettings=false;}}
-function renderHouseholdStore(){if(!householdStore?.active)return;state.shared=true;state.homeAccount=householdStore.key;state.members=(householdStore.data.members||[]).map(m=>m.email);state.home=Object.fromEntries(kinds.map(k=>[k,householdStore.view('items').filter(i=>i.kind===k)]));state.localEvents=householdStore.view('events').map(e=>normalizeEvent({...e,calendar:'local',googleCalendarId:null}));state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];state.homeSyncError=householdStore.error||'';state.homePending=householdStore.data.queue.length+(householdStore.data.pendingSettings?1:0);state.homeReady=!!householdStore.data.household;renderHome();render();renderSyncDetails();updatePocketBaseUI();}
+function syncSettingsToPocketBase(){if(applyingSettings||!householdStore)return;householdStore.saveSettings({theme:settings.theme,view:settings.view,spouse:settings.spouse||'',calendarColors:read(calColorKey,{}),hiddenCalendars:state.hidden,favorites:read('hearth-favorites-'+state.homeAccount,[]),macroTargets:read('hearth-macro-targets-'+state.homeAccount,null),macroLogs:read('hearth-macro-logs-'+state.homeAccount,[]),workouts:read('hearth-workouts-'+state.homeAccount,{})});householdStore.flush();}
+function applyPocketBaseSettings(data){if(!data)return;applyingSettings=true;try{if(['light','dark','system'].includes(data.theme)){settings.theme=data.theme;theme();}if(['month','week','day','schedule'].includes(data.view)){settings.view=data.view;$('#defaultView').value=data.view;}if(data.spouse!==undefined)settings.spouse=data.spouse;if(data.calendarColors&&typeof data.calendarColors==='object'){write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();}if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}if(Array.isArray(data.favorites))write('hearth-favorites-'+state.homeAccount,data.favorites);if(data.macroTargets&&typeof data.macroTargets==='object')write('hearth-macro-targets-'+state.homeAccount,data.macroTargets);if(Array.isArray(data.macroLogs))write('hearth-macro-logs-'+state.homeAccount,data.macroLogs);if(data.workouts&&typeof data.workouts==='object'&&!Array.isArray(data.workouts))write('hearth-workouts-'+state.homeAccount,data.workouts);write('hearth-settings',settings);householdUI?.renderMacros?.(true);householdUI?.refreshWorkouts?.();}finally{applyingSettings=false;}}
+function renderHouseholdStore(){if(!householdStore?.active)return;state.shared=true;state.homeAccount=householdStore.key;state.members=(householdStore.data.members||[]).map(m=>m.email);state.home=Object.fromEntries(kinds.map(k=>[k,householdStore.view('items').filter(i=>i.kind===k)]));state.localEvents=householdStore.view('events').map(e=>normalizeEvent({...e,calendar:'local',googleCalendarId:null}));state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];state.homeSyncError=householdStore.error||'';state.homePending=householdStore.data.queue.length+(householdStore.data.pendingSettings?1:0);state.homeReady=!!householdStore.data.household;renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();updatePocketBaseUI();}
 function activateHousehold(){const key=pb.getUrl()+':'+pb.user()?.id;if(householdStore?.identity===key)return;householdStore?.close();householdStore=new HouseholdStore(pb,localStorage,renderHouseholdStore);householdStore.identity=key;renderHouseholdStore();}
-function leaveHousehold(){householdStore?.close();householdStore=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();render();}
+function leaveHousehold(){householdStore?.close();householdStore=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();householdUI?.refreshWorkouts?.();render();}
 async function loadPocketBaseData(){if(!pb.isAuthenticated())return;activateHousehold();const store=householdStore;try{await store.flush();await store.refresh();if(store!==householdStore)return;if(!store.data.pendingSettings)applyPocketBaseSettings(store.data.settings);state.lastHomeSync=Date.now();await householdUI.migrateShared();}catch(e){state.homeSyncError=e.status===404?'Install the Hearth household migration and hooks on your server.':e.message;renderHome();}renderSyncDetails();}
 function setupPocketBaseSubscriptions(){activateHousehold();unsubscribeHousehold?.();unsubscribeHousehold=pb.subscribe('*',()=>loadPocketBaseData());pb.connectRealtime();}
 async function householdBatch(label,changes,expected=null){const store=householdStore;if(!store)throw Error('Sign in to your Hearth account.');store.enqueue('items',changes,label,{expected});await store.flush();if(store.data.queue[0]?.status==='failed')throw Error(store.data.queue[0].error);}
@@ -106,32 +106,14 @@ async function sync(){
   }catch(e){if(sequence!==syncSequence)return;$('#syncStatus').textContent='Sync failed — retry';notice(e.message);if(e.status===401){state.connected=false;$('#connectBtn').textContent='Reconnect';}}
   finally{if(sequence===syncSequence){state.loading=false;$('#connectBtn').disabled=false;}}
 }
-async function bridgeGoogleToPocketBase(){
-  try{
-    const res=await post('/api/google/pocketbase',{pbUrl:pb.getUrl()});
-    if(res?.token&&res?.record){
-      pb.setAuth(res.token,res.record);
-      setupPocketBaseSubscriptions();
-      await loadPocketBaseData();
-      updatePocketBaseUI();
-      return true;
-    }
-    if(res?.collision){
-      toast('PocketBase account already exists with a manual password. Sign in below to link.');
-    }
-  }catch(e){
-    console.warn('PocketBase auto-connect via Google skipped/failed:',e.message);
-  }
-  return false;
-}
 async function initConnection(){
-  try{const s=await api('/api/google/status');if(state.account!==(s.account||'device')){$$('dialog[open]').forEach(d=>d.close());}state.connected=s.connected;state.configured=s.configured;state.verified=!!s.connected;state.account=s.account||'device';state.partner=s.partner||null;state.householdConfigured=s.householdConfigured;updatePocketBaseUI();$('#connectBtn').textContent=s.connected?'Sync now':'Connect Google';$('#syncStatus').textContent=s.connected?'Connected':s.configured?'Sign in to see your calendars':'Google connection needs setup';if(s.connected){localStorage.setItem('hearth-google-authed','1');hideAuthOverlay();state.events=[];if(!pb.isAuthenticated()){await bridgeGoogleToPocketBase();}await sync();await flushQueue();}else{localStorage.removeItem('hearth-google-authed');if(!pb.isAuthenticated()&&!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')){showAuthOverlay();}}}
+  try{const s=await api('/api/google/status');if(state.account!==(s.account||'device')){$$('dialog[open]').forEach(d=>d.close());}state.connected=s.connected;state.configured=s.configured;state.verified=!!s.connected;state.account=s.account||'device';state.partner=s.partner||null;state.householdConfigured=s.householdConfigured;$('#connectBtn').textContent=s.connected?'Sync now':'Connect Google';$('#syncStatus').textContent=s.connected?'Connected':s.configured?'Sign in to see your calendars':'Google connection needs setup';if(s.connected){localStorage.setItem('hearth-google-authed','1');hideAuthOverlay();state.events=[];await sync();await flushQueue();}else{localStorage.removeItem('hearth-google-authed');if(!pb.isAuthenticated()&&!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')){showAuthOverlay();}}}
   catch{const cached=read('hearth-account-cache',null);if(cached){Object.assign(state,{account:cached.account,calendars:colorizeCalendars(cached.calendars),events:[...cached.events.filter(e=>e.googleCalendarId),...state.localEvents],connected:true,partner:cached.partner,verified:false});$('#syncStatus').textContent='Offline · cached calendars';$('#connectBtn').textContent='Retry sync';}else $('#syncStatus').textContent='Offline · local calendar';}
   updatePocketBaseUI();await loadHome();render();
 }
 function renderCalendars(){
   const groups=state.connected?[['My calendars',state.calendars.filter(c=>c.accessRole==='owner')],['Other calendars',state.calendars.filter(c=>c.accessRole!=='owner')]]:[['Local calendar',[localCalendar]]];
-  $('#calendarLists').innerHTML=groups.map(([name,list])=>`<section class="calendar-group"><h3>${name}</h3>${list.map(c=>`<div class="calendar-row"><button type="button" class="color-swatch" data-color-for="${esc(c.id)}" style="background:${safeColor(c.backgroundColor)}" aria-label="Change color for ${esc(c.name)}" title="Change color"></button><label title="${esc(c.name)}"><input type="checkbox" data-calendar="${esc(c.id)}" style="accent-color:${safeColor(c.backgroundColor)}" ${state.hidden.includes(c.id)?'':'checked'}><span>${esc(c.name)}</span></label>${state.connected&&c.accessRole==='owner'?`<button type="button" class="cal-share-btn" data-share="${esc(c.id)}" aria-label="Share ${esc(c.name)} with household" title="Share with household"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>`:''}</div>`).join('')||'<p class="muted">No calendars in this group.</p>'}</section>`).join('');
+  $('#calendarLists').innerHTML=groups.map(([name,list])=>`<section class="calendar-group"><h3>${name}</h3>${list.map(c=>`<div class="calendar-row"><button type="button" class="color-swatch" data-color-for="${esc(c.id)}" style="background:${safeColor(c.backgroundColor)}" aria-label="Change color for ${esc(c.name)}" title="Change color"></button><label title="${esc(c.name)}"><input type="checkbox" data-calendar="${esc(c.id)}" style="accent-color:${safeColor(c.backgroundColor)}" ${state.hidden.includes(c.id)?'':'checked'}><span>${esc(c.name)}</span></label>${state.connected&&c.accessRole==='owner'?`<button class="icon" data-share="${esc(c.id)}" aria-label="Share ${esc(c.name)}">↗</button>`:''}</div>`).join('')||'<p class="muted">No calendars in this group.</p>'}</section>`).join('');
 }
 function renderMini(){const first=state.mini,start=addDays(first,-first.getDay());$('#miniTitle').textContent=monthTitle(first);$('#miniGrid').innerHTML=['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')+Array.from({length:42},(_,i)=>{const d=addDays(start,i);return `<button data-day="${dateKey(d)}" class="${d.getMonth()!==first.getMonth()?'dim ':''}${dateKey(d)===dateKey(state.date)?'selected':''}" aria-label="${esc(d.toDateString())}">${d.getDate()}</button>`;}).join('');}
 function chip(e){return `<button class="event-chip" data-event="${esc(e.id)}" style="${paint(e)}" title="${esc(e.title)}">${e.pending?'◷ ':''}${e.allDay?'':esc(timeLabel(e.time))+' '}${esc(e.title)}${e.localParentId?' ↻':''}</button>`;}
@@ -190,19 +172,7 @@ const e=state.editing;if(!e)return;if(householdStore&&!e.googleCalendarId){const
  try{deferDelete({type:'event',item:e,before:e,account:state.connected?state.account:'device'});$('#eventDialog').close();render();}catch(error){$('#eventError').textContent=error.message;}
 }
 function theme(){const dark=settings.theme==='dark'||settings.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';$('#themeSelect').value=settings.theme;write('hearth-settings',settings);syncSettingsToPocketBase();}
-function openSettings(){
- $('#defaultView').value=settings.view;
- $('#timezoneLabel').textContent=zone;
- $('#settingsDialog').showModal();
-}
-function openAccount(){
- updatePocketBaseUI();
- $('#accountStatus').textContent=state.connected?'Google Calendar is connected in this browser.':state.configured?'Sign in with Google to load your calendars.':'Google connection needs deployment configuration.';
- $('#signInBtn').textContent=state.connected?'Switch Google account':'Connect Google';
- $('#disconnectBtn').classList.toggle('hidden',!state.connected);
- $('#storageExplanation').textContent=state.shared?'Recipes, meals, tasks, pantry, and shopping are shared with your household and refresh while a household screen is open.':'Household lists and recipes currently save on this device. Connect a configured household to share them across devices.';
- $('#accountDialog').showModal();
-}
+function openSettings(){updatePocketBaseUI();$('#defaultView').value=settings.view;$('#accountStatus').textContent=state.connected?'Google Calendar is connected in this browser.':state.configured?'Sign in with Google to load your calendars.':'Google connection needs deployment configuration.';$('#signInBtn').textContent=state.connected?'Switch Google account':'Connect Google';$('#disconnectBtn').classList.toggle('hidden',!state.connected);$('#storageExplanation').textContent=state.shared?'Recipes, meals, tasks, pantry, and shopping are shared with your household and refresh while a household screen is open.':'Household lists and recipes currently save on this device. Connect a configured household to share them across devices.';$('#timezoneLabel').textContent=zone;$('#settingsDialog').showModal();}
 function restoreDeviceHome(){state.home=read('hearth-home',{tasks:[],groceries:[],pantry:[],meals:[]});for(const kind of kinds)state.home[kind]=(state.home[kind]||[]).map(item=>({...item,id:item.id||crypto.randomUUID(),kind}));}
 async function loadHome(){if(pb.isAuthenticated())await loadPocketBaseData();else{state.homeReady=true;renderHome();}}
 function homeItems(kind){let home=state.home;if(!state.shared)for(const op of outbox.forAccount('device')){if(op.status==='failed')break;if(op.type==='batch')home=applyChanges(home,op.changes);if(op.type==='home')home=applyChanges(home,[{item:{...op.item,pending:true},remove:op.action==='delete'}]);}return home[kind]||[];}
@@ -210,15 +180,15 @@ function renderHome(){householdUI.render();}
 async function homeChange(kind,item,remove=false){item={...item,kind};if(state.shared){if(remove){const op=householdStore.enqueue('items',[{item,remove:true}],'Delete '+item.name,{delay:10000});$('#undoBar span').textContent='Removed '+item.name;$('#undoBar').classList.remove('hidden');$('#undoDelete').dataset.id=op.operationId;setTimeout(()=>householdStore?.flush(),10100);return;}await householdBatch('Save '+item.name,[{item}]);return;}if(remove){deferDelete({type:'home',item,before:item,account:'device'});renderHome();return;}const next=applyChanges(state.home,[{item}]);localStorage.setItem('hearth-home',JSON.stringify(next));state.home=next;renderHome();}
 for(const [button,kind] of [['#clearTasks','tasks'],['#clearGroceries','groceries']])$(button).onclick=async()=>{const completed=state.home[kind].filter(x=>x.done);if(!completed.length)return toast('No completed items to clear.');if(!confirm('Remove '+completed.length+' completed items?'))return;$(button).disabled=true;try{for(const item of completed)await homeChange(kind,item,true);}catch{}finally{$(button).disabled=false;}};
 $('#mealForm').onsubmit=e=>{e.preventDefault();const groups=mealGroups($('#mealInput').value);$('#mealResult').innerHTML=groups.map(g=>`<div>${g.found.length?'✓':'○'} ${esc(g.name)}: ${g.found.length?esc(g.found.join(', ')):'not recognized'}</div>`).join('')+'<p class="muted">Missing recognition is not proof an ingredient is absent. Use this as a planning checklist; adjust portions to your needs.</p>';};
-$('#shareForm').onsubmit=async e=>{e.preventDefault();const email=$('#shareEmail').value.trim(),role=$('#shareRole').value;if(!email)return;const btn=$('#shareAddBtn')||e.target.querySelector('button');if(btn)btn.disabled=true;$('#shareError').textContent='';try{await post('/api/google/share',{calendar:shareCalendar.id,email,role});$('#shareEmail').value='';toast('Shared with '+email);await loadSharing();}catch(err){$('#shareError').textContent=err.message;}finally{if(btn)btn.disabled=false;}};
+$('#shareForm').onsubmit=async e=>{e.preventDefault();const button=$('#shareAddBtn'),email=$('#shareEmail').value.trim();if(!email)return;button.disabled=true;$('#shareError').textContent='';try{await post('/api/google/share',{calendar:shareCalendar.id,email,role:$('#shareRole').value});$('#shareEmail').value='';toast('Shared with '+email);await loadSharing();}catch(error){$('#shareError').textContent=error.message;}finally{button.disabled=false;}};
 document.addEventListener('click',async e=>{
  const popover=$('.color-palette-popover');
  if(popover&&!e.target.closest('.color-palette-popover')&&!e.target.closest('[data-color-for]'))popover.remove();
  const b=e.target.closest('button,a');if(b?.hasAttribute('data-close')){b.closest('dialog').close();return;}
  if(b?.dataset.event){if(state.suppressClick){state.suppressClick=false;return;}openEvent(displayEvents().find(x=>x.id===b.dataset.event));return;}
  if(b?.dataset.day){state.date=parseDay(b.dataset.day);state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();return;}
- if(b?.dataset.share){shareCalendar=state.calendars.find(c=>c.id===b.dataset.share);if(!shareCalendar)return;$('#shareName').textContent=shareCalendar.name;$('#shareEmail').value='';$('#shareRole').value='reader';$('#shareError').textContent='';$('#shareDialog').showModal();loadSharing();$('.color-palette-popover')?.remove();return;}
- if(b?.dataset.colorFor){const calId=b.dataset.colorFor;const existing=$('.color-palette-popover');const wasSame=existing&&existing.dataset.calId===calId;existing?.remove();if(wasSame)return;const cal=state.calendars.find(c=>c.id===calId)||localCalendar;const isOwner=state.connected&&cal.accessRole==='owner';const pop=document.createElement('div');pop.className='color-palette-popover';pop.dataset.calId=calId;pop.innerHTML=`<div class="palette-grid">${calendarPalette.map((p,i)=>`<button type="button" class="palette-dot${safeColor(cal.backgroundColor)===p.bg?' selected':''}" data-pick-color="${i}" data-pick-cal="${esc(calId)}" style="background:${p.bg}" aria-label="Color ${i+1}" title="Select color"></button>`).join('')}</div>${isOwner?`<button type="button" class="text-button palette-share-link" data-share="${esc(calId)}">👥 Share with household…</button>`:''}`;b.closest('.calendar-row').appendChild(pop);return;}
+ if(b?.dataset.share){shareCalendar=state.calendars.find(c=>c.id===b.dataset.share);$('#shareName').textContent=shareCalendar.name;$('#shareEmail').value=state.partner||settings.spouse||'';$('#shareRole').value='reader';$('#shareError').textContent='';$('#shareDialog').showModal();loadSharing();return;}
+ if(b?.dataset.colorFor){const calId=b.dataset.colorFor;const existing=$('.color-palette-popover');const wasSame=existing&&existing.dataset.calId===calId;existing?.remove();if(wasSame)return;const pop=document.createElement('div');pop.className='color-palette-popover';pop.dataset.calId=calId;pop.innerHTML=calendarPalette.map((p,i)=>`<button type="button" class="palette-dot${safeColor((state.calendars.find(c=>c.id===calId)||localCalendar).backgroundColor)===p.bg?' selected':''}" data-pick-color="${i}" data-pick-cal="${esc(calId)}" style="background:${p.bg}" aria-label="Color ${i+1}" title="Select color"></button>`).join('');b.closest('.calendar-row').appendChild(pop);return;}
  if(b?.dataset.pickColor!=null){const calId=b.dataset.pickCal,pi=Number(b.dataset.pickColor);const saved=read(calColorKey,{});saved[calId]=pi;write(calColorKey,saved);syncSettingsToPocketBase();$('.color-palette-popover')?.remove();if(calId==='local'){applyLocalColor();const localInState=state.calendars.find(c=>c.id==='local');if(localInState){localInState.backgroundColor=localCalendar.backgroundColor;localInState.foregroundColor=localCalendar.foregroundColor;}}else{state.calendars=colorizeCalendars(state.calendars.map(c=>({...c})));}renderCalendars();render();renderDashboard();return;}
  if(b?.dataset.recipe){openRecipe(b.dataset.recipe);return;}
  if(b?.dataset.deleteItem||b?.dataset.editItem){const kind=b.dataset.kind,item=homeItems(kind).find(x=>x.id===(b.dataset.deleteItem||b.dataset.editItem));if(!item)return;if(b.dataset.deleteItem){try{await homeChange(kind,item,true);}catch{}}else{editingItem={...item,kind};$('#itemName').value=item.name;$('#itemDue').value=item.due||'';$('#itemQuantity').value=item.quantity||'';$('#taskFields').classList.toggle('hidden',kind!=='tasks');$('#inventoryFields').classList.toggle('hidden',!['pantry','groceries'].includes(kind));$('#itemAssignee').innerHTML='<option value="">Anyone</option>'+[...new Set((state.shared?state.members:['device']))].map(email=>`<option value="${esc(email)}">${esc(person(email))}</option>`).join('');$('#itemAssignee').value=item.assignedTo||'';$('#itemPriority').value=item.priority||'normal';$('#itemRepeat').value=item.repeat||'none';$('#itemAmount').value=item.amount||'';$('#itemUnit').value=item.unit||'each';householdUI.prepareItem(item);$('#itemError').textContent='';$('#itemDialog').showModal();}return;}
@@ -226,18 +196,17 @@ document.addEventListener('click',async e=>{
  const timeline=e.target.closest('[data-time-day]');if(timeline){const min=Math.max(0,Math.min(1425,Math.floor((e.clientY-timeline.getBoundingClientRect().top)/15)*15));openEvent(null,timeline.dataset.timeDay,String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0'));}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('.color-palette-popover')?.remove();});
-document.addEventListener('change',async e=>{if(e.target.dataset.memberEmail){const email=e.target.dataset.memberEmail,role=e.target.value;e.target.disabled=true;$('#shareError').textContent='';try{await post('/api/google/share',{calendar:shareCalendar.id,email,role});toast(role==='none'?'Removed access for '+person(email):'Updated access for '+person(email));await loadSharing();}catch(err){$('#shareError').textContent=err.message;e.target.disabled=false;}return;}if(e.target.dataset.calendar){const id=e.target.dataset.calendar;state.hidden=state.hidden.filter(x=>x!==id);if(!e.target.checked)state.hidden.push(id);write('hearth-hidden-calendars',state.hidden);syncSettingsToPocketBase();render();renderDashboard();}if(e.target.dataset.check){const kind=e.target.dataset.kind,item=homeItems(kind).find(x=>x.id===e.target.dataset.check);try{await completeItem(kind,item,e.target.checked);}catch(error){toast(error.message);}}});
+document.addEventListener('change',async e=>{if(e.target.dataset.calendar){const id=e.target.dataset.calendar;state.hidden=state.hidden.filter(x=>x!==id);if(!e.target.checked)state.hidden.push(id);write('hearth-hidden-calendars',state.hidden);syncSettingsToPocketBase();render();renderDashboard();}if(e.target.dataset.check){const kind=e.target.dataset.kind,item=homeItems(kind).find(x=>x.id===e.target.dataset.check);try{await completeItem(kind,item,e.target.checked);}catch(error){toast(error.message);}}});
 $('#todayBtn').onclick=()=>{state.date=new Date();state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();};
 $('#prevBtn').onclick=()=>navigate(-1);$('#nextBtn').onclick=()=>navigate(1);
 $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()-1,1);renderMini();};$('#miniNext').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()+1,1);renderMini();};
 $('#viewSelect').onchange=e=>{state.view=e.target.value;$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=420;sync();};
 $('#searchInput').oninput=render;$('#createBtn').onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
 $('#connectBtn').onclick=()=>state.connected?sync():location.assign('/auth/google');$('#signInBtn').onclick=()=>location.assign('/auth/google');
-$('#disconnectBtn').onclick=async()=>{try{await post('/api/google/status',{},'DELETE');++syncSequence;state.connected=false;state.account='device';state.verified=false;localStorage.removeItem('hearth-account-cache');localStorage.removeItem('hearth-google-authed');state.events=[...state.localEvents];state.calendars=[localCalendar];$('#accountDialog').close();await initConnection();toast('Disconnected Google account.');if(!pb.isAuthenticated()&&!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')){showAuthOverlay();}}catch(e){toast(e.message);}};
+$('#disconnectBtn').onclick=async()=>{try{await post('/api/google/status',{},'DELETE');++syncSequence;state.connected=false;state.account='device';state.verified=false;localStorage.removeItem('hearth-account-cache');localStorage.removeItem('hearth-google-authed');state.events=[...state.localEvents];state.calendars=[localCalendar];$('#settingsDialog').close();await initConnection();toast('Disconnected Google account.');if(!pb.isAuthenticated()&&!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')){showAuthOverlay();}}catch(e){toast(e.message);}};
 $('#themeSelect').onchange=e=>{settings.theme=e.target.value;theme();};matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
 $('#defaultView').onchange=e=>{settings.view=e.target.value;write('hearth-settings',settings);syncSettingsToPocketBase();};
-$('#settingsBtn').onclick=openSettings;
-$('#accountBtn').onclick=openAccount;
+$('#settingsBtn').onclick=$('#accountBtn').onclick=openSettings;
 $('#menuBtn').onclick=()=>document.body.classList.toggle(matchMedia('(max-width:700px)').matches?'sidebar-open':'sidebar-closed');
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='t')$('#todayBtn').click();if(e.key.toLowerCase()==='c')openEvent();});
 setInterval(()=>{if(!document.hidden&&state.connected&&!state.loading&&!state.mutating&&!$('dialog[open]'))sync();},60000);
@@ -300,7 +269,7 @@ function decorateTimedEvents(){for(const el of $$('.timed-event')){const event=d
 
 // Sync inspection and a ten-second undo window for deletion.
 $('.sync-card').insertAdjacentHTML('beforeend','<button class="text-button" id="syncDetailsButton">Sync details</button>');
-$('#accountDialog').insertAdjacentHTML('beforeend','<label>Spouse Google email<input id="spouseSetting" type="email" placeholder="your-spouse@gmail.com"></label><p class="muted">Used by your calendar sharing switch. Household membership is verified by the server configuration.</p>');
+$('#settingsDialog').insertAdjacentHTML('beforeend','<label>Spouse Google email<input id="spouseSetting" type="email" placeholder="your-spouse@gmail.com"></label><p class="muted">Used by your calendar sharing switch. Household membership is verified by the server configuration.</p>');
 $('#spouseSetting').value=settings.spouse||state.partner||'';
 $('#spouseSetting').onchange=e=>{if(e.target.validity.valid){settings.spouse=e.target.value.trim().toLowerCase();write('hearth-settings',settings);syncSettingsToPocketBase();}};
 $('#syncDetailsButton').onclick=()=>{renderSyncDetails();$('#syncDialog').showModal();};
@@ -319,8 +288,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
    return;
   }
   if(b.dataset.stock){householdUI.transfer([homeItems('groceries').find(g=>g.id===b.dataset.stock)]);return;}
-  if(b.dataset.revoke){if(!confirm('Remove access for '+b.dataset.revoke+'?'))return;try{await post('/api/google/share',{calendar:shareCalendar.id,email:b.dataset.revoke,role:'none'});toast('Removed access for '+b.dataset.revoke);await loadSharing();}catch(error){$('#shareError').textContent=error.message;}}
+  if(b.dataset.revoke){if(!confirm('Remove access for '+b.dataset.revoke+'?'))return;try{await post('/api/google/share',{calendar:shareCalendar.id,email:b.dataset.revoke,role:'none'});await loadSharing();}catch(error){$('#shareError').textContent=error.message;}}
  });
+document.addEventListener('change',async e=>{const select=e.target.closest('[data-member-email]');if(!select)return;select.disabled=true;$('#shareError').textContent='';try{await post('/api/google/share',{calendar:shareCalendar.id,email:select.dataset.memberEmail,role:select.value});await loadSharing();}catch(error){$('#shareError').textContent=error.message;select.disabled=false;}});
 $('#mealWeekPrev').onclick=()=>{state.mealWeek=addDays(state.mealWeek,-7);renderMealWeek();};$('#mealWeekNext').onclick=()=>{state.mealWeek=addDays(state.mealWeek,7);renderMealWeek();};
 
 let editingCustomRecipeId=null;
@@ -339,6 +309,7 @@ function openCustomRecipeModal(recipe=null){
  $('#customRecipeName').value=recipe?.name||'';
  $('#customRecipeMinutes').value=recipe?.minutes||30;
  $('#customRecipeServings').value=recipe?.servings||2;
+ for(const name of ['Protein','Carbs','Fat'])$('#customRecipe'+name).value=recipe?.macros?.[name.toLowerCase()]??'';
  $('#customRecipeSteps').value=recipe?.steps?recipe.steps.join('\n'):'';
  $('#customRecipeError').textContent='';
  $('#customRecipeIngredientsList').innerHTML='';
@@ -368,7 +339,8 @@ $('#customRecipeForm').onsubmit=async e=>{
    minutes:$('#customRecipeMinutes').value,
    servings:$('#customRecipeServings').value,
    portions,
-   steps:$('#customRecipeSteps').value
+   steps:$('#customRecipeSteps').value,
+   macros:{protein:$('#customRecipeProtein').value,carbs:$('#customRecipeCarbs').value,fat:$('#customRecipeFat').value}
   };
   const normalized=normalizeCustomRecipe(recipeData);$('#saveCustomRecipeBtn').disabled=true;
   await homeChange('recipes',normalized);
@@ -403,45 +375,15 @@ window.addEventListener('offline',()=>{state.verified=false;renderSyncDetails();
 setInterval(()=>{if(!state.loading&&!state.mutating)flushQueue();},15000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 async function loadSharing(){
- const houseList=$('#householdShareList'),otherList=$('#sharingRules'),otherSec=$('#otherShareSection'),err=$('#shareError');
- if(houseList)houseList.innerHTML='<p class="muted">Loading household sharing status…</p>';
- if(otherList)otherList.innerHTML='';
- if(otherSec)otherSec.classList.add('hidden');
- if(err)err.textContent='';
+ const houseList=$('#householdShareList'),otherList=$('#sharingRules'),otherSection=$('#otherShareSection');
+ houseList.innerHTML='<p class="muted">Loading sharing status…</p>';otherList.innerHTML='';otherSection.classList.add('hidden');
  try{
-  const result=await api('/api/google/share?calendar='+encodeURIComponent(shareCalendar.id));
-  state.sharingRules=result.rules||[];
-  const pbMembers=(householdStore?.data.members||[]).map(m=>(m.email||'').toLowerCase()).filter(Boolean);
-  const localMembers=(state.members||[]).map(m=>(m||'').toLowerCase()).filter(Boolean);
-  const spouse=(state.partner||settings.spouse||'').toLowerCase();
-  const currentAccount=(state.account||'').toLowerCase();
-  const householdEmails=[...new Set([...pbMembers,...localMembers,spouse])].filter(e=>e&&e!==currentAccount);
-  if(houseList){
-   if(!householdEmails.length){
-    houseList.innerHTML='<p class="muted">No other household members found. Connect your household in Settings to enable one-click sharing.</p>';
-   }else{
-    houseList.innerHTML=householdEmails.map(email=>{
-     const rule=result.rules.find(r=>r.email?.toLowerCase()===email);
-     const role=rule?.role||'none';
-     const name=person(email);
-     const initial=(name||email).charAt(0).toUpperCase();
-     return `<div class="household-share-row"><div class="share-member-info"><span class="member-avatar">${esc(initial)}</span><div><strong>${esc(name)}</strong><small class="muted">${esc(email)}</small></div></div><select class="share-role-select" data-member-email="${esc(email)}" aria-label="Access for ${esc(name)}"><option value="none" ${role==='none'?'selected':''}>🔒 Private</option><option value="reader" ${role==='reader'?'selected':''}>👁️ Can view</option><option value="writer" ${role==='writer'?'selected':''}>✏️ Can view & edit</option></select></div>`;
-    }).join('');
-   }
-  }
-  const otherRules=result.rules.filter(r=>!householdEmails.includes(r.email?.toLowerCase()));
-  if(otherList&&otherSec){
-   if(otherRules.length){
-    otherSec.classList.remove('hidden');
-    otherList.innerHTML=otherRules.map(r=>`<div class="other-share-row"><span><strong>${esc(r.email)}</strong> · <span class="muted">${r.role==='writer'?'Can view & edit':'Can view'}</span></span><button type="button" class="text-button" data-revoke="${esc(r.email)}">Revoke</button></div>`).join('');
-   }else{
-    otherSec.classList.add('hidden');
-   }
-  }
- }catch(e){
-  if(err)err.textContent=e.message;
-  if(houseList)houseList.innerHTML='<p class="error">Could not load sharing rules: '+esc(e.message)+'</p>';
- }
+  const result=await api('/api/google/share?calendar='+encodeURIComponent(shareCalendar.id)),rules=result.rules||[];state.sharingRules=rules;
+  const members=[...new Set([...(householdStore?.data.members||[]).map(m=>m.email),...(state.members||[]),state.partner||settings.spouse].map(v=>String(v||'').trim().toLowerCase()).filter(v=>v&&v!==String(state.account||'').toLowerCase()))];
+  houseList.innerHTML=members.length?members.map(email=>{const role=rules.find(r=>r.email?.toLowerCase()===email)?.role||'none';return `<div class="household-share-row"><span>${esc(person(email))}<small class="muted">${esc(email)}</small></span><select class="share-role-select" data-member-email="${esc(email)}" aria-label="Access for ${esc(email)}"><option value="none" ${role==='none'?'selected':''}>Private</option><option value="reader" ${role==='reader'?'selected':''}>Can view</option><option value="writer" ${role==='writer'?'selected':''}>Can view & edit</option></select></div>`;}).join(''):'<p class="muted">No other household members are connected.</p>';
+  const others=rules.filter(r=>!members.includes(String(r.email||'').toLowerCase()));otherSection.classList.toggle('hidden',!others.length);
+  otherList.innerHTML=others.map(r=>`<div class="other-share-row"><span><strong>${esc(r.email)}</strong> · ${esc(r.role==='writer'?'Can view & edit':'Can view')}</span><button type="button" class="text-button" data-revoke="${esc(r.email)}">Revoke</button></div>`).join('');
+ }catch(error){$('#shareError').textContent=error.message;houseList.innerHTML='<p class="error">Could not load sharing status.</p>';}
 }
 
 $('#pbSignInBtn').onclick=async()=>{
@@ -494,10 +436,9 @@ $('#pbSignUpBtn').onclick=async()=>{
 };
 
 $('#pbDisconnectBtn').onclick=()=>{
- pb.logout();leaveHousehold();$('#accountDialog').close();
+ pb.logout();leaveHousehold();$('#settingsDialog').close();
  localStorage.removeItem('hearth-guest');
  sessionStorage.removeItem('hearth-guest');
- localStorage.removeItem('hearth-google-authed');
  updatePocketBaseUI();
  toast('Signed out of Hearth');
  showAuthOverlay();
@@ -565,11 +506,7 @@ if(authGuestBtn)authGuestBtn.onclick=()=>{
 };
 
 const authGoogleBtn=$('#authGoogleBtn');
-if(authGoogleBtn)authGoogleBtn.onclick=()=>{
-  const serverUrl=($('#authServerUrl')?.value.trim())||pb.getUrl();
-  if(serverUrl)pb.setUrl(serverUrl);
-  location.assign('/auth/google');
-};
+if(authGoogleBtn)authGoogleBtn.onclick=()=>location.assign('/auth/google');
 
 const authCard=$('#authCard');
 if(authCard)authCard.onsubmit=async(e)=>{
@@ -623,7 +560,7 @@ if(authCard)authCard.onsubmit=async(e)=>{
 };
 
 const pbAccountBtn=$('#pbAccountBtn');
-if(pbAccountBtn)pbAccountBtn.onclick=()=>{if(pb.isAuthenticated()||state.connected)openAccount();else showAuthOverlay();};
+if(pbAccountBtn)pbAccountBtn.onclick=()=>{if(pb.isAuthenticated()||state.connected)openSettings();else showAuthOverlay();};
 
 $('#pbConnectedState').insertAdjacentHTML('beforeend','<h3>Your household</h3><p id="householdName"></p><ul id="householdMembers" class="household-members"></ul><button id="createInvite" class="button">Create invitation code</button><div id="inviteCodePanel" class="hidden"><label for="inviteCode">Your invitation code</label><div class="invitation-copy"><input id="inviteCode" class="household-code" readonly spellcheck="false" autocomplete="off"><button type="button" class="primary" id="copyInviteCode">Copy code</button></div><p class="muted">Share privately. This code expires in 24 hours.</p><p id="inviteCopyStatus" role="status" aria-live="polite"></p></div><details><summary>Join another household</summary><p>Your current lists will move with you. Sync pending edits before joining.</p><label>Invitation code<input id="joinCode" autocomplete="off" maxlength="32"></label><button id="joinHousehold" class="button">Join and bring my lists</button></details><p id="householdError" class="error" role="alert"></p>');
 function resetInvitation(){$('#inviteCodePanel').classList.add('hidden');$('#inviteCode').value='';$('#inviteCopyStatus').textContent='';}

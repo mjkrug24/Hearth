@@ -8,6 +8,57 @@ const go=(page,name)=>page.getByRole('button',{name,exact:true}).click();
 test('Home first visit, persistent destinations, searchable picker retains chosen date and favorites',async({page})=>{
  await local(page);await expect(page.locator('[data-app=home]')).toHaveAttribute('aria-current','page');await go(page,'Meals');await page.locator('#mealWeekGrid [data-plan-day="2026-09-18"]').click();await expect(page.locator('#pickerDate')).toContainText('September 18');await page.locator('#pickerSearch').fill('omelet');await page.locator('[data-pick]').click();await expect(page.locator('#recipeDate')).toHaveValue('2026-09-18');await page.click('#favoriteRecipe');await page.click('#planRecipe');await expect(page.locator('#mealWeekGrid')).toContainText('Vegetable omelet');await page.check('#recipeFavorites');await expect(page.locator('#recipeList .recipe-button')).toHaveCount(1);await page.reload();await expect(page.locator('[data-app=meals]')).toHaveAttribute('aria-current','page');
 });
+test('Macro targets, eaten meals, and manual entries update recommendations without counting cooking',async({page})=>{
+ await local(page,{meals:[meal()]});await go(page,'Meals');
+ await page.locator('#macroTargetProtein').fill('100');
+ await page.locator('#macroTargetCarbs').fill('100');
+ await page.locator('#macroTargetFat').fill('40');
+ await page.locator('#macroTargetsForm button[type=submit]').click();
+ await expect(page.locator('#recipeRecommendationHint')).toContainText('remaining 100 g protein');
+
+ await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();
+ await expect(page.locator('#recipeLogProtein')).toHaveValue('15');
+ await expect(page.locator('#recipeLogCarbs')).toHaveValue('3');
+ await expect(page.locator('#recipeLogFat')).toHaveValue('12');
+ await page.locator('#logRecipeBtn').click();
+ await expect(page.locator('#macroLogCount')).toHaveText('1 logged');
+ await expect(page.locator('#macroProgress')).toContainText('15 / 100 g');
+ await expect(page.locator('#macroProgress')).toContainText('3 / 100 g');
+ await expect(page.locator('#macroProgress')).toContainText('12 / 40 g');
+ const before=await page.locator('#recipeList [data-recipe]').evaluateAll(rows=>rows.map(row=>row.dataset.recipe));
+ expect(before.indexOf(recipes[0].id)).toBeLessThan(before.indexOf(recipes[3].id));
+
+ await page.locator('.macro-manual summary').click();
+ await page.locator('#macroManualName').fill('Protein shake');
+ await page.locator('#macroManualProtein').fill('70');
+ await page.locator('#macroManualCarbs').fill('0');
+ await page.locator('#macroManualFat').fill('0');
+ await page.locator('#macroManualForm button[type=submit]').click();
+ await expect(page.locator('#macroLogCount')).toHaveText('2 logged');
+ await expect(page.locator('#macroProgress')).toContainText('85 / 100 g');
+ const after=await page.locator('#recipeList [data-recipe]').evaluateAll(rows=>rows.map(row=>row.dataset.recipe));
+ expect(after.indexOf(recipes[3].id)).toBeLessThan(after.indexOf(recipes[0].id));
+
+ const saved=await page.evaluate(()=>({targets:JSON.parse(localStorage.getItem('hearth-macro-targets-device')),logs:JSON.parse(localStorage.getItem('hearth-macro-logs-device'))}));
+ expect(saved.targets).toEqual({protein:100,carbs:100,fat:40});
+ expect(saved.logs).toHaveLength(2);
+ expect(saved.logs.find(entry=>entry.recipeId===recipes[2].id)).toMatchObject({date:day,servings:1,macros:{protein:15,carbs:3,fat:12}});
+ expect(saved.logs.find(entry=>entry.name==='Protein shake')).toMatchObject({date:day,macros:{protein:70,carbs:0,fat:0}});
+
+ await page.reload();
+ await expect(page.locator('[data-app=meals]')).toHaveAttribute('aria-current','page');
+ await expect(page.locator('#macroTargetProtein')).toHaveValue('100');
+ await expect(page.locator('#macroLogCount')).toHaveText('2 logged');
+ await expect(page.locator('#macroProgress')).toContainText('85 / 100 g');
+ const reloaded=await page.locator('#recipeList [data-recipe]').evaluateAll(rows=>rows.map(row=>row.dataset.recipe));
+ expect(reloaded.indexOf(recipes[3].id)).toBeLessThan(reloaded.indexOf(recipes[0].id));
+
+ await page.locator('#mealWeekGrid [data-cook]').click();
+ await page.locator('#confirmPreview').click();
+ await expect(page.locator('#mealWeekGrid')).toContainText('Cooked');
+ await expect(page.locator('#macroLogCount')).toHaveText('2 logged');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')).length)).toBe(2);
+});
 test('Shopping preview is editable, purchased items transfer once, cooking previews consume pantry',async({page})=>{
  await local(page,{meals:[meal()],pantry:[{id:id(),kind:'pantry',name:'eggs',amount:2,unit:'each',expires:'2026-09-16'}]});await go(page,'Meals');await page.click('#buildShopping');await expect(page.locator('#previewDialog')).toBeVisible();await expect(page.locator('#previewRows')).toContainText('At home 2');await page.getByLabel('eggs quantity',{exact:true}).fill('3');await page.click('#confirmPreview');await go(page,'Shopping');await page.getByLabel('Complete eggs',{exact:true}).check();await page.click('#transferPurchased');await page.click('#confirmPreview');await expect(page.getByLabel('Complete eggs',{exact:true})).toHaveCount(0);const home=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));expect(home.pantry.filter(i=>i.name==='eggs').reduce((n,i)=>n+i.amount,0)).toBe(5);await go(page,'Meals');await page.locator('#mealWeekGrid [data-cook]').click();await expect(page.locator('#previewRows')).toContainText('Expires 2026-09-16');await expect(page.locator('#previewWarnings')).toContainText('not available');await page.click('#confirmPreview');await expect(page.locator('#mealWeekGrid')).toContainText('Cooked');const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));expect(after.pantry.filter(i=>i.name==='eggs').reduce((n,i)=>n+i.amount,0)).toBe(1);expect(after.pantry.every(i=>i.amount>=0)).toBe(true);
 });

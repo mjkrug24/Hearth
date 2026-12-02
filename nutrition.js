@@ -1,0 +1,54 @@
+export const macroNames=['protein','carbs','fat'];
+export const emptyMacros=()=>({protein:0,carbs:0,fat:0});
+
+export function normalizeMacros(value,{optional=false}={}){
+ if(optional&&(!value||macroNames.every(name=>value[name]===''||value[name]==null)))return null;
+ if(!value||typeof value!=='object')throw new Error('Enter protein, carbs, and fat in grams.');
+ const result={};
+ for(const name of macroNames){
+  if(value[name]===''||value[name]==null)throw new Error('Enter protein, carbs, and fat in grams.');
+  const amount=Number(value[name]);
+  if(!Number.isFinite(amount)||amount<0||amount>1000)throw new Error('Each macro must be between 0 and 1,000 g.');
+  result[name]=Math.round(amount*10)/10;
+ }
+ return result;
+}
+
+export function recipeMacros(recipe,servings=1){
+ if(!recipe?.macros)return null;
+ const values=normalizeMacros(recipe.macros);
+ const count=Number(servings);
+ if(!Number.isFinite(count)||count<=0||count>20)throw new Error('Choose between 0 and 20 servings.');
+ return Object.fromEntries(macroNames.map(name=>[name,Math.round(values[name]*count*10)/10]));
+}
+
+export function macroCalories(macros){
+ return Math.round(macros.protein*4+macros.carbs*4+macros.fat*9);
+}
+
+export function dayMacros(logs,date){
+ return (Array.isArray(logs)?logs:[]).filter(entry=>entry.date===date).reduce((total,entry)=>{
+  for(const name of macroNames)total[name]+=Math.max(0,Number(entry.macros?.[name])||0);
+  return total;
+ },emptyMacros());
+}
+
+export function remainingMacros(targets,consumed){
+ return Object.fromEntries(macroNames.map(name=>[name,Math.max(0,Number(targets[name])-Number(consumed[name]||0))]));
+}
+
+export function mealFit(recipe,targets,consumed){
+ if(!recipe?.macros||!targets)return null;
+ const values=recipeMacros(recipe),remaining=remainingMacros(targets,consumed);
+ const unmet=macroNames.some(name=>remaining[name]>0);
+ if(!unmet)return {score:0,reason:'Daily targets reached'};
+ let score=0;
+ for(const name of macroNames){
+  const target=Math.max(1,Number(targets[name]));
+  score+=Math.min(values[name],remaining[name])/target;
+  score-=Math.max(0,values[name]-remaining[name])/target*1.75;
+ }
+ const strongest=macroNames.filter(name=>remaining[name]>0).sort((a,b)=>(values[b]/Math.max(1,targets[b]))-(values[a]/Math.max(1,targets[a])))[0];
+ const reason=strongest?`${Math.round(values[strongest])} g ${strongest} toward your remaining ${Math.round(remaining[strongest])} g`:'Daily targets reached';
+ return {score,reason};
+}
