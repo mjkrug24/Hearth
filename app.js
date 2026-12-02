@@ -41,6 +41,37 @@ const monthTitle=d=>d.toLocaleDateString(undefined,{month:'long',year:'numeric'}
 const shortDate=d=>d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const timeLabel=t=>{const [h,m]=t.split(':').map(Number);return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' AM':' PM');};
 let toastTimer,syncSequence=0,shareCalendar=null,editingItem=null;
+// Restore a dialog's trigger even when a refresh has replaced its original row.
+let dialogFocusEpoch=0,lastOutsideFocus=null;
+const dialogFocus=new WeakMap();
+function focusReference(element){
+ if(!(element instanceof HTMLElement)||element===document.body)return null;
+ const attributes=[...element.attributes].filter(a=>a.name.startsWith('data-'));
+ const selector=element.id?'#'+CSS.escape(element.id):attributes.length?element.tagName.toLowerCase()+attributes.map(a=>'['+a.name+'="'+CSS.escape(a.value)+'"]').join(''):null;
+ const summary=element.closest('details')?.querySelector(':scope > summary');
+ return {element,selector,summary:summary&&summary!==element?focusReference(summary):null};
+}
+function availableFocus(reference){
+ if(!reference)return null;
+ const element=reference.element?.isConnected?reference.element:reference.selector?$(reference.selector):null;
+ return element&&!element.matches(':disabled')&&element.checkVisibility()?element:availableFocus(reference.summary);
+}
+function rememberDialogFocus(dialog){if(!dialogFocus.has(dialog))dialogFocus.set(dialog,{reference:focusReference(document.activeElement)||lastOutsideFocus,epoch:dialogFocusEpoch});}
+document.addEventListener('beforetoggle',event=>{if(event.target instanceof HTMLDialogElement&&event.newState==='open')rememberDialogFocus(event.target);},true);
+document.addEventListener('focusin',event=>{const dialog=event.target.closest('dialog');if(dialog){if(!dialogFocus.has(dialog))dialogFocus.set(dialog,{reference:lastOutsideFocus,epoch:dialogFocusEpoch});}else lastOutsideFocus=focusReference(event.target);});
+document.addEventListener('close',event=>{
+ if(!(event.target instanceof HTMLDialogElement))return;
+ const saved=dialogFocus.get(event.target);dialogFocus.delete(event.target);
+ requestAnimationFrame(()=>{
+  if(!saved||event.target.open)return;
+  const openDialogs=$$('dialog[open]'),activeDialog=openDialogs.at(-1);
+  if(saved.epoch!==dialogFocusEpoch){if(!activeDialog)($('#authOverlay:not(.hidden) input')||$('.app-tabs [aria-current="page"]'))?.focus({preventScroll:true});return;}
+  const target=availableFocus(saved.reference);
+  if(target&&(!activeDialog||activeDialog.contains(target)))target.focus({preventScroll:true});
+  else if(!activeDialog&&(!document.activeElement?.checkVisibility()||document.activeElement===document.body))$('.app-tabs [aria-current="page"]')?.focus({preventScroll:true});
+ });
+},true);
+document.addEventListener('invalid',event=>{for(let details=event.target.closest('details');details;details=details.parentElement?.closest('details'))details.open=true;},true);
 function toast(message){$('#toast').textContent=message;$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),6000);}
 async function api(url,options={}){const r=await fetch(url,{cache:'no-store',credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}});const data=r.status===204?null:await r.json().catch(()=>({error:'The service returned an unexpected response.'}));if(!r.ok){const error=new Error(data?.error||'Request failed');error.status=r.status;throw error;}return data;}
 const post=(url,body,method='POST')=>api(url,{method,body:JSON.stringify(body)});
@@ -50,7 +81,7 @@ let householdStore=null,unsubscribeHousehold=null,applyingSettings=false;
 function syncSettingsToPocketBase(){if(applyingSettings||!householdStore)return;const store=householdStore,failed=error=>{if(store!==householdStore)return;state.homeSyncError=error.message;toast('Saved on this device. Account sync needs attention.');renderHome();};try{store.saveSettings({theme:settings.theme,view:settings.view,spouse:settings.spouse||'',calendarColors:read(calColorKey,{}),hiddenCalendars:state.hidden,favorites:read('hearth-favorites-'+state.homeAccount,[]),macroTargets:read('hearth-macro-targets-'+state.homeAccount,null),macroLogs:read('hearth-macro-logs-'+state.homeAccount,[]),workouts:read('hearth-workouts-'+state.homeAccount,{})});store.flush().catch(failed);}catch(error){failed(error);}}
 function applyPocketBaseSettings(data){if(!data)return;applyingSettings=true;try{if(['light','dark','system'].includes(data.theme)){settings.theme=data.theme;theme();}if(['month','week','day','schedule'].includes(data.view)){settings.view=data.view;$('#defaultView').value=data.view;}if(data.spouse!==undefined)settings.spouse=data.spouse;if(data.calendarColors&&typeof data.calendarColors==='object'){write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();}if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}if(Array.isArray(data.favorites))write('hearth-favorites-'+state.homeAccount,data.favorites);if(data.macroTargets&&typeof data.macroTargets==='object')write('hearth-macro-targets-'+state.homeAccount,data.macroTargets);if(Array.isArray(data.macroLogs))write('hearth-macro-logs-'+state.homeAccount,data.macroLogs);if(data.workouts&&typeof data.workouts==='object'&&!Array.isArray(data.workouts))write('hearth-workouts-'+state.homeAccount,data.workouts);write('hearth-settings',settings);householdUI?.render?.();householdUI?.refreshWorkouts?.();}finally{applyingSettings=false;}}
 function renderHouseholdStore(){if(!householdStore?.active)return;state.shared=true;state.homeAccount=householdStore.key;state.members=(householdStore.data.members||[]).map(m=>m.email);state.home=Object.fromEntries(kinds.map(k=>[k,householdStore.view('items').filter(i=>i.kind===k)]));state.localEvents=householdStore.view('events').map(e=>normalizeEvent({...e,calendar:'local',googleCalendarId:null}));state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];state.homeSyncError=householdStore.error||'';state.homePending=householdStore.data.queue.length+(householdStore.data.pendingSettings?1:0);state.homeReady=!!householdStore.data.household;renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();updatePocketBaseUI();}
-function closeAccountEditors(){for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','workoutDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog'])$('#'+id)?.close();}
+function closeAccountEditors(){dialogFocusEpoch++;lastOutsideFocus=null;for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','workoutDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog'])$('#'+id)?.close();}
 function activateHousehold(){const key=pb.getUrl()+':'+pb.user()?.id;if(householdStore?.identity===key)return;closeAccountEditors();householdStore?.close();householdStore=new HouseholdStore(pb,localStorage,renderHouseholdStore);householdStore.identity=key;renderHouseholdStore();}
 function leaveHousehold(){closeAccountEditors();householdStore?.close();householdStore=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();householdUI?.refreshWorkouts?.();render();}
 async function loadPocketBaseData(){if(!pb.isAuthenticated())return;activateHousehold();const store=householdStore;try{await store.flush();await store.refresh();if(store!==householdStore)return;if(!store.data.pendingSettings)applyPocketBaseSettings(store.data.settings);state.lastHomeSync=Date.now();await householdUI.migrateShared();}catch(e){if(store!==householdStore)return;state.homeSyncError=e.status===404?'Install the Hearth household migration and hooks on your server.':e.message;renderHome();}renderSyncDetails();}
@@ -214,7 +245,8 @@ $('#todayBtn').onclick=()=>{state.date=new Date();state.mini=new Date(state.date
 $('#prevBtn').onclick=()=>navigate(-1);$('#nextBtn').onclick=()=>navigate(1);
 $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()-1,1);renderMini();};$('#miniNext').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()+1,1);renderMini();};
 $('#viewSelect').onchange=e=>{state.view=e.target.value;$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=420;sync();};
-$('#searchInput').oninput=render;$('#createBtn').onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
+const calendarCreate=$('#createBtn');calendarCreate.className='primary calendar-create';calendarCreate.textContent='Add event';$('.toolbar').append(calendarCreate);
+$('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
 $('#connectBtn').onclick=()=>state.connected?sync():location.assign('/auth/google');$('#signInBtn').onclick=()=>location.assign('/auth/google');
 $('#disconnectBtn').onclick=async()=>{try{await post('/api/google/status',{},'DELETE');++syncSequence;state.connected=false;state.account='device';state.verified=false;localStorage.removeItem('hearth-account-cache');localStorage.removeItem('hearth-google-authed');state.events=[...state.localEvents];state.calendars=[localCalendar];$('#settingsDialog').close();await initConnection();toast('Disconnected Google account.');if(!pb.isAuthenticated()&&!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')){showAuthOverlay();}}catch(e){toast(e.message);}};
 $('#themeSelect').onchange=e=>{settings.theme=e.target.value;theme();};matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);

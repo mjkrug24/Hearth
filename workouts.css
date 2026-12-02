@@ -1,9 +1,18 @@
-#workoutWorkspace{flex:1;min-width:0;overflow:auto;padding:38px clamp(20px,4vw,64px) 48px;background:var(--bg)}
-.workout-heading{max-width:1400px;margin:0 auto 28px;display:flex;align-items:center;justify-content:space-between;gap:22px}
-.workout-heading h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(30px,3vw,44px);line-height:1.15;letter-spacing:-1.2px;margin:10px 0 12px}
+#workoutWorkspace{flex:1;min-width:0;overflow:auto;padding:24px clamp(20px,3vw,48px) 32px;background:var(--bg)}
+.workout-heading{max-width:1400px;margin:0 auto 16px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.workout-heading h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(26px,2.3vw,34px);line-height:1.15;letter-spacing:-.6px;margin:0 0 6px}
 .workout-heading p{margin:6px 0;color:var(--muted)}
 .workout-heading .eyebrow{color:var(--accent)}
-.workout-layout{max-width:1400px;margin:auto;display:grid;grid-template-columns:minmax(280px,.82fr) minmax(0,1.45fr);gap:22px;align-items:start}
+.workout-layout{max-width:1400px;margin:auto;display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
+.workout-toolbar{max-width:1400px;margin:0 auto 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.workout-toolbar #workoutSetupSummary{flex:1 0 100%;font-size:12px;margin:0}
+.workout-toolbar #workoutEditSetup{margin-left:auto}
+.workout-profile-card{max-width:880px;width:100%}
+.workout-profile-card .card-heading{margin-bottom:12px}
+.workout-profile-card .card-heading h2{margin:0}
+.workout-setup-actions{display:flex;gap:10px}
+.workout-plan-card,.workout-history-card{padding:20px}
+.workout-plan-card .card-heading h2,.workout-history-card .card-heading h2{margin:0 0 8px;font-size:20px}
 .workout-history-card{grid-column:1/-1}
 .workout-profile-card form{display:grid;gap:16px}
 .workout-profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -20,8 +29,22 @@
 .workout-profile-card form>.muted{margin:0}
 .workout-summary-pill{font-size:12px;white-space:nowrap;border:1px solid var(--line);background:var(--selected);padding:8px 12px;border-radius:20px;color:var(--blue)}
 .workout-plan-card .card-heading{align-items:start}
-.workout-plan-card .card-heading p{margin:-10px 0 18px}
-#workoutPlan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.workout-plan-card .card-heading p{margin:0 0 16px;font-size:13px}
+#workoutPlan{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.workout-plan-notices{grid-column:1/-1;display:grid;gap:8px}
+.workout-next .workout-day-head{align-items:center}
+.workout-next .eyebrow{margin:0 0 4px;font-size:10px;color:var(--accent)}
+.workout-next h3{margin:0;font-size:22px;font-family:Georgia,'Times New Roman',serif}
+.workout-week{display:grid;gap:7px;min-width:0}
+.workout-week>h3{margin:0 0 3px;font-size:14px}
+.workout-week>.workout-day{padding:11px 13px;border-radius:10px}
+.workout-week>.workout-day p{margin:4px 0 0}
+.workout-week details>summary{font-size:13px;cursor:pointer;min-height:24px;line-height:24px}
+.workout-week details>summary .workout-day-type{float:right;margin-left:8px}
+.workout-week details[open]>summary{margin-bottom:8px}
+.workout-week .workout-day-head strong{font-size:13px}
+.workout-week .workout-day-type{font-size:10px}
+.workout-week .text-button{padding:3px 0;font-size:12px}
 .workout-filter-note,.workout-alert{grid-column:1/-1;margin:0;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.5;background:var(--surface);border:1px solid var(--line)}
 .workout-alert{border-color:var(--accent)}
 .workout-day{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--surface);min-width:0}
@@ -38,6 +61,9 @@
 .workout-day li small{display:block;color:var(--muted);margin-top:3px;line-height:1.4}
 .workout-day .primary{width:100%;font-size:13px}
 .workout-guidance{border-top:1px solid var(--line);padding-top:16px;margin:20px 0 0!important;font-size:12px}
+.workout-guidance-details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted)}
+.workout-guidance-details summary{cursor:pointer;min-height:28px;line-height:28px}
+.workout-guidance-details .workout-guidance{margin:4px 0 0!important;border:0;padding:0}
 .workout-history-row{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding:14px 0}
 .workout-history-row:last-child{border:0}
 .workout-history-row>div{min-width:0}
@@ -68,4 +94,4 @@
 .workout-empty-draft{text-align:center;padding:20px}
 .workout-dialog .dialog-actions{margin-top:18px;flex-wrap:wrap}
 @media(max-width:1100px){.workout-layout{grid-template-columns:1fr}.workout-history-card{grid-column:auto}}
-@media(max-width:700px){body .app-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}body .app-tabs .nav-item{font-size:9px;padding:7px 0}#workoutWorkspace{padding:25px 16px 32px}.workout-heading{display:block;margin-bottom:24px}.workout-heading h1{font-size:34px}.workout-heading .primary{margin-top:14px;width:100%}.workout-layout{gap:18px}.workout-profile-grid{grid-template-columns:1fr 1fr}#workoutPlan{grid-template-columns:1fr}.workout-filter-note,.workout-alert{grid-column:auto}.workout-summary-pill{white-space:normal}.workout-profile-card fieldset{grid-template-columns:1fr 1fr}.workout-dialog{padding:20px}.workout-set{grid-template-columns:44px minmax(65px,1fr) minmax(105px,1.3fr) 36px;gap:5px}.workout-set label:has(.workout-load){grid-column:2/4;grid-row:2}.workout-set label:has(.workout-load) input{max-width:180px}.workout-set .icon{grid-column:4;grid-row:1}.workout-custom-fields{grid-template-columns:1fr}.workout-add-row{flex-wrap:wrap}.workout-add-row select,.workout-add-row button{width:100%}}
+@media(max-width:700px){body .app-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}body .app-tabs .nav-item{font-size:9px;padding:7px 0}#workoutWorkspace{padding:20px 16px 28px}.workout-heading{align-items:start;margin-bottom:16px;gap:10px}.workout-heading h1{font-size:28px}.workout-heading p{font-size:12px;line-height:1.4}.workout-heading .primary{font-size:12px;flex-shrink:0;padding:10px 12px}.workout-heading #workoutStorage{font-size:10px}.workout-toolbar{gap:8px;margin-bottom:14px}.workout-layout{gap:14px}.workout-plan-card,.workout-history-card{padding:16px}.workout-plan-card>.card-heading{flex-wrap:wrap;gap:0;margin-bottom:14px}.workout-plan-card .card-heading p{margin-bottom:8px}.workout-profile-grid{grid-template-columns:1fr 1fr}#workoutPlan{grid-template-columns:1fr}.workout-filter-note,.workout-alert{grid-column:auto}.workout-summary-pill{white-space:normal;padding:6px 9px}.workout-profile-card fieldset{grid-template-columns:1fr 1fr}.workout-dialog{padding:20px}.workout-set{grid-template-columns:44px minmax(65px,1fr) minmax(105px,1.3fr) 36px;gap:5px}.workout-set label:has(.workout-load){grid-column:2/4;grid-row:2}.workout-set label:has(.workout-load) input{max-width:180px}.workout-set .icon{grid-column:4;grid-row:1}.workout-custom-fields{grid-template-columns:1fr}.workout-add-row{flex-wrap:wrap}.workout-add-row select,.workout-add-row button{width:100%}}

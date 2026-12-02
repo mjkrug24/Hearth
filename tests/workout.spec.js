@@ -10,6 +10,8 @@ test('workout setup and completed set change the next schedule',async({page})=>{
  await page.locator('#workoutEquipment input[value=bands]').check();
  await page.locator('#workoutNotes').fill('Avoid squats and pushing because of a knee issue');
  await page.locator('#workoutProfileForm button[type=submit]').click();
+ await expect(page.locator('#workoutProfileForm')).toBeHidden();
+ await expect(page.locator('#workoutEditSetup')).toBeFocused();
  await expect(page.locator('#workoutInferred')).toContainText('squats');
  await expect(page.locator('#workoutPlan')).toContainText('Filtered out movements');
  await expect(page.locator('#workoutPlan')).not.toContainText('Band squat');
@@ -19,13 +21,20 @@ test('workout setup and completed set change the next schedule',async({page})=>{
  await page.locator('.workout-reps').first().fill('10');
  await page.locator('.workout-effort').first().selectOption('9');
  await page.locator('#workoutSessionForm button[type=submit]').click();
+ await expect(page.locator('#workoutLogToday')).toBeFocused();
+ await expect(page.locator('#workoutHistoryPanel')).toBeHidden();
+ await page.locator('#workoutHistoryTab').click();
+ await expect(page.locator('#workoutPlanPanel')).toBeHidden();
  await expect(page.locator('#workoutHistory')).toContainText('Seated band row');
+ await page.locator('#workoutPlanTab').click();
  await expect(page.locator('#workoutPlan')).toContainText('Extra recovery after a hard session.');
  const firstFuture=await page.locator('[data-workout-start]').first().getAttribute('data-workout-start');
  expect(firstFuture).toBe('2026-12-05');
  await page.reload();
  await page.locator('[data-app=workouts]').click();
+ await expect(page.locator('#workoutProfileForm')).toBeHidden();
  await expect(page.locator('#workoutHistory')).toContainText('Seated band row');
+ await page.locator('#workoutEditSetup').click();
  await expect(page.locator('#workoutNotes')).toHaveValue('Avoid squats and pushing because of a knee issue');
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -38,6 +47,7 @@ test('workout logging shows previous sets, supports timed holds, and rejects fut
  await page.goto('/');await page.locator('[data-app=workouts]').click();await page.click('#workoutLogToday');
  await page.selectOption('#workoutAddExercise','band-row');await page.click('#workoutAddExerciseBtn');
  await expect(page.locator('.workout-previous')).toContainText('12 reps at 25 lb');
+ await expect(page.locator('.workout-reps').first()).toHaveValue('');await expect(page.locator('.workout-effort').first()).toHaveValue('');
  await page.locator('.workout-reps').first().fill('10');await page.locator('.workout-effort').first().selectOption('7');
  await page.fill('#workoutDate','2026-12-03');await page.locator('#workoutSessionForm button[type=submit]').click();
  expect(await page.locator('#workoutDate').evaluate(input=>input.validity.rangeOverflow)).toBe(true);await expect(page.locator('#workoutDialog')).toBeVisible();
@@ -48,4 +58,24 @@ test('workout logging shows previous sets, supports timed holds, and rejects fut
  const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-workouts-device')).sessions);
  expect(logs).toHaveLength(3);expect(logs.flatMap(s=>s.entries).find(e=>e.exerciseId==='side-plank').sets[0]).toMatchObject({reps:30,unit:'seconds'});
  await page.locator('[data-workout-start]').first().click();await expect(page.locator('#workoutDate')).toHaveValue('2026-12-02');
+});
+
+test('workout sections keep setup drafts, support keyboard navigation, and focus the next session',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-02T16:00:00Z')});
+ await page.addInitScript(()=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-workouts-device',JSON.stringify({profile:{equipment:['bands'],days:3},sessions:[]}));});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{connected:false,configured:false}}));
+ await page.goto('/');await page.locator('[data-app=workouts]').click();
+ await expect(page.locator('#workoutPlanTab')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#workoutProfileForm')).toBeHidden();await expect(page.locator('.workout-next')).toBeVisible();
+ await page.click('#workoutEditSetup');await page.fill('#workoutNotes','No overhead movements');
+ await page.locator('#workoutPlanTab').focus();await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#workoutHistoryTab')).toBeFocused();await expect(page.locator('#workoutHistoryPanel')).toBeVisible();await expect(page.locator('#workoutProfileForm')).toBeHidden();
+ await page.locator('[data-app=home]').click();await page.locator('[data-app=workouts]').click();
+ await expect(page.locator('#workoutHistoryTab')).toHaveAttribute('aria-selected','true');
+ await page.locator('#workoutHistoryTab').focus();await page.keyboard.press('Home');
+ await expect(page.locator('#workoutNotes')).toHaveValue('No overhead movements');await expect(page.locator('#workoutProfileStatus')).toContainText('Unsaved');
+ await page.click('#workoutCancelSetup');await expect(page.locator('#workoutEditSetup')).toBeFocused();await page.click('#workoutEditSetup');await expect(page.locator('#workoutNotes')).toHaveValue('');await page.click('#workoutCancelSetup');
+ await page.locator('.workout-next [data-workout-start]').click();await expect(page.locator('.workout-reps').first()).toHaveValue('');await expect(page.locator('.workout-effort').first()).toHaveValue('');
+ await page.keyboard.press('Escape');await expect(page.locator('.workout-next [data-workout-start]')).toBeFocused();
+ for(const size of [{width:390,height:844},{width:768,height:1024},{width:1440,height:1000}]){await page.setViewportSize(size);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.workout-next [data-workout-start]')).toBeVisible();}
 });

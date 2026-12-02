@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+async function recipeOption(page,id){if(!await page.locator('#recipeOptions').evaluate(element=>element.open))await page.locator('#recipeOptions summary').click();await page.click('#'+id);}
 const calendars=[{id:'mine',name:'Personal',accessRole:'owner',primary:true,backgroundColor:'#1967d2',foregroundColor:'#ffffff'},{id:'work',name:'Work calendar',accessRole:'writer',backgroundColor:'#33aa55',foregroundColor:'#000000'}];
 const day='2026-09-15';
 const work={id:'work::1',googleEventId:'1',googleCalendarId:'work',title:'Work shift',date:day,endDate:day,time:'08:00',end:'17:00',startDateTime:day+'T13:00:00Z',endDateTime:day+'T22:00:00Z',allDay:false,eventType:'default',etag:'a'};
@@ -35,13 +36,13 @@ test('Navigation advances the correct period and six-row months are complete',as
 test('Household workflows and recipe details work; theme persists',async({page})=>{
  await setup(page,false);await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.getByRole('button',{name:'Tasks',exact:true}).click();await page.getByLabel('Task name',{exact:true}).fill('Take out recycling');await page.locator('#taskForm button').click();await expect(page.locator('#taskList')).toContainText('Take out recycling');await page.selectOption('#taskFilter','all');await page.getByLabel('Complete Take out recycling').check();
- await page.getByRole('button',{name:'Shopping',exact:true}).click();await page.getByLabel('Grocery item',{exact:true}).fill('eggs');await page.locator('#groceryForm button').click();await page.getByRole('button',{name:'Meals',exact:true}).click();await page.getByRole('button',{name:/Vegetable omelet/}).click();await expect(page.locator('#recipeDetails')).toContainText('Whisk 4 eggs');await page.click('#addIngredients');await page.click('#confirmPreview');await expect(page.locator('#groceryList')).toContainText('spinach');
+ await page.getByRole('button',{name:'Shopping',exact:true}).click();await page.getByLabel('Grocery item',{exact:true}).fill('eggs');await page.locator('#groceryForm button').click();await page.getByRole('button',{name:'Meals',exact:true}).click();await page.locator('[data-meal-view=recipes]').click();await page.getByRole('button',{name:/Vegetable omelet/}).click();await expect(page.locator('#recipeDetails')).toContainText('Whisk 4 eggs');if(!await page.locator('#recipeOptions').getAttribute('open').then(value=>value!==null))await recipeOption(page,'addIngredients');await page.click('#confirmPreview');await expect(page.locator('#groceryList')).toContainText('spinach');
  await expect(page.locator('#themeBtn')).toHaveCount(0);await page.click('#settingsBtn');await page.selectOption('#themeSelect','dark');await page.getByRole('button',{name:'Close settings',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
 });
 test('Add, view, scale, add ingredients, and delete custom recipe',async({page})=>{
  await setup(page,false);
  await page.getByRole('button',{name:'Home',exact:true}).click();
- await page.getByRole('button',{name:'Meals',exact:true}).click();await page.click('#addRecipeBtn');
+ await page.getByRole('button',{name:'Meals',exact:true}).click();await page.locator('[data-meal-view=recipes]').click();await page.click('#addRecipeBtn');
  await expect(page.locator('#customRecipeDialog')).toBeVisible();
  await page.fill('#customRecipeName','Garlic Butter Salmon');
  await page.fill('#customRecipeMinutes','20');
@@ -69,17 +70,17 @@ test('Add, view, scale, add ingredients, and delete custom recipe',async({page})
  await expect(page.locator('#recipeDialog')).toBeVisible();
  await expect(page.locator('#recipeDetails')).toContainText('fillet salmon');
  await expect(page.locator('#recipeDetails')).toContainText('Melt butter with minced garlic');
- await expect(page.locator('#deleteRecipeBtn')).toBeVisible();
+ await page.locator('#recipeOptions summary').click();await expect(page.locator('#deleteRecipeBtn')).toBeVisible();
  await expect(page.locator('#editRecipeBtn')).toBeVisible();
  await page.fill('#recipeServings','4');
  await expect(page.locator('#recipeDetails')).toContainText('4 fillet salmon');
- await page.click('#addIngredients');await page.click('#confirmPreview');
+ if(!await page.locator('#recipeOptions').getAttribute('open').then(value=>value!==null))await recipeOption(page,'addIngredients');await page.click('#confirmPreview');
  await expect(page.locator('#recipeDialog')).not.toBeVisible();
  await expect(page.locator('#groceryList')).toContainText('salmon');
  await expect(page.locator('#groceryList')).toContainText('butter');
  page.on('dialog',d=>d.accept());
  await recipeBtn.click();
- await page.click('#deleteRecipeBtn');
+ await recipeOption(page,'deleteRecipeBtn');
  await expect(page.locator('#recipeDialog')).not.toBeVisible();
  await expect(page.getByRole('button',{name:/Garlic Butter Salmon/})).toHaveCount(0);
 });

@@ -1,32 +1,35 @@
 import {test,expect} from '@playwright/test';
+async function recipeOption(page,id){if(!await page.locator('#recipeOptions').evaluate(element=>element.open))await page.locator('#recipeOptions summary').click();await page.click('#'+id);}
 import {recipes} from '../recipes.js';
 const day='2026-09-15';
 const id=()=>crypto.randomUUID();
 const meal=(extra={})=>({id:id(),kind:'meals',name:recipes[2].name,recipeId:recipes[2].id,recipeSnapshot:recipes[2],servings:2,due:day,done:false,...extra});
 async function local(page,home={}){await page.clock.install({time:new Date(day+'T14:00:00Z')});await page.addInitScript(data=>{localStorage.setItem('hearth-guest','1');if(!localStorage.getItem('seeded')){localStorage.setItem('hearth-home',JSON.stringify(data));localStorage.setItem('seeded','yes');}},home);await page.route('**/api/google/status',r=>r.fulfill({json:{configured:true,connected:false}}));await page.route('**/api/household',r=>r.fulfill({json:{shared:false,items:[]}}));await page.goto('/');await expect(page.locator('#homeStatus')).toHaveText('Saved on this device');}
 const go=(page,name)=>page.getByRole('button',{name,exact:true}).click();
+async function meals(page,view='today'){await go(page,'Meals');await page.locator(`[data-meal-view=${view}]`).click();}
+async function mealAction(page,action){await meals(page,'week');if(action==='planned-meal'){await page.locator('#mealWeekGrid [data-planned-meal]').first().click();return;}const menu=page.locator('#mealWeekGrid .meal-menu').first();await menu.locator('summary').click();await menu.locator(`[data-${action}]`).click();}
 
 test('Planning adds shared ingredient shortfalls once and cooking leads to a personal portion log',async({page})=>{
  await local(page,{pantry:[{id:id(),kind:'pantry',name:'eggs',amount:3,unit:'each'}]});await go(page,'Meals');
- for(let i=0;i<2;i++){await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();await page.click('#planRecipe');}
+ for(let i=0;i<2;i++){await meals(page,'recipes');await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();await page.click('#planRecipe');}
  const inventory=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));
  await expect.poll(async()=>(await inventory()).groceries.find(item=>item.name==='eggs')?.amount).toBe(5);
  const before=await inventory();expect(before.groceries.filter(item=>item.name==='eggs')).toHaveLength(1);
  await page.reload();expect((await inventory()).groceries).toEqual(before.groceries);
- await page.locator('#mealWeekGrid [data-planned-meal]').first().click();await page.click('#planRecipe');expect((await inventory()).groceries).toEqual(before.groceries);
+ await mealAction(page,'planned-meal');await page.click('#planRecipe');expect((await inventory()).groceries).toEqual(before.groceries);
  await page.locator('#mealWeekGrid [data-start-meal]').first().click();await page.click('#finishCooking');await page.click('#confirmPreview');
  await expect(page.locator('#macroEntryTitle')).toHaveText('Log your portion');await expect(page.locator('#macroEntryprotein')).toHaveValue('15');
  await page.fill('#macroEntryServings','0.5');await page.click('#macroEntrySave');
  const after=await inventory();expect(after.meals.filter(item=>item.done)).toHaveLength(1);expect(after.pantry.find(item=>item.name==='eggs').amount).toBe(0);
  const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')));expect(logs).toHaveLength(1);expect(logs[0]).toMatchObject({mealId:after.meals.find(item=>item.done).id,macros:{protein:7.5,carbs:1.5,fat:6}});
  await expect(page.locator('#mealWeekGrid')).toContainText('0.5 servings logged by you');await expect(page.locator('#mealWeekGrid [data-start-meal]')).toHaveCount(1);
- await page.setViewportSize({width:390,height:844});await page.locator('[data-meal-jump=mealWeekPanel]').click();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+ await page.setViewportSize({width:390,height:844});await meals(page,'week');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
  await page.screenshot({path:'test-results/meal-flow-mobile.png'});
 });
 
 test('Planning offline queues the meal and missing groceries in one household operation',async({page})=>{
  const store=sharedStore([]);await sharedSetup(page,store);await go(page,'Meals');store.offline=true;
- await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();await page.click('#planRecipe');
+ await meals(page,'recipes');await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();await page.click('#planRecipe');
  await expect(page.locator('#recipeDialog')).not.toBeVisible();
  const queue=await page.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(key=>key.startsWith('hearth-sync-v2:')))).queue);
  expect(queue).toHaveLength(1);expect(queue[0].changes.filter(change=>change.item.kind==='meals')).toHaveLength(1);expect(queue[0].changes.filter(change=>change.item.kind==='groceries')).toHaveLength(4);
@@ -34,7 +37,7 @@ test('Planning offline queues the meal and missing groceries in one household op
  expect(store.items.filter(item=>item.kind==='meals')).toHaveLength(1);expect(store.items.filter(item=>item.kind==='groceries')).toHaveLength(4);
 });
 test('Home first visit, persistent destinations, searchable picker retains chosen date and favorites',async({page})=>{
- await local(page);await expect(page.locator('[data-app=home]')).toHaveAttribute('aria-current','page');await go(page,'Meals');await page.locator('#mealWeekGrid [data-plan-day="2026-09-18"]').click();await expect(page.locator('#pickerDate')).toContainText('September 18');await page.locator('#pickerSearch').fill('omelet');await page.locator('[data-pick]').click();await expect(page.locator('#recipeDate')).toHaveValue('2026-09-18');await page.click('#favoriteRecipe');await page.click('#planRecipe');await expect(page.locator('#mealWeekGrid')).toContainText('Vegetable omelet');await page.check('#recipeFavorites');await expect(page.locator('#recipeList .recipe-button')).toHaveCount(1);await page.reload();await expect(page.locator('[data-app=meals]')).toHaveAttribute('aria-current','page');
+ await local(page);await expect(page.locator('[data-app=home]')).toHaveAttribute('aria-current','page');await go(page,'Meals');await meals(page,'week');await page.locator('#mealWeekGrid [data-plan-day="2026-09-18"]').click();await expect(page.locator('#pickerDate')).toContainText('September 18');await page.locator('#pickerSearch').fill('omelet');await page.locator('[data-pick]').click();await expect(page.locator('#recipeDate')).toHaveValue('2026-09-18');await recipeOption(page,'favoriteRecipe');await page.click('#planRecipe');await expect(page.locator('#mealWeekGrid')).toContainText('Vegetable omelet');await meals(page,'recipes');await page.check('#recipeFavorites');await expect(page.locator('#recipeList .recipe-button')).toHaveCount(1);await page.reload();await expect(page.locator('[data-app=meals]')).toHaveAttribute('aria-current','page');
 });
 test('Macro targets, eaten meals, and manual entries update recommendations without counting cooking',async({page})=>{
  await local(page,{meals:[meal()]});await go(page,'Meals');
@@ -44,11 +47,11 @@ test('Macro targets, eaten meals, and manual entries update recommendations with
  await page.locator('#macroTargetsForm button[type=submit]').click();
  await expect(page.locator('#recipeRecommendationHint')).toContainText('remaining 100 g protein');
 
- await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();
+ await meals(page,'recipes');await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();
  await expect(page.locator('#recipeLogProtein')).toHaveValue('15');
  await expect(page.locator('#recipeLogCarbs')).toHaveValue('3');
  await expect(page.locator('#recipeLogFat')).toHaveValue('12');
- await page.locator('#logRecipeBtn').click();
+ await page.locator('[data-recipe-intent=log]').click();await page.locator('#logRecipeBtn').click();await meals(page);
  await expect(page.locator('#macroLogCount')).toHaveText('1 logged');
  await expect(page.locator('#macroProgress')).toContainText('15 / 100 g');
  await expect(page.locator('#macroProgress')).toContainText('3 / 100 g');
@@ -81,34 +84,33 @@ test('Macro targets, eaten meals, and manual entries update recommendations with
  const reloaded=await page.locator('#recipeList [data-recipe]').evaluateAll(rows=>rows.map(row=>row.dataset.recipe));
  expect(reloaded.indexOf(recipes[3].id)).toBeLessThan(reloaded.indexOf(recipes[0].id));
 
- await page.locator('#mealWeekGrid [data-cook]').click();
+ await mealAction(page,'cook');
  await page.locator('#confirmPreview').click();
  await expect(page.locator('#mealWeekGrid')).toContainText('Cooked');
  await expect(page.locator('#macroLogCount')).toHaveText('2 logged');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')).length)).toBe(2);
 });
 test('Shopping preview is editable, purchased items transfer once, cooking previews consume pantry',async({page})=>{
- await local(page,{meals:[meal()],pantry:[{id:id(),kind:'pantry',name:'eggs',amount:2,unit:'each',expires:'2026-09-16'}]});await go(page,'Meals');await page.click('#buildShopping');await expect(page.locator('#previewDialog')).toBeVisible();await expect(page.locator('#previewRows')).toContainText('At home 2');await page.getByLabel('eggs quantity',{exact:true}).fill('1');await page.click('#confirmPreview');await go(page,'Shopping');await page.getByLabel('Complete eggs',{exact:true}).check();await page.click('#transferPurchased');await page.click('#confirmPreview');await expect(page.getByLabel('Complete eggs',{exact:true})).toHaveCount(0);const home=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));expect(home.pantry.filter(i=>i.name==='eggs').reduce((n,i)=>n+i.amount,0)).toBe(5);await go(page,'Meals');await page.locator('#mealWeekGrid [data-cook]').click();await expect(page.locator('#previewRows')).toContainText('Expires 2026-09-16');await expect(page.locator('#previewWarnings')).toContainText('not available');await page.click('#confirmPreview');await expect(page.locator('#mealWeekGrid')).toContainText('Cooked');const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));expect(after.pantry.filter(i=>i.name==='eggs').reduce((n,i)=>n+i.amount,0)).toBe(1);expect(after.pantry.every(i=>i.amount>=0)).toBe(true);
+ await local(page,{meals:[meal()],pantry:[{id:id(),kind:'pantry',name:'eggs',amount:2,unit:'each',expires:'2026-09-16'}]});await go(page,'Meals');await meals(page,'week');await page.click('#buildShopping');await expect(page.locator('#previewDialog')).toBeVisible();await expect(page.locator('#previewRows')).toContainText('At home 2');await page.getByLabel('eggs quantity',{exact:true}).fill('1');await page.click('#confirmPreview');await go(page,'Shopping');await page.getByLabel('Complete eggs',{exact:true}).check();await page.click('#transferPurchased');await page.click('#confirmPreview');await expect(page.getByLabel('Complete eggs',{exact:true})).toHaveCount(0);const home=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));expect(home.pantry.filter(i=>i.name==='eggs').reduce((n,i)=>n+i.amount,0)).toBe(5);await go(page,'Meals');await mealAction(page,'cook');await expect(page.locator('#previewRows')).toContainText('Expires 2026-09-16');await expect(page.locator('#previewWarnings')).toContainText('not available');await page.click('#confirmPreview');await expect(page.locator('#mealWeekGrid')).toContainText('Cooked');const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));expect(after.pantry.filter(i=>i.name==='eggs').reduce((n,i)=>n+i.amount,0)).toBe(1);expect(after.pantry.every(i=>i.amount>=0)).toBe(true);
 });
 test('Recurring chore creation, postponement and skip preserve its original date',async({page})=>{
  await local(page);await go(page,'Tasks');await page.getByLabel('Task name',{exact:true}).fill('Water plants');await page.getByLabel('Task due date').fill(day);await page.locator('.task-options summary').click();await page.locator('#taskForm [name=repeat]').selectOption('weekly');await page.locator('#taskForm .primary').click();await page.getByRole('button',{name:'Postpone',exact:true}).click();await page.locator('#postponeDate').fill('2026-09-17');await page.getByRole('button',{name:'Save date',exact:true}).click();await page.getByRole('button',{name:'Skip',exact:true}).click();await expect(page.locator('#taskList')).toContainText('2026-09-22');const data=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));expect(data.tasks).toHaveLength(2);expect(data.tasks.find(t=>t.done).skipped).toBe(true);expect(data.tasks.find(t=>!t.done).due).toBe('2026-09-22');
 });
 test('Legacy recipe migration is repeat-safe and deletion survives reload',async({page})=>{
- const custom={...recipes[0],id:'old-custom',name:'Family dinner',custom:true};await page.addInitScript(r=>{if(!localStorage.getItem('legacySeeded')){localStorage.setItem('hearth-custom-recipes',JSON.stringify([r]));localStorage.setItem('legacySeeded','1');}},custom);await local(page,{meals:[{id:id(),kind:'meals',name:'Family dinner',recipeId:8,due:day,servings:2}]});await go(page,'Meals');await page.getByRole('button',{name:/Family dinner.*Custom/}).click();page.on('dialog',d=>d.accept());await page.click('#deleteRecipeBtn');await page.clock.fastForward(11000);await page.reload();await expect(page.locator('#recipeList')).not.toContainText('Family dinner');await page.locator('#mealWeekGrid [data-planned-meal]').click();await expect(page.locator('#recipeDetails')).toContainText('chicken');
+ const custom={...recipes[0],id:'old-custom',name:'Family dinner',custom:true};await page.addInitScript(r=>{if(!localStorage.getItem('legacySeeded')){localStorage.setItem('hearth-custom-recipes',JSON.stringify([r]));localStorage.setItem('legacySeeded','1');}},custom);await local(page,{meals:[{id:id(),kind:'meals',name:'Family dinner',recipeId:8,due:day,servings:2}]});await go(page,'Meals');await meals(page,'recipes');await page.getByRole('button',{name:/Family dinner.*Custom/}).click();page.on('dialog',d=>d.accept());await recipeOption(page,'deleteRecipeBtn');await page.clock.fastForward(11000);await page.reload();await expect(page.locator('#recipeList')).not.toContainText('Family dinner');await mealAction(page,'planned-meal');await expect(page.locator('#recipeDetails')).toContainText('chicken');
 });
 test('Mobile screens avoid page overflow and icon assets are served with correct types',async({page,request})=>{
- await page.setViewportSize({width:390,height:844});await local(page,{meals:[meal()]});for(const dest of ['Home','Tasks','Meals','Shopping']){await go(page,dest);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);await expect(page.locator('[data-app='+dest.toLowerCase()+']')).toBeInViewport();}await go(page,'Meals');expect(await page.locator('#mealWeekGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(1);await page.click('#settingsBtn');await page.selectOption('#themeSelect','dark');await page.getByRole('button',{name:'Close settings',exact:true}).click();await page.screenshot({path:'test-results/hearth-meals-mobile-dark.png'});for(const [path,type] of [['/icon.svg','image/svg+xml'],['/icon-192.png','image/png'],['/icon-maskable.png','image/png'],['/apple-touch-icon.png','image/png'],['/manifest.json','application/manifest+json'],['/favicon.ico','image/x-icon']]){const r=await request.get(path);expect(r.ok()).toBe(true);expect(r.headers()['content-type']).toContain(type);}
+ await page.setViewportSize({width:390,height:844});await local(page,{meals:[meal()]});for(const dest of ['Home','Tasks','Meals','Shopping']){await go(page,dest);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);await expect(page.locator('[data-app='+dest.toLowerCase()+']')).toBeInViewport();}await meals(page,'week');expect(await page.locator('#mealWeekGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(1);await page.click('#settingsBtn');await page.selectOption('#themeSelect','dark');await page.getByRole('button',{name:'Close settings',exact:true}).click();await page.screenshot({path:'test-results/hearth-meals-mobile-dark.png'});for(const [path,type] of [['/icon.svg','image/svg+xml'],['/icon-192.png','image/png'],['/icon-maskable.png','image/png'],['/apple-touch-icon.png','image/png'],['/manifest.json','application/manifest+json'],['/favicon.ico','image/x-icon']]){const r=await request.get(path);expect(r.ok()).toBe(true);expect(r.headers()['content-type']).toContain(type);}
 });
 
-test('Groceries panel displays quantity and notes fields directly without dropdown', async({page})=>{
+test('Groceries keep quantity and unit visible with optional notes', async({page})=>{
  await local(page);
  await go(page, 'Shopping');
 
- // Verify details and summary dropdowns are not present in grocery form
- await expect(page.locator('#groceryForm summary')).toHaveCount(0);
- await expect(page.locator('#groceryForm details')).toHaveCount(0);
+ await expect(page.locator('#transferPurchased')).not.toBeVisible();
+ await expect(page.locator('#groceryForm details')).not.toHaveAttribute('open','');
 
- // Verify quantity, unit, and notes inputs are directly visible
+ // The frequently used fields stay visible; notes expand on demand.
  const nameInput = page.getByLabel('Grocery item', {exact: true});
  const amountInput = page.getByLabel('Grocery quantity', {exact: true});
  const unitSelect = page.getByLabel('Grocery unit', {exact: true});
@@ -117,6 +119,8 @@ test('Groceries panel displays quantity and notes fields directly without dropdo
  await expect(nameInput).toBeVisible();
  await expect(amountInput).toBeVisible();
  await expect(unitSelect).toBeVisible();
+ await expect(notesInput).not.toBeVisible();
+ await page.locator('#groceryForm summary').click();
  await expect(notesInput).toBeVisible();
 
  // Fill in grocery item with quantity, unit, and notes
@@ -147,13 +151,13 @@ async function sharedSetup(page,store,account='owner@example.com'){
 }
 const sharedStore=items=>({items:items.map(i=>({...i,updated_at:'2026-09-15T00:00:00.000Z'})),revision:Date.parse('2026-09-15T00:00:00Z'),receipts:new Map(),calls:[]});
 test('Two household sessions share imported recipes and keep planned snapshots after deletion',async({browser})=>{
- const store=sharedStore([]),a=await browser.newContext(),b=await browser.newContext(),p=await a.newPage(),q=await b.newPage();try{await p.addInitScript(r=>localStorage.setItem('hearth-home',JSON.stringify({recipes:[r],legacyRecipeMigrationComplete:true})),{...recipes[0],id:id(),kind:'recipes',name:'Our recipe',custom:true});await sharedSetup(p,store);await go(p,'Meals');await p.click('#importRecipes');await expect(p.locator('#recipeList')).toContainText('Our recipe');await sharedSetup(q,store,'partner@example.com');await go(q,'Meals');await q.getByRole('button',{name:/Our recipe/}).click();await q.click('#planRecipe');await expect.poll(()=>store.items.find(i=>i.kind==='meals')?.recipeSnapshot?.name).toBe('Our recipe');await p.reload();await p.click('#importRecipes');expect(store.items.filter(i=>i.kind==='recipes')).toHaveLength(1);p.on('dialog',d=>d.accept());await p.locator('#recipeList').getByRole('button',{name:/Our recipe/}).click();await p.click('#deleteRecipeBtn');await p.clock.fastForward(11000);await q.reload();await expect(q.locator('#recipeList')).not.toContainText('Our recipe');await q.locator('#mealWeekGrid [data-planned-meal]').click();await expect(q.locator('#recipeDetails')).toContainText('chicken');}finally{await a.close();await b.close();}
+ const store=sharedStore([]),a=await browser.newContext(),b=await browser.newContext(),p=await a.newPage(),q=await b.newPage();try{await p.addInitScript(r=>localStorage.setItem('hearth-home',JSON.stringify({recipes:[r],legacyRecipeMigrationComplete:true})),{...recipes[0],id:id(),kind:'recipes',name:'Our recipe',custom:true});await sharedSetup(p,store);await meals(p,'recipes');await p.click('#importRecipes');await expect(p.locator('#recipeList')).toContainText('Our recipe');await sharedSetup(q,store,'partner@example.com');await meals(q,'recipes');await q.getByRole('button',{name:/Our recipe/}).click();await q.click('#planRecipe');await expect.poll(()=>store.items.find(i=>i.kind==='meals')?.recipeSnapshot?.name).toBe('Our recipe');await p.reload();await meals(p,'recipes');await p.click('#importRecipes');expect(store.items.filter(i=>i.kind==='recipes')).toHaveLength(1);p.on('dialog',d=>d.accept());await p.locator('#recipeList').getByRole('button',{name:/Our recipe/}).click();await recipeOption(p,'deleteRecipeBtn');await p.clock.fastForward(11000);await q.reload();await expect(q.locator('#recipeList')).not.toContainText('Our recipe');await mealAction(q,'planned-meal');await expect(q.locator('#recipeDetails')).toContainText('chicken');}finally{await a.close();await b.close();}
 });
 test('Offline batch retries keep their operation ID and stale previews remain reviewable',async({page})=>{
- const store=sharedStore([meal()]);await sharedSetup(page,store);await go(page,'Meals');await page.click('#buildShopping');await page.getByLabel('eggs quantity',{exact:true}).fill('1');store.offline=true;await page.click('#confirmPreview');await expect(page.locator('#homeStatus')).toContainText('Sync needs attention');await expect.poll(()=>store.calls.length).toBeGreaterThan(0);const operationId=store.calls.at(-1).operationId;store.offline=false;await page.clock.fastForward(16000);await expect(page.locator('#homeStatus')).toContainText('synced');expect(store.calls.at(-1).operationId).toBe(operationId);expect(store.items.filter(i=>i.kind==='groceries')).toHaveLength(4);await page.click('#buildShopping');await page.getByLabel('eggs quantity',{exact:true}).fill('1');store.conflict=true;await page.click('#confirmPreview');await expect(page.locator('#previewError')).toContainText('Household changed');expect(store.items.find(i=>i.name==='eggs').amount).toBe(5);
+ const store=sharedStore([meal()]);await sharedSetup(page,store);await go(page,'Meals');await meals(page,'week');await page.click('#buildShopping');await page.getByLabel('eggs quantity',{exact:true}).fill('1');store.offline=true;await page.click('#confirmPreview');await expect(page.locator('#homeStatus')).toContainText('Sync needs attention');await expect.poll(()=>store.calls.length).toBeGreaterThan(0);const operationId=store.calls.at(-1).operationId;store.offline=false;await page.clock.fastForward(16000);await expect(page.locator('#homeStatus')).toContainText('synced');expect(store.calls.at(-1).operationId).toBe(operationId);expect(store.items.filter(i=>i.kind==='groceries')).toHaveLength(4);await meals(page,'week');await page.click('#buildShopping');await page.getByLabel('eggs quantity',{exact:true}).fill('1');store.conflict=true;await page.click('#confirmPreview');await expect(page.locator('#previewError')).toContainText('Household changed');expect(store.items.find(i=>i.name==='eggs').amount).toBe(5);
 });
 test('Account switching hides shared recipes and keeps pending operations bound to their owner',async({page})=>{
- const recipe={...recipes[0],id:id(),kind:'recipes',name:'Private household recipe',custom:true},store=sharedStore([recipe,meal()]);await sharedSetup(page,store);await go(page,'Meals');await page.click('#buildShopping');await page.getByLabel('eggs quantity',{exact:true}).fill('1');store.offline=true;await page.click('#confirmPreview');await page.route('**/api/google/status',r=>r.fulfill({json:{connected:true,configured:true,account:'stranger@example.com'}}));await page.route('**/api/household',r=>r.fulfill({json:{shared:false,items:[]}}));await page.evaluate(()=>{localStorage.setItem('hearth-pb-auth',JSON.stringify({token:'other-token',record:{id:'stranger@example.com',email:'stranger@example.com'}}));});await page.route('**/api/hearth/snapshot',r=>r.fulfill({json:{household:{id:'other'},members:[],items:[],events:[],settings:{}}}));await page.reload();await expect(page.locator('#recipeList')).not.toContainText('Private household recipe');const queue=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('hearth-sync-v2:')).map(k=>({key:k,data:JSON.parse(localStorage.getItem(k))})));expect(queue.find(q=>q.key.endsWith(':owner@example.com')).data.queue.length).toBe(1);
+ const recipe={...recipes[0],id:id(),kind:'recipes',name:'Private household recipe',custom:true},store=sharedStore([recipe,meal()]);await sharedSetup(page,store);await go(page,'Meals');await meals(page,'week');await page.click('#buildShopping');await page.getByLabel('eggs quantity',{exact:true}).fill('1');store.offline=true;await page.click('#confirmPreview');await page.route('**/api/google/status',r=>r.fulfill({json:{connected:true,configured:true,account:'stranger@example.com'}}));await page.route('**/api/household',r=>r.fulfill({json:{shared:false,items:[]}}));await page.evaluate(()=>{localStorage.setItem('hearth-pb-auth',JSON.stringify({token:'other-token',record:{id:'stranger@example.com',email:'stranger@example.com'}}));});await page.route('**/api/hearth/snapshot',r=>r.fulfill({json:{household:{id:'other'},members:[],items:[],events:[],settings:{}}}));await page.reload();await expect(page.locator('#recipeList')).not.toContainText('Private household recipe');const queue=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('hearth-sync-v2:')).map(k=>({key:k,data:JSON.parse(localStorage.getItem(k))})));expect(queue.find(q=>q.key.endsWith(':owner@example.com')).data.queue.length).toBe(1);
 });
 test('Multiple offline chore operations rebase snapshots in queue order',async({page})=>{
  const tasks=['Water plants','Vacuum'].map(name=>({id:id(),kind:'tasks',name,due:day,scheduledDue:day,repeat:'weekly',done:false})),store=sharedStore(tasks);await sharedSetup(page,store);await go(page,'Tasks');store.offline=true;await page.getByLabel('Complete Water plants',{exact:true}).click();await page.getByLabel('Complete Vacuum',{exact:true}).click();expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('hearth-sync-v2:')))).queue.length)).toBe(2);store.offline=false;await page.clock.fastForward(16000);await expect(page.locator('#homeStatus')).toContainText('synced');expect(store.items.filter(t=>t.done)).toHaveLength(2);expect(store.items.filter(t=>!t.done)).toHaveLength(2);expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('hearth-sync-v2:')))).queue.length)).toBe(0);
@@ -170,7 +174,7 @@ test('Event options expand for keyboard validation and dialogs keep focus',async
 
 test('Food logs can be corrected, repeated on another day, and restored after removal',async({page})=>{
  await local(page);await go(page,'Meals');
- await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();await page.click('#logRecipeBtn');
+ await meals(page,'recipes');await page.locator(`#recipeList [data-recipe="${recipes[2].id}"]`).click();await page.locator('[data-recipe-intent=log]').click();await page.click('#logRecipeBtn');await meals(page);
  await page.locator('[data-edit-macro]').click();await page.fill('#macroEntryServings','2');await page.fill('#macroEntryDate','2026-09-14');await page.click('#macroEntrySave');
  await expect(page.locator('#macroDate')).toHaveValue('2026-09-14');await expect(page.locator('#macroLogList')).toContainText('30 g protein');
  await page.click('#macroDayToday');await expect(page.locator('#macroLogCount')).toHaveText('');
@@ -182,8 +186,8 @@ test('Food logs can be corrected, repeated on another day, and restored after re
  const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')));expect(logs).toHaveLength(2);
  expect(logs.find(row=>row.date===day).macros).toEqual({protein:7.5,carbs:1.5,fat:6});
  await go(page,'Home');await expect(page.locator('#homeMacroSummary')).toContainText('7.5');await expect(page.locator('#homeWorkoutSummary')).toContainText('Set up workouts');
- await page.setViewportSize({width:390,height:844});await go(page,'Meals');await page.locator('[data-meal-jump=recipesPanel]').click();
- await expect(page.locator('#recipesPanel')).toBeFocused();await expect(page.locator('#recipesPanel h2')).toBeInViewport();
+ await page.setViewportSize({width:390,height:844});await go(page,'Meals');await page.locator('[data-meal-view=recipes]').click();
+ await expect(page.locator('[data-meal-view=recipes]')).toHaveAttribute('aria-selected','true');await expect(page.locator('#recipesPanel h2')).toBeInViewport();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
