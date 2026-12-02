@@ -84,6 +84,10 @@ Meals now has personal daily protein, carbohydrate, and fat targets, a dated foo
 
 Food logs support correcting portions, dates, and macro values, repeating a recent food, and undoing the last removal. Meals has shortcuts to the food log, recipe suggestions, and weekly plan. Home shows today's macro progress and the next suggested workout. Background refreshes preserve unfinished macro target and workout setup edits.
 
+Planning automatically adds missing ingredients to shopping, pooling all uncooked plans and subtracting pantry stock and groceries already listed (including purchased items awaiting transfer). The meal and new groceries save together, including offline. Existing plans and inventory changes also refresh shortfalls while Hearth is open. Matching names and units merge; existing shopping quantities are never automatically reduced or removed when plans change.
+
+Meal cards offer **Start cooking**, **Already cooked**, and **Log eaten**. Confirming pantry usage marks a meal cooked once and opens a personal portion log with its saved per-serving macros. Cancel that log if you have not eaten yet. Cooking remains shared household activity; portions eaten belong to your account, with a summary on each planned meal. Leftovers can be logged later without another pantry deduction.
+
 Workout logging shows previous sets for each movement and records timed holds in seconds. Multiple logs on the same date count as one training day; future dates cannot be recorded as completed workouts. Older logs remain accessible through **Show earlier workouts**. Settings writes and refreshes run in order so an in-flight refresh cannot replace a pending local food or workout log.
 
 Built-in estimates use common ingredient weights and [USDA FoodData Central](https://fdc.nal.usda.gov/data-documentation/) reference foods. Rice, pasta, oats, and lentils were treated as dry quantities; cans and salmon fillets required assumed weights. These assumptions can differ substantially from the food used at home. Daily targets are entered by the user; Hearth does not prescribe nutrition goals.

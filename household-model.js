@@ -22,6 +22,14 @@ export function shoppingPreview(meals,recipes,pantry,groceries){
   return {...row,required:quantity(row.required),owned:quantity(owned),listed:quantity(listed),amount:quantity(Math.max(0,row.required-owned-listed)),warning:[...pantry,...groceries].some(i=>normalizedFood(i.name)===normalizedFood(row.name)&&i.unit!==row.unit)?'Different units also listed; review separately.':''};
  });
 }
+// Pool demand across uncooked plans so pantry stock is only counted once.
+export function plannedShoppingChanges(meals,recipes,pantry,groceries){
+ const planned=meals.filter(meal=>!meal.done&&recipeFor(meal,recipes));
+ return shoppingPreview(planned,recipes,pantry,groceries).filter(row=>row.amount>0).map(row=>{
+  const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row));
+  return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,unit:row.unit,amount:quantity((existing?.amount||0)+row.amount),done:false,aisle:existing?.aisle||aisleFor(row.name)}};
+ });
+}
 export function cookingPreview(meal,recipes,pantry){
  const r=recipeFor(meal,recipes);if(!r)throw Error('Choose a replacement recipe before cooking this meal.');
  const available=pantry.map(i=>({...i})).sort((a,b)=>(a.expires||'9999').localeCompare(b.expires||'9999'));

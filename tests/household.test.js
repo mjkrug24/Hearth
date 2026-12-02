@@ -1,12 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {recipes} from '../recipes.js';
-import {recipeFor,migrateMeals,shoppingPreview,cookingPreview,advanceChore,applyChanges,useSoon} from '../household-model.js';
+import {recipeFor,migrateMeals,shoppingPreview,plannedShoppingChanges,cookingPreview,advanceChore,applyChanges,useSoon} from '../household-model.js';
 import {validateChanges} from '../api/_lib/household.js';
 const stock=(name,amount,unit='each',extra={})=>({id:crypto.randomUUID(),kind:'pantry',name,amount,unit,...extra});
 const recipe={id:'custom',name:'Dinner',servings:2,minutes:10,ingredients:['tomato'],portions:[{name:'tomato',amount:3,unit:'each'}],steps:['Cook.']};
 test('Legacy meal references become stable snapshots and survive reordered/deleted recipes',()=>{const meals=migrateMeals([{name:recipes[2].name,recipeId:2,servings:2}],recipes);assert.equal(meals[0].recipeId,recipes[2].id);assert.deepEqual(recipeFor(meals[0],[]),recipes[2]);const original=recipes[2].name;meals[0].recipeSnapshot.name='Copy';assert.equal(recipes[2].name,original);assert.equal(recipeFor({name:'Lost',recipeId:999},recipes),undefined);});
 test('Shopping subtracts pantry and all groceries, retaining unit mismatches',()=>{const rows=shoppingPreview([{recipeSnapshot:recipe,servings:4}],[],[stock('tomatoes',2),stock('tomato',500,'g')],[stock('tomato',1,'each',{done:true})]);assert.equal(rows[0].required,6);assert.equal(rows[0].amount,3);assert.match(rows[0].warning,/Different units/);assert.throws(()=>shoppingPreview([{name:'Missing',recipeId:'missing'}],[],[],[]),/replacement/);});
+test('Planned shopping pools uncooked meals and subtracts pantry, purchased, and listed groceries once',()=>{
+ const meals=[{recipeSnapshot:recipe,servings:2},{recipeSnapshot:recipe,servings:4},{recipeSnapshot:recipe,servings:20,done:true}];
+ const pantry=[stock('tomatoes',2)],listed=stock('tomato',1,'each',{kind:'groceries',done:false,aisle:'Farm stand',notes:'Buy ripe',assignedTo:'alex',updated_at:'2026-12-01T12:00:00Z'}),purchased=stock('tomato',2,'each',{kind:'groceries',done:true});
+ const groceries=[listed,purchased],changes=plannedShoppingChanges(meals,[],pantry,groceries);
+ assert.equal(changes.length,1);
+ assert.deepEqual(changes[0].item,{...listed,amount:5});
+ assert.equal(listed.amount,1);
+ assert.equal(purchased.amount,2);
+ const next=applyChanges({pantry,groceries,meals},changes);
+ assert.deepEqual(plannedShoppingChanges(next.meals,[],next.pantry,next.groceries),[]);
+ assert.deepEqual(next.groceries.find(item=>item.id===purchased.id),purchased);
+});
+test('Planned shopping adds a new row without reopening purchased items and keeps units separate',()=>{
+ const mixed={...recipe,portions:[{name:'tomato',amount:3,unit:'each'},{name:'tomato',amount:500,unit:'g'}]};
+ const purchased=stock('tomato',1,'each',{kind:'groceries',done:true}),pantry=[stock('tomatoes',100,'g')];
+ const changes=plannedShoppingChanges([{recipeSnapshot:mixed,servings:2}],[],pantry,[purchased]);
+ assert.equal(changes.length,2);
+ assert.deepEqual(changes.map(({item})=>[item.unit,item.amount]),[['each',2],['g',400]]);
+ for(const {item} of changes){assert.notEqual(item.id,purchased.id);assert.equal(item.kind,'groceries');assert.equal(item.done,false);assert.equal(item.aisle,'Produce');}
+ assert.notEqual(changes[0].item.id,changes[1].item.id);
+ const next=applyChanges({groceries:[purchased]},changes);
+ assert.deepEqual(plannedShoppingChanges([{recipeSnapshot:mixed,servings:2}],[],pantry,next.groceries),[]);
+});
+test('Cooked meals and unresolved recipes do not create automatic shopping entries',()=>{
+ assert.deepEqual(plannedShoppingChanges([{recipeSnapshot:recipe,servings:2,done:true},{name:'Unavailable recipe',recipeId:'missing',servings:2}],[],[],[]),[]);
+ assert.deepEqual(plannedShoppingChanges([{recipeId:recipe.id,servings:2}],[recipe],[stock('tomato',3)],[]),[]);
+});
 test('Cooking takes earliest-expiring stock first, reports shortages and never goes negative',()=>{const late=stock('tomato',3,'each',{expires:'2026-10-01'}),early=stock('tomato',1,'each',{expires:'2026-09-16'});const result=cookingPreview({recipeSnapshot:recipe,servings:2},[],[late,early]);assert.equal(result.rows[0].id,early.id);assert.equal(result.rows[0].amount,1);assert.equal(result.rows[1].amount,2);const shortage=cookingPreview({recipeSnapshot:recipe,servings:4},[],[early,stock('tomato',50,'g')]);assert.match(shortage.warnings.join(' '),/5 each/);assert.match(shortage.warnings.join(' '),/other units/);});
 test('Chore postponement keeps monthly anchor, skip rotates, and repeated advancement has one next ID',async()=>{const task={id:crypto.randomUUID(),kind:'tasks',name:'Clean',due:'2026-02-10',scheduledDue:'2026-01-31',repeat:'monthly',rotation:['a','b'],assignedTo:'a'};const changes=await advanceChore(task,true),again=await advanceChore(task,true);assert.equal(changes[1].item.due,'2026-02-28');assert.equal(changes[1].item.assignedTo,'b');assert.equal(changes[1].item.id,again[1].item.id);assert.equal(changes[0].item.skipped,true);const march=await advanceChore(changes[1].item);assert.equal(march[1].item.due,'2026-03-31');assert.equal(march[1].item.assignedTo,'a');});
 test('Compound local changes are immutable and use-soon includes overdue positive stock',()=>{const first=stock('Rice',2),home={pantry:[first],groceries:[]};const next=applyChanges(home,[{item:{...first,amount:1}},{item:stock('Milk',1),remove:true}]);assert.equal(home.pantry[0].amount,2);assert.equal(next.pantry[0].amount,1);assert.equal(useSoon([stock('A',1,'each',{expires:'2026-09-14'}),stock('B',0,'each',{expires:'2026-09-16'}),stock('C',1,'each',{expires:'2026-09-30'})],'2026-09-15').length,1);});
