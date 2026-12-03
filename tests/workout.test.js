@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleExercises,normalizeSessions,recommendSchedule,recommendWorkout} from '../workout-model.js';
+import {eligibleExercises,normalizeSessions,recommendSchedule,recommendWorkout,plannedSets} from '../workout-model.js';
 
 const session=(date,effort,exerciseId='chair-squat')=>({id:`${date}-${effort}`,date,entries:[{exerciseId,sets:[{reps:10,effort,load:0}]}]});
 
@@ -58,4 +58,18 @@ test('workout focus and preferred alternatives retain equipment and injury filte
  const workout=recommendWorkout(profile,[],'2026-09-15');assert.ok(workout.exercises.every(item=>['push','pull','core'].includes(item.exercise.pattern)));
  assert.equal(workout.exercises.find(item=>item.exercise.pattern==='push').exercise.id,'dumbbell-floor-press');assert.ok(!workout.exercises.some(item=>item.exercise.id==='barbell-row'));
  const excluded=recommendWorkout({...profile,limitations:['shoulder']},[],'2026-09-15');assert.ok(!excluded.exercises.some(item=>item.exercise.id==='dumbbell-floor-press'));
+});
+
+test('workout prefills use saved plans or previous reps and loads, never previous effort',()=>{
+ const logs=[{id:'last',date:'2026-12-01',entries:[{exerciseId:'band-row',sets:[{reps:12,effort:8,load:25},{reps:10,effort:9,load:30}]}]}];
+ assert.deepEqual(plannedSets('band-row',3,logs,'2026-12-02'),[{reps:12,load:25,effort:''},{reps:10,load:30,effort:''},{reps:10,load:30,effort:''}]);
+ assert.deepEqual(plannedSets('band-row',1,logs,'2026-12-02',[{reps:8,load:15}]),[{reps:8,load:15,effort:''}]);
+ assert.deepEqual(plannedSets('band-row',1,logs,'2026-11-30'),[{reps:8,load:'',effort:''}]);
+ assert.deepEqual(plannedSets('side-plank',1,[],'2026-12-02'),[{reps:20,load:0,effort:''}]);
+});
+
+test('custom timed workouts retain seconds longer than a rep limit through normalization',()=>{
+ const entry={exerciseId:'custom',name:'Wall hold',pattern:'squat',measure:'seconds',sets:[{reps:300,effort:7,load:0}]};
+ const normalized=normalizeSessions([{id:'hold',date:'2026-12-02',entries:[entry]}])[0];
+ assert.equal(normalized.entries[0].measure,'seconds');assert.equal(normalized.entries[0].sets[0].reps,300);assert.equal(normalized.entries[0].sets[0].unit,'seconds');
 });

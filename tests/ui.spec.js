@@ -116,7 +116,7 @@ test('Calendar color swatch opens palette and updates calendar and event colors'
  expect(saved.mine).toBe(1);
  await page.click('#connectBtn');
  await expect(lunchEvent).toHaveAttribute('style',/background:\s*#c44536/i);
- await swatch.click();
+ await swatch.locator('..').hover();await swatch.click();
  await expect(popover).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(popover).not.toBeVisible();

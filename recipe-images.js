@@ -10,7 +10,7 @@ export function installRecipeImages(){
   const title=name.value.trim();if(!title){$('#recipePictureStatus').textContent='Enter a recipe title first.';return;}
   controller?.abort();controller=new AbortController();const token=++revision;lastTitle=title;$('#recipePictures').open=true;$('#recipePictureStatus').textContent='Finding pictures on Wikimedia Commons...';$('#recipePictureResults').replaceChildren();
   const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrsearch:title+' food filetype:bitmap',gsrnamespace:'6',gsrlimit:'8',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'640'});
-  const timeout=setTimeout(()=>controller?.abort(),10000);
+  const searchController=controller,timeout=setTimeout(()=>searchController.abort(),10000);
   try{
    const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params,{signal:controller.signal});if(!response.ok)throw Error('Search unavailable');const data=await response.json();
    if(token!==revision||!$('#customRecipeDialog').open)return;

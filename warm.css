@@ -273,3 +273,7 @@ aside{padding-top:14px}
 @media(min-width:1001px){#mealTodayPanel>.today-meals{grid-column:1;grid-row:2}#upcomingCooking{grid-column:2;grid-row:2}#homeWorkspace #mealTodayPanel .macro-tracker{grid-column:1/-1}}
 @media(max-width:1000px){#upcomingCooking{margin-bottom:16px}}
 @media(max-width:700px){#macroProgress .macro-progress-grid,.macro-target-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-picture-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Pantry controls stay visible while the list refreshes. */
+.pantry-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,220px);gap:12px;align-items:end}.pantry-filters label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--muted)}.pantry-filters input,.pantry-filters select{width:100%;min-width:0}.pantry-count{font-size:12px;margin:8px 0}.pantry-count:empty{display:none}
+@media(max-width:480px){.pantry-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.pantry-filters input,.pantry-filters select{padding-inline:9px;font-size:13px}}

@@ -95,7 +95,7 @@ export function normalizeSessions(value=[]){
  if(!Array.isArray(value))return [];
  return value.filter(s=>s&&typeof s==='object'&&isDateKey(s.date)&&Array.isArray(s.entries)).map(s=>({
   id:String(s.id||''),date:s.date,recordedAt:String(s.recordedAt||''),
-  entries:s.entries.filter(e=>e&&(getExercise(e.exerciseId)||e.exerciseId==='custom'&&String(e.name||'').trim())&&Array.isArray(e.sets)).map(e=>({exerciseId:e.exerciseId,...(e.exerciseId==='custom'?{name:String(e.name).trim().slice(0,80),pattern:patternIds.has(e.pattern)?e.pattern:'core'}:{}),sets:e.sets.filter(set=>set&&Number.isInteger(Number(set.reps))&&Number(set.reps)>0&&Number.isFinite(Number(set.effort))&&Number(set.effort)>=1&&Number(set.effort)<=10).map(set=>({reps:clamp(Number(set.reps),1,getExercise(e.exerciseId)?.measure==='seconds'?3600:200),...(getExercise(e.exerciseId)?.measure==='seconds'?{unit:'seconds'}:{}),effort:clamp(Number(set.effort),1,10),load:Number.isFinite(Number(set.load))&&Number(set.load)>=0?Math.min(Number(set.load),10000):0}))})).filter(e=>e.sets.length)
+  entries:s.entries.filter(e=>e&&(getExercise(e.exerciseId)||e.exerciseId==='custom'&&String(e.name||'').trim())&&Array.isArray(e.sets)).map(e=>({exerciseId:e.exerciseId,...(e.exerciseId==='custom'?{name:String(e.name).trim().slice(0,80),pattern:patternIds.has(e.pattern)?e.pattern:'core',...(e.measure==='seconds'?{measure:'seconds'}:{})}:{}),sets:e.sets.filter(set=>set&&Number.isInteger(Number(set.reps))&&Number(set.reps)>0&&Number.isFinite(Number(set.effort))&&Number(set.effort)>=1&&Number(set.effort)<=10).map(set=>({reps:clamp(Number(set.reps),1,(getExercise(e.exerciseId)?.measure||e.measure)==='seconds'?3600:200),...((getExercise(e.exerciseId)?.measure||e.measure)==='seconds'?{unit:'seconds'}:{}),effort:clamp(Number(set.effort),1,10),load:Number.isFinite(Number(set.load))&&Number(set.load)>=0?Math.min(Number(set.load),10000):0}))})).filter(e=>e.sets.length)
  })).filter(s=>s.entries.length).sort((a,b)=>b.date.localeCompare(a.date)||b.recordedAt.localeCompare(a.recordedAt)).slice(0,200);
 }
 
@@ -157,4 +157,15 @@ export function recommendSchedule(profile,sessions,startDate){
   planned.push(date);days.push({date,type:'planned',workout});
  }
  return days;
+}
+
+// Prefills are suggestions. Only sets with an entered effort become completed sets.
+export function plannedSets(exerciseId,count,sessions,date,templateSets=null,name='',measure='reps'){
+ const exercise=getExercise(exerciseId),timed=(exercise?.measure||measure)==='seconds';
+ const previous=normalizeSessions(sessions).filter(session=>session.date<=date).flatMap(session=>session.entries).find(entry=>entry.exerciseId===exerciseId&&(exerciseId!=='custom'||entry.name===name));
+ const defaultReps=Number.parseInt(exercise?.reps,10)||(timed?20:8);
+ return Array.from({length:Math.min(20,Math.max(1,count))},(_,index)=>{
+  const preset=templateSets?.[index],prior=previous?.sets[index]||previous?.sets.at(-1);
+  return {reps:preset?.reps??prior?.reps??defaultReps,load:preset?.load??prior?.load??(exercise?.requires.every(id=>['bodyweight','bench'].includes(id))?0:''),effort:''};
+ });
 }
