@@ -36,7 +36,7 @@ test('Navigation advances the correct period and six-row months are complete',as
 test('Household workflows and recipe details work; theme persists',async({page})=>{
  await setup(page,false);await page.getByRole('button',{name:'Home',exact:true}).click();
  await page.getByRole('button',{name:'Tasks',exact:true}).click();await page.getByLabel('Task name',{exact:true}).fill('Take out recycling');await page.locator('#taskForm button').click();await expect(page.locator('#taskList')).toContainText('Take out recycling');await page.selectOption('#taskFilter','all');await page.getByLabel('Complete Take out recycling').check();
- await page.getByRole('button',{name:'Shopping',exact:true}).click();await page.getByLabel('Grocery item',{exact:true}).fill('eggs');await page.locator('#groceryForm button').click();await page.getByRole('button',{name:'Meals',exact:true}).click();await page.locator('[data-meal-view=recipes]').click();await page.getByRole('button',{name:/Vegetable omelet/}).click();await expect(page.locator('#recipeDetails')).toContainText('Whisk 4 eggs');if(!await page.locator('#recipeOptions').getAttribute('open').then(value=>value!==null))await recipeOption(page,'addIngredients');await page.click('#confirmPreview');await expect(page.locator('#groceryList')).toContainText('spinach');
+ await page.getByRole('button',{name:'Shopping',exact:true}).click();await page.getByLabel('Grocery item',{exact:true}).fill('eggs');await page.locator('#groceryForm button').click();await page.getByRole('button',{name:'Meals',exact:true}).click();await page.locator('[data-meal-view=recipes]').click();await page.getByRole('button',{name:/Vegetable omelet/}).click();await expect(page.locator('#recipeDetails')).toContainText('Whisk 4 eggs');await recipeOption(page,'addIngredients');await page.click('#confirmPreview');await expect(page.locator('#groceryList')).toContainText('spinach');
  await expect(page.locator('#themeBtn')).toHaveCount(0);await page.click('#settingsBtn');await page.selectOption('#themeSelect','dark');await page.getByRole('button',{name:'Close settings',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
 });
 test('Add, view, scale, add ingredients, and delete custom recipe',async({page})=>{
@@ -74,7 +74,7 @@ test('Add, view, scale, add ingredients, and delete custom recipe',async({page})
  await expect(page.locator('#editRecipeBtn')).toBeVisible();
  await page.fill('#recipeServings','4');
  await expect(page.locator('#recipeDetails')).toContainText('4 fillet salmon');
- if(!await page.locator('#recipeOptions').getAttribute('open').then(value=>value!==null))await recipeOption(page,'addIngredients');await page.click('#confirmPreview');
+ await recipeOption(page,'addIngredients');await page.click('#confirmPreview');
  await expect(page.locator('#recipeDialog')).not.toBeVisible();
  await expect(page.locator('#groceryList')).toContainText('salmon');
  await expect(page.locator('#groceryList')).toContainText('butter');

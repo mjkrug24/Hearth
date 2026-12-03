@@ -7,6 +7,7 @@
 .workout-toolbar{max-width:1400px;margin:0 auto 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .workout-toolbar #workoutSetupSummary{flex:1 0 100%;font-size:12px;margin:0}
 .workout-toolbar #workoutEditSetup{margin-left:auto}
+.workout-toolbar .section-tabs{margin:0;min-width:220px}
 .workout-profile-card{max-width:880px;width:100%}
 .workout-profile-card .card-heading{margin-bottom:12px}
 .workout-profile-card .card-heading h2{margin:0}
