@@ -1,3 +1,4 @@
+import {installRecipeImages} from './recipe-images.js';
 import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
@@ -349,10 +350,12 @@ function addIngredientRow(amount='',unit='each',name=''){
  };
  $('#customRecipeIngredientsList').appendChild(div);
 }
+$('#customRecipeProtein').closest('.form-grid').insertAdjacentHTML('afterbegin','<label>Calories per serving (optional)<input id="customRecipeCalories" type="number" min="0" max="9000" step="1" placeholder="Calculate from macros"></label>');
+const recipePictures=installRecipeImages();
 function openCustomRecipeModal(recipe=null){
  editingCustomRecipeId=recipe?.id||null;
  $('#customRecipeHeading').textContent=recipe?'Edit recipe':'Add your own recipe';
- $('#customRecipeName').value=recipe?.name||'';
+ $('#customRecipeName').value=recipe?.name||'';recipePictures.reset(recipe);$('#customRecipeCalories').value=recipe?.macros?.calories??'';
  $('#customRecipeMinutes').value=recipe?.minutes||30;
  $('#customRecipeServings').value=recipe?.servings||2;
  for(const name of ['Protein','Carbs','Fat'])$('#customRecipe'+name).value=recipe?.macros?.[name.toLowerCase()]??'';
@@ -379,14 +382,14 @@ $('#customRecipeForm').onsubmit=async e=>{
   if(name&&amount>0)portions.push({name,amount,unit});
  }
  try{
-  const recipeData={
+  const recipeData={...recipePictures.value(),
    id:editingCustomRecipeId||crypto.randomUUID(),
    name:$('#customRecipeName').value.trim(),
    minutes:$('#customRecipeMinutes').value,
    servings:$('#customRecipeServings').value,
    portions,
    steps:$('#customRecipeSteps').value,
-   macros:{protein:$('#customRecipeProtein').value,carbs:$('#customRecipeCarbs').value,fat:$('#customRecipeFat').value}
+   macros:{calories:$('#customRecipeCalories').value,protein:$('#customRecipeProtein').value,carbs:$('#customRecipeCarbs').value,fat:$('#customRecipeFat').value}
   };
   const normalized=normalizeCustomRecipe(recipeData);$('#saveCustomRecipeBtn').disabled=true;
   await homeChange('recipes',normalized);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeMacros,normalizeMacroLogs,recipeMacros,dayMacros,remainingMacros,mealFit} from '../nutrition.js';
+import {normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit} from '../nutrition.js';
 
 const targets={protein:100,carbs:100,fat:40};
 
@@ -57,4 +57,10 @@ test('invalid cached food logs cannot poison daily totals or crash rendering',()
  const valid={id:'food',date:'2026-12-02',name:'Lunch',macros:{protein:30,carbs:40,fat:10}};
  assert.deepEqual(normalizeMacroLogs([null,{},valid,{...valid,id:'bad-date',date:'2026-02-30'},{...valid,id:'bad-macros',macros:{protein:Infinity,carbs:2,fat:3}}]),[valid]);
  assert.deepEqual(dayMacros([null,{date:valid.date,macros:{protein:Infinity,carbs:-1}},valid],valid.date),valid.macros);
+});
+
+test('label calories scale with portions and mix with estimated older logs',()=>{
+ const values=normalizeMacros({protein:10,carbs:20,fat:5,calories:180});assert.equal(macroCalories(recipeMacros({macros:values},1.5)),270);
+ assert.equal(dayCalories([{date:'2026-09-15',macros:values},{date:'2026-09-15',macros:{protein:10,carbs:20,fat:5}},{date:'2026-09-16',macros:values}],'2026-09-15'),345);
+ assert.throws(()=>normalizeMacros({protein:1,carbs:1,fat:1,calories:-1}));assert.throws(()=>normalizeMacros({calories:100},{optional:true}));
 });

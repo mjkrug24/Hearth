@@ -263,3 +263,13 @@ aside{padding-top:14px}
  .dashboard .home-macro-row{font-size:11px;grid-template-columns:1fr;gap:2px;margin:7px 0}.dashboard .home-macro-row progress{margin:0;height:5px}
  #homeMacroSummary>p.muted{font-size:11px}#homeWorkoutSummary>p{font-size:12px;line-height:1.5}#homeWorkoutSummary>p.muted{display:none}
 }
+
+/* Food planning, calorie tracking, and recipe pictures. */
+.calendar-row .color-swatch{opacity:0;pointer-events:none;transition:opacity .15s}.calendar-row:hover .color-swatch,.calendar-row:focus-within .color-swatch,.calendar-row .color-swatch:focus-visible{opacity:1;pointer-events:auto}
+@media(hover:none){.calendar-row .color-swatch{opacity:1;pointer-events:auto}}
+.upcoming-cooking h2{font-size:21px}.upcoming-meal{margin:10px 0}.upcoming-meal>small{color:var(--muted)}.upcoming-meal .planned-meal{padding:8px 0}.home-cooking-row{display:grid;border-bottom:1px solid var(--line);padding:8px 0}.home-cooking-row small{color:var(--muted);font-size:11px}.home-cooking-row .text-button{text-align:left}
+#macroProgress .macro-progress-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid>button{grid-column:1/-1}#recipeLogFields .macro-target-grid,#macroEntryDialog .macro-target-grid,.recipe-macros-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.recipe-picture-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.recipe-picture-choice{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:0;text-align:left}.recipe-picture-choice img{width:100%;height:100px;object-fit:cover}.recipe-picture-choice span{display:block;font-size:10px;overflow-wrap:anywhere}.recipe-picture-preview{max-width:100%;height:140px;border-radius:8px}.recipe-image-credit{font-size:12px;overflow-wrap:anywhere}
+@media(min-width:1001px){#mealTodayPanel>.today-meals{grid-column:1;grid-row:2}#upcomingCooking{grid-column:2;grid-row:2}#homeWorkspace #mealTodayPanel .macro-tracker{grid-column:1/-1}}
+@media(max-width:1000px){#upcomingCooking{margin-bottom:16px}}
+@media(max-width:700px){#macroProgress .macro-progress-grid,.macro-target-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-picture-results{grid-template-columns:repeat(2,minmax(0,1fr))}}

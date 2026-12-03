@@ -3,7 +3,7 @@ export const macroNames=['protein','carbs','fat'];
 export const emptyMacros=()=>({protein:0,carbs:0,fat:0});
 
 export function normalizeMacros(value,{optional=false,max=1000}={}){
- if(optional&&(!value||macroNames.every(name=>value[name]===''||value[name]==null)))return null;
+ if(optional&&(!value||macroNames.every(name=>value[name]===''||value[name]==null)&&(value.calories===''||value.calories==null)))return null;
  if(!value||typeof value!=='object')throw new Error('Enter protein, carbs, and fat in grams.');
  const result={};
  for(const name of macroNames){
@@ -12,6 +12,7 @@ export function normalizeMacros(value,{optional=false,max=1000}={}){
   if(!Number.isFinite(amount)||amount<0||amount>max)throw new Error(`Each macro must be between 0 and ${max.toLocaleString('en-US')} g.`);
   result[name]=Math.round(amount*10)/10;
  }
+ if(value.calories!==''&&value.calories!=null){const calories=Number(value.calories);if(!Number.isFinite(calories)||calories<0||calories>max*9)throw new Error('Enter a valid calorie amount.');result.calories=Math.round(calories);}
  return result;
 }
 
@@ -20,12 +21,15 @@ export function recipeMacros(recipe,servings=1){
  const values=normalizeMacros(recipe.macros);
  const count=Number(servings);
  if(!Number.isFinite(count)||count<=0||count>20)throw new Error('Choose between 0 and 20 servings.');
- return Object.fromEntries(macroNames.map(name=>[name,Math.round(values[name]*count*10)/10]));
+ return {...Object.fromEntries(macroNames.map(name=>[name,Math.round(values[name]*count*10)/10])),...(values.calories!=null?{calories:Math.round(values.calories*count)}:{})};
 }
 
 export function macroCalories(macros){
+ if(macros.calories!=null&&Number.isFinite(Number(macros.calories)))return Math.round(Number(macros.calories));
  return Math.round(macros.protein*4+macros.carbs*4+macros.fat*9);
 }
+
+export function dayCalories(logs,date){return logs.filter(entry=>entry.date===date).reduce((sum,entry)=>sum+macroCalories(entry.macros),0);}
 
 export function dayMacros(logs,date){
  return (Array.isArray(logs)?logs:[]).filter(entry=>entry?.date===date).reduce((total,entry)=>{

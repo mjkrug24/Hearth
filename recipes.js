@@ -49,7 +49,7 @@ export function normalizeCustomRecipe(recipe){
  return {
   id:recipe.id||('recipe-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),
   name,
-  image:recipe.image||'',
+  image:recipe.image||'',imageCredit:String(recipe.imageCredit||'').slice(0,300),imagePage:String(recipe.imagePage||'').startsWith('https://commons.wikimedia.org/wiki/')?recipe.imagePage:'',imageCredit:String(recipe.imageCredit||'').slice(0,300),imagePage:String(recipe.imagePage||'').startsWith('https://commons.wikimedia.org/wiki/')?recipe.imagePage:'',
   minutes,
   servings,
   ingredients,

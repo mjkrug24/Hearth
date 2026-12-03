@@ -103,8 +103,8 @@ test('A resync replaces changed Google events without deleting remote events',as
 test('Calendar color swatch opens palette and updates calendar and event colors',async({page})=>{
  await setup(page);
  const swatch=page.locator('[data-color-for="mine"]');
- await expect(swatch).toBeVisible();
- await swatch.click();
+ await expect(swatch).toHaveCSS('opacity','0');await swatch.locator('..').hover();await expect(swatch).toHaveCSS('opacity','1');
+ await swatch.locator('..').hover();await swatch.click();
  const popover=page.locator('.color-palette-popover');
  await expect(popover).toBeVisible();
  await expect(popover.locator('.palette-dot')).toHaveCount(10);

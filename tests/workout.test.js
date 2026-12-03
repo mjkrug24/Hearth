@@ -52,3 +52,10 @@ test('invalid dates and empty sets are ignored, and timed holds retain seconds',
  const invalid=session('2026-02-30',7),timed=session('2026-12-02',7,'side-plank');timed.entries[0].sets=[null,{reps:240,effort:7,load:0}];
  const result=normalizeSessions([invalid,timed]);assert.equal(result.length,1);assert.deepEqual(result[0].entries[0].sets,[{reps:240,unit:'seconds',effort:7,load:0}]);
 });
+
+test('workout focus and preferred alternatives retain equipment and injury filtering',()=>{
+ const profile={equipment:['dumbbells','bands'],focus:'upper',preferredExercises:{push:'dumbbell-floor-press',pull:'barbell-row'}};
+ const workout=recommendWorkout(profile,[],'2026-09-15');assert.ok(workout.exercises.every(item=>['push','pull','core'].includes(item.exercise.pattern)));
+ assert.equal(workout.exercises.find(item=>item.exercise.pattern==='push').exercise.id,'dumbbell-floor-press');assert.ok(!workout.exercises.some(item=>item.exercise.id==='barbell-row'));
+ const excluded=recommendWorkout({...profile,limitations:['shoulder']},[],'2026-09-15');assert.ok(!excluded.exercises.some(item=>item.exercise.id==='dumbbell-floor-press'));
+});
