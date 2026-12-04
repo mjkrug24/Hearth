@@ -272,8 +272,32 @@ aside{padding-top:14px}
 .recipe-picture-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.recipe-picture-choice{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:0;text-align:left}.recipe-picture-choice img{width:100%;height:100px;object-fit:cover}.recipe-picture-choice span{display:block;font-size:10px;overflow-wrap:anywhere}.recipe-picture-preview{max-width:100%;height:140px;border-radius:8px}.recipe-image-credit{font-size:12px;overflow-wrap:anywhere}
 @media(min-width:1001px){#mealTodayPanel>.today-meals{grid-column:1;grid-row:2}#upcomingCooking{grid-column:2;grid-row:2}#homeWorkspace #mealTodayPanel .macro-tracker{grid-column:1/-1}}
 @media(max-width:1000px){#upcomingCooking{margin-bottom:16px}}
+
+.food-activity{max-width:1400px;margin:0 auto 12px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg)}
+#foodActivityRows{display:grid;gap:10px;padding:0 0 12px;font-size:13px}
+#foodActivityRows article{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#foodActivityRows small{display:block;color:var(--muted);margin-top:3px}
+#foodActivityRows ul{padding-left:20px;margin:6px 0 0}
+#foodActivityRows button{justify-self:start}
+.upcoming-meal{display:grid;grid-template-columns:minmax(62px,auto) minmax(0,1fr);gap:8px;align-items:center;margin:0;border-bottom:1px solid var(--line)}
+.upcoming-meal:last-child{border-bottom:0}
+.upcoming-meal .text-button{text-align:left;overflow-wrap:anywhere;white-space:normal}
+.home-calorie-summary{display:grid;gap:6px;overflow-wrap:anywhere}
+.home-calorie-summary progress{width:100%;height:7px;accent-color:var(--blue)}
+.food-log-source{display:grid;gap:4px;margin:8px 0;max-width:220px}
+.today-empty p{margin:0}
+@media(max-width:700px){.dashboard .upcoming-meal{grid-template-columns:1fr;gap:0;padding-top:5px}.dashboard .upcoming-meal small{font-size:10px}.food-activity{padding-inline:10px}}
 @media(max-width:700px){#macroProgress .macro-progress-grid,.macro-target-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-picture-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Pantry controls stay visible while the list refreshes. */
 .pantry-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,220px);gap:12px;align-items:end}.pantry-filters label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--muted)}.pantry-filters input,.pantry-filters select{width:100%;min-width:0}.pantry-count{font-size:12px;margin:8px 0}.pantry-count:empty{display:none}
 @media(max-width:480px){.pantry-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.pantry-filters input,.pantry-filters select{padding-inline:9px;font-size:13px}}
+
+.ingredient-row{flex-wrap:wrap}
+.ingredient-nutrition{flex:1 0 100%;min-width:0;margin:0 0 8px}
+.ingredient-nutrition summary{min-height:28px;display:list-item;cursor:pointer;font-size:13px;color:var(--muted)}
+.ingredient-nutrition[open]{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ingredient-nutrition p{margin:4px 0;font-size:12px}
+.ingredient-nutrition-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.ingredient-row .ingredient-nutrition-fields :is(input,select){width:100%;min-width:0}
+#ingredientNutritionPreview:empty{display:none}

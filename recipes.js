@@ -1,4 +1,4 @@
-import {normalizeMacros} from './nutrition.js';
+import {normalizeMacros,normalizeIngredientNutrition,nutritionProvenance,recipeIngredientNutrition} from './nutrition.js';
 
 export const recipes = [
  {id:'builtin-chicken-and-broccoli-rice-bowls',name:'Chicken & broccoli rice bowls',image:'/images/recipes/chicken-and-broccoli-rice-bowls.jpg',minutes:30,servings:2,ingredients:['chicken','broccoli','brown rice','olive oil'],portions:[{name:'chicken',amount:300,unit:'g'},{name:'broccoli',amount:2,unit:'cup'},{name:'brown rice',amount:1,unit:'cup'},{name:'olive oil',amount:1,unit:'tbsp'}],steps:['Cook 1 cup brown rice according to the package.','Cut 300 g chicken into bite-size pieces. Sauté in 1 tablespoon olive oil until cooked through (165°F / 74°C).','Steam 2 cups broccoli until tender. Divide everything between two bowls. Season to taste.']},
@@ -24,7 +24,11 @@ const exampleMacros={
 };
 for(const recipe of recipes){recipe.macros=exampleMacros[recipe.id];recipe.macroSource='estimate';}
 const aliases={eggs:['egg','eggs'],tomato:['tomato','tomatoes'],potato:['potato','potatoes'],chickpeas:['chickpea','chickpeas','garbanzo'], 'black beans':['black bean','black beans','beans'], 'bell pepper':['bell pepper','bell peppers','pepper'], oats:['oat','oats','oatmeal']};
-export function hasIngredient(items,ingredient){return items.some(item=>(aliases[ingredient]||[ingredient]).some(alias=>new RegExp('(^|\\W)'+alias+'(s)?($|\\W)','i').test(item.name)));}
+export function hasIngredient(items,ingredient){
+ const names=Object.hasOwn(aliases,ingredient)?aliases[ingredient]:[ingredient];
+ const patterns=names.map(name=>new RegExp('(^|\\W)'+String(name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(s)?($|\\W)','i'));
+ return items.some(item=>patterns.some(pattern=>pattern.test(item.name)));
+}
 export function matches(items, list = recipes){return list.map((r,id)=>({...r,id:r.id??id,missing:r.ingredients.filter(i=>!hasIngredient(items,i))})).sort((a,b)=>(a.missing.length/a.ingredients.length)-(b.missing.length/b.ingredients.length));}
 export function normalizeCustomRecipe(recipe){
  if(!recipe||typeof recipe!=='object')throw new Error('Invalid recipe data.');
@@ -35,10 +39,11 @@ export function normalizeCustomRecipe(recipe){
  const portions=[];
  for(const p of recipe.portions||[]){
   const pName=String(p.name||'').trim().toLowerCase();
-  const amount=Number(p.amount);
+  const amount=Math.round(Number(p.amount)*100)/100;
   const unit=String(p.unit||'each').trim().toLowerCase();
   if(pName&&Number.isFinite(amount)&&amount>0&&unit){
-   portions.push({name:pName,amount:Math.round(amount*100)/100,unit});
+   const nutrition=normalizeIngredientNutrition(p.nutrition);
+   portions.push({name:pName,amount,unit,...(nutrition?{nutrition}:{})});
   }
  }
  if(!portions.length)throw new Error('Recipe must have at least one ingredient with a valid amount.');
@@ -46,17 +51,28 @@ export function normalizeCustomRecipe(recipe){
  const rawSteps=Array.isArray(recipe.steps)?recipe.steps:String(recipe.steps||'').split('\n');
  const steps=rawSteps.map(s=>String(s).trim()).filter(Boolean);
  if(!steps.length)throw new Error('Recipe must have at least one instruction step.');
+ const entered=recipe.macroSource==='ingredients'?null:normalizeMacros(recipe.macros,{optional:true});
+ let macros=entered,macroSource=null,calorieSource;
+ if(entered){
+  macroSource=nutritionProvenance(recipe).macroSource||'entered';
+ }else if(portions.some(portion=>portion.nutrition)){
+  const calculated=recipeIngredientNutrition(portions,servings);
+  macros=calculated.macros;
+  macroSource=macros?'ingredients':'review';
+  calorieSource=calculated.calorieSource;
+ }
  return {
   id:recipe.id||('recipe-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),
   name,
-  image:recipe.image||'',imageCredit:String(recipe.imageCredit||'').slice(0,300),imagePage:String(recipe.imagePage||'').startsWith('https://commons.wikimedia.org/wiki/')?recipe.imagePage:'',imageCredit:String(recipe.imageCredit||'').slice(0,300),imagePage:String(recipe.imagePage||'').startsWith('https://commons.wikimedia.org/wiki/')?recipe.imagePage:'',
+  image:recipe.image||'',imageCredit:String(recipe.imageCredit||'').slice(0,300),imagePage:String(recipe.imagePage||'').startsWith('https://commons.wikimedia.org/wiki/')?recipe.imagePage:'',
   minutes,
   servings,
   ingredients,
   portions,
   steps,
-  macros:normalizeMacros(recipe.macros,{optional:true}),
-  macroSource:recipe.macros&&Object.values(recipe.macros).some(value=>value!==''&&value!=null)?'entered':null,
+  macros,
+  macroSource,
+  ...(calorieSource?{calorieSource}:{}),
   custom:true
  };
 }

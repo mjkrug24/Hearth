@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {recipes} from '../recipes.js';
-import {recipeFor,migrateMeals,shoppingPreview,plannedShoppingChanges,cookingPreview,advanceChore,applyChanges,useSoon} from '../household-model.js';
+import {recipeFor,migrateMeals,shoppingPreview,plannedShoppingChanges,cookingPreview,advanceChore,applyChanges,useSoon,fingerprint,reverseFoodChanges} from '../household-model.js';
 import {validateChanges} from '../api/_lib/household.js';
 const stock=(name,amount,unit='each',extra={})=>({id:crypto.randomUUID(),kind:'pantry',name,amount,unit,...extra});
 const recipe={id:'custom',name:'Dinner',servings:2,minutes:10,ingredients:['tomato'],portions:[{name:'tomato',amount:3,unit:'each'}],steps:['Cook.']};
@@ -38,3 +38,20 @@ test('Cooking takes earliest-expiring stock first, reports shortages and never g
 test('Chore postponement keeps monthly anchor, skip rotates, and repeated advancement has one next ID',async()=>{const task={id:crypto.randomUUID(),kind:'tasks',name:'Clean',due:'2026-02-10',scheduledDue:'2026-01-31',repeat:'monthly',rotation:['a','b'],assignedTo:'a'};const changes=await advanceChore(task,true),again=await advanceChore(task,true);assert.equal(changes[1].item.due,'2026-02-28');assert.equal(changes[1].item.assignedTo,'b');assert.equal(changes[1].item.id,again[1].item.id);assert.equal(changes[0].item.skipped,true);const march=await advanceChore(changes[1].item);assert.equal(march[1].item.due,'2026-03-31');assert.equal(march[1].item.assignedTo,'a');});
 test('Compound local changes are immutable and use-soon includes overdue positive stock',()=>{const first=stock('Rice',2),home={pantry:[first],groceries:[]};const next=applyChanges(home,[{item:{...first,amount:1}},{item:stock('Milk',1),remove:true}]);assert.equal(home.pantry[0].amount,2);assert.equal(next.pantry[0].amount,1);assert.equal(useSoon([stock('A',1,'each',{expires:'2026-09-14'}),stock('B',0,'each',{expires:'2026-09-16'}),stock('C',1,'each',{expires:'2026-09-30'})],'2026-09-15').length,1);});
 test('Server rejects invalid inventory, recurrence, rotation, and duplicate operations',()=>{const item=stock('Rice',2);assert.throws(()=>validateChanges([{item:{...item,amount:-1}}],[]),/amount/);assert.throws(()=>validateChanges([{item:{...item,expires:'2026-02-31'}}],[]),/expires/);assert.throws(()=>validateChanges([{item},{item}],[]),/Duplicate/);assert.throws(()=>validateChanges([{item:{...item,rotation:['stranger']}}],['owner']),/rotation/);assert.throws(()=>validateChanges([{item:{...item,kind:'tasks',repeat:'daily'}}],[]),/due date/);});
+
+test('Food previews detect unit and serving changes and tolerate unrelated task changes',()=>{
+ const pantry=[stock('Tomato',2)],meals=[{id:'meal',kind:'meals',servings:2,recipeSnapshot:recipe}];
+ const home={pantry,meals};
+ assert.equal(fingerprint(home),fingerprint({...home,tasks:[{id:'task',done:true}]}));
+ assert.notEqual(fingerprint(home),fingerprint({...home,meals:[{...meals[0],servings:4}]}));
+ assert.notEqual(fingerprint(home),fingerprint({...home,pantry:[{...pantry[0],unit:'g'}]}));
+});
+
+test('Undo restores touched inventory and refuses a newer server revision',()=>{
+ const original=stock('Tomato',3,'each',{updated_at:'before'});
+ const saved={...original,amount:1,updated_at:'saved'};
+ const before=[{item:original}],after=[saved];
+ assert.deepEqual(reverseFoodChanges(before,after,{pantry:[saved]}),[{item:original}]);
+ assert.throws(()=>reverseFoodChanges(before,after,{pantry:[{...saved,updated_at:'later'}]}),/changed/);
+ assert.throws(()=>reverseFoodChanges(before,after,{pantry:[{...saved,pending:true}]}),/changed/);
+});

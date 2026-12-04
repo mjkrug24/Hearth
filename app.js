@@ -2,9 +2,10 @@ import {installRecipeImages} from './recipe-images.js';
 import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
-import {kinds,applyChanges} from './household-model.js';
+import {kinds,applyChanges,quantity} from './household-model.js';
 import {dateKey,parseDay,addDays,clock,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,monthDates} from './calendar-model.js';
 import {recipes,mealGroups,normalizeCustomRecipe} from './recipes.js';
+import {ingredientUnits,macroNames,normalizeIngredientNutrition,normalizeMacros,nutritionDescription,recipeIngredientNutrition} from './nutrition.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
 import {pb} from './pocketbase.js';
@@ -82,12 +83,49 @@ let householdStore=null,unsubscribeHousehold=null,applyingSettings=false;
 function syncSettingsToPocketBase(){if(applyingSettings||!householdStore)return;const store=householdStore,failed=error=>{if(store!==householdStore)return;state.homeSyncError=error.message;toast('Saved on this device. Account sync needs attention.');renderHome();};try{store.saveSettings({theme:settings.theme,view:settings.view,spouse:settings.spouse||'',calendarColors:read(calColorKey,{}),hiddenCalendars:state.hidden,favorites:read('hearth-favorites-'+state.homeAccount,[]),macroTargets:read('hearth-macro-targets-'+state.homeAccount,null),macroLogs:read('hearth-macro-logs-'+state.homeAccount,[]),workouts:read('hearth-workouts-'+state.homeAccount,{})});store.flush().catch(failed);}catch(error){failed(error);}}
 function applyPocketBaseSettings(data){if(!data)return;applyingSettings=true;try{if(['light','dark','system'].includes(data.theme)){settings.theme=data.theme;theme();}if(['month','week','day','schedule'].includes(data.view)){settings.view=data.view;$('#defaultView').value=data.view;}if(data.spouse!==undefined)settings.spouse=data.spouse;if(data.calendarColors&&typeof data.calendarColors==='object'){write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();}if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}if(Array.isArray(data.favorites))write('hearth-favorites-'+state.homeAccount,data.favorites);if(data.macroTargets&&typeof data.macroTargets==='object')write('hearth-macro-targets-'+state.homeAccount,data.macroTargets);if(Array.isArray(data.macroLogs))write('hearth-macro-logs-'+state.homeAccount,data.macroLogs);if(data.workouts&&typeof data.workouts==='object'&&!Array.isArray(data.workouts))write('hearth-workouts-'+state.homeAccount,data.workouts);write('hearth-settings',settings);householdUI?.render?.();householdUI?.refreshWorkouts?.();}finally{applyingSettings=false;}}
 function renderHouseholdStore(){if(!householdStore?.active)return;state.shared=true;state.homeAccount=householdStore.key;state.members=(householdStore.data.members||[]).map(m=>m.email);state.home=Object.fromEntries(kinds.map(k=>[k,householdStore.view('items').filter(i=>i.kind===k)]));state.localEvents=householdStore.view('events').map(e=>normalizeEvent({...e,calendar:'local',googleCalendarId:null}));state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];state.homeSyncError=householdStore.error||'';state.homePending=householdStore.data.queue.length+(householdStore.data.pendingSettings?1:0);state.homeReady=!!householdStore.data.household;renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();updatePocketBaseUI();}
-function closeAccountEditors(){dialogFocusEpoch++;lastOutsideFocus=null;for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','workoutDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog'])$('#'+id)?.close();}
-function activateHousehold(){const key=pb.getUrl()+':'+pb.user()?.id;if(householdStore?.identity===key)return;closeAccountEditors();householdStore?.close();householdStore=new HouseholdStore(pb,localStorage,renderHouseholdStore);householdStore.identity=key;renderHouseholdStore();}
-function leaveHousehold(){closeAccountEditors();householdStore?.close();householdStore=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();householdUI?.refreshWorkouts?.();render();}
-async function loadPocketBaseData(){if(!pb.isAuthenticated())return;activateHousehold();const store=householdStore;try{await store.flush();await store.refresh();if(store!==householdStore)return;if(!store.data.pendingSettings)applyPocketBaseSettings(store.data.settings);state.lastHomeSync=Date.now();await householdUI.migrateShared();}catch(e){if(store!==householdStore)return;state.homeSyncError=e.status===404?'Install the Hearth household migration and hooks on your server.':e.message;renderHome();}renderSyncDetails();}
+function closeAccountEditors(){
+ dialogFocusEpoch++;
+ lastOutsideFocus=null;
+ for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','workoutDialog','workoutTemplateDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog'])$('#'+id)?.close();
+ $('#undoDelete').removeAttribute('data-id');
+ $('#undoBar').classList.add('hidden');
+}
+function activateHousehold(){const key=pb.getUrl()+':'+pb.user()?.id;if(householdStore?.identity===key)return;closeAccountEditors();householdStore?.close();state.lastHomeSync=null;householdStore=new HouseholdStore(pb,localStorage,renderHouseholdStore);householdStore.identity=key;renderHouseholdStore();}
+function leaveHousehold(){closeAccountEditors();householdStore?.close();householdStore=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';state.lastHomeSync=null;restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();}
+async function loadPocketBaseData(){
+ if(!pb.isAuthenticated())return;
+ activateHousehold();
+ const store=householdStore;
+ if(store.refreshTask)return store.refreshTask;
+ store.refreshTask=(async()=>{
+  try{
+   await store.flush();
+   await store.refresh();
+   if(store!==householdStore||!store.current)return;
+   if(!store.data.pendingSettings)applyPocketBaseSettings(store.data.settings);
+   state.lastHomeSync=Date.now();
+   if(store.data.queue[0]?.status!=='failed')await householdUI.migrateShared();
+  }catch(error){
+   if(store!==householdStore||!store.current)return;
+   state.homeSyncError=error.status===404?'Install the Hearth household migration and hooks on your server.':error.message;
+   renderHome();
+  }
+  renderSyncDetails();
+ })();
+ try{await store.refreshTask;}
+ finally{store.refreshTask=null;}
+}
 function setupPocketBaseSubscriptions(){activateHousehold();unsubscribeHousehold?.();unsubscribeHousehold=pb.subscribe('*',()=>loadPocketBaseData());pb.connectRealtime();}
-async function householdBatch(label,changes,expected=null){const store=householdStore;if(!store)throw Error('Sign in to your Hearth account.');store.enqueue('items',changes,label,{expected});await store.flush();if(store.data.queue[0]?.status==='failed')throw Error(store.data.queue[0].error);}
+async function saveHouseholdChange(collection,label,changes,expected=null){
+ const store=householdStore;
+ if(!store)throw Error('Sign in to your Hearth account.');
+ const op=store.enqueue(collection,changes,label,{expected});
+ await store.flush();
+ if(store!==householdStore||!store.current)throw Error('Your Hearth account changed. Reopen this form.');
+ if(op.status==='failed')throw Error(op.error);
+ return {status:op.result?'saved':'pending',operationId:op.operationId,result:op.result};
+}
+const householdBatch=(label,changes,expected=null)=>saveHouseholdChange('items',label,changes,expected);
 async function uploadDeviceDataToPocketBase(){if(!householdStore)throw Error('Sign in first.');await loadPocketBaseData();const local=read('hearth-home',{}),existing=householdStore.view('items');const changes=kinds.flatMap(k=>(local[k]||[]).filter(i=>!existing.some(x=>x.id===i.id)).map(i=>({item:{...i,kind:k,assignedTo:state.members.includes(i.assignedTo)?i.assignedTo:'',rotation:(i.rotation||[]).filter(m=>state.members.includes(m))}})));for(let i=0;i<changes.length;i+=200)await householdBatch('Import device data',changes.slice(i,i+200));toast(changes.length?'Device lists imported; matching IDs were kept.':'These device lists are already imported.');}
 
 function updatePocketBaseUI(){
@@ -200,7 +238,18 @@ async function saveEvent(ev){
  finally{state.mutating=false;$('#saveEventBtn').disabled=false;$('#deleteBtn').disabled=false;$('#connectBtn').disabled=false;}
 }
 async function deleteEvent(){
-const e=state.editing;if(!e)return;if(householdStore&&!e.googleCalendarId){const parent=state.localEvents.find(x=>x.id===e.localParentId);const changes=parent?[{item:{...parent,excludedDates:[...new Set([...(parent.excludedDates||[]),e.occurrenceDate])]}}]:[{item:e,remove:true}];householdStore.enqueue('events',changes,'Delete '+e.title);await householdStore.flush();$('#eventDialog').close();return;}
+ const e=state.editing;if(!e)return;
+ if(householdStore&&!e.googleCalendarId){
+  const store=householdStore,parent=state.localEvents.find(x=>x.id===e.localParentId);
+  const changes=parent?[{item:{...parent,excludedDates:[...new Set([...(parent.excludedDates||[]),e.occurrenceDate])]}}]:[{item:e,remove:true}];
+  try{
+   const result=await saveHouseholdChange('events','Delete '+e.title,changes);
+   if(store!==householdStore)return;
+   $('#eventDialog').close();
+   toast(result.status==='pending'?'Deletion waiting to sync':'Event deleted');
+  }catch(error){if(store===householdStore)$('#eventError').textContent=error.message;}
+  return;
+ }
  if(e.pending)return toast('Sync or discard this pending edit in Sync details before deleting it.');
  try{deferDelete({type:'event',item:e,before:e,account:state.connected?state.account:'device'});$('#eventDialog').close();render();}catch(error){$('#eventError').textContent=error.message;}
 }
@@ -222,7 +271,23 @@ function restoreDeviceHome(){state.home=read('hearth-home',{tasks:[],groceries:[
 async function loadHome(){if(pb.isAuthenticated())await loadPocketBaseData();else{state.homeReady=true;renderHome();}}
 function homeItems(kind){let home=state.home;if(!state.shared)for(const op of outbox.forAccount('device')){if(op.status==='failed')break;if(op.type==='batch')home=applyChanges(home,op.changes);if(op.type==='home')home=applyChanges(home,[{item:{...op.item,pending:true},remove:op.action==='delete'}]);}return home[kind]||[];}
 function renderHome(){householdUI.render();}
-async function homeChange(kind,item,remove=false){item={...item,kind};if(state.shared){if(remove){const op=householdStore.enqueue('items',[{item,remove:true}],'Delete '+item.name,{delay:10000});$('#undoBar span').textContent='Removed '+item.name;$('#undoBar').classList.remove('hidden');$('#undoDelete').dataset.id=op.operationId;setTimeout(()=>householdStore?.flush(),10100);return;}await householdBatch('Save '+item.name,[{item}]);return;}if(remove){deferDelete({type:'home',item,before:item,account:'device'});renderHome();return;}const next=applyChanges(state.home,[{item}]);localStorage.setItem('hearth-home',JSON.stringify(next));state.home=next;renderHome();}
+async function homeChange(kind,item,remove=false){
+ item={...item,kind};
+ if(state.shared){
+  if(!remove)return householdBatch('Save '+item.name,[{item}]);
+  const store=householdStore,op=store.enqueue('items',[{item,remove:true}],'Delete '+item.name,{delay:10000});
+  $('#undoBar span').textContent='Removed '+item.name;
+  $('#undoBar').classList.remove('hidden');
+  $('#undoDelete').dataset.id=op.operationId;
+  setTimeout(()=>{if(store===householdStore)store.flush().catch(error=>toast(error.message));},10100);
+  return {status:'pending',operationId:op.operationId};
+ }
+ if(remove){deferDelete({type:'home',item,before:item,account:'device'});renderHome();return;}
+ const next=applyChanges(state.home,[{item}]);
+ localStorage.setItem('hearth-home',JSON.stringify(next));
+ state.home=next;
+ renderHome();
+}
 for(const [button,kind] of [['#clearTasks','tasks'],['#clearGroceries','groceries']])$(button).onclick=async()=>{const completed=state.home[kind].filter(x=>x.done);if(!completed.length)return toast('No completed items to clear.');if(!confirm('Remove '+completed.length+' completed items?'))return;$(button).disabled=true;try{for(const item of completed)await homeChange(kind,item,true);}catch{}finally{$(button).disabled=false;}};
 $('#mealForm').onsubmit=e=>{e.preventDefault();const groups=mealGroups($('#mealInput').value);$('#mealResult').innerHTML=groups.map(g=>`<div>${g.found.length?'✓':'○'} ${esc(g.name)}: ${g.found.length?esc(g.found.join(', ')):'not recognized'}</div>`).join('')+'<p class="muted">Missing recognition is not proof an ingredient is absent. Use this as a planning checklist; adjust portions to your needs.</p>';};
 $('#shareForm').onsubmit=async e=>{e.preventDefault();const button=$('#shareAddBtn'),email=$('#shareEmail').value.trim();if(!email)return;button.disabled=true;$('#shareError').textContent='';try{await post('/api/google/share',{calendar:shareCalendar.id,email,role:$('#shareRole').value});$('#shareEmail').value='';toast('Shared with '+email);await loadSharing();}catch(error){$('#shareError').textContent=error.message;}finally{button.disabled=false;}};
@@ -273,14 +338,28 @@ async function persistEvent(item,before){
  const waiting=outbox.forAccount(state.account).find(op=>op.type==='event'&&op.action==='upsert'&&op.item.id===item.id);
  if(waiting){if(waiting.status==='sending')throw Error('This event is being sent. Try again shortly.');waiting.item={...waiting.item,...item,pending:undefined};waiting.status='pending';waiting.error='';outbox.persist();toast('Pending change updated');return;}
  const data={...item,clientEventId:item.clientEventId||crypto.randomUUID().replaceAll('-',''),account:state.account};
- if(!state.connected||!data.googleCalendarId){if(householdStore){const changes=[{item:data}];if(data.localParentId){const parent=state.localEvents.find(e=>e.id===data.localParentId);if(parent)changes.unshift({item:{...parent,excludedDates:[...new Set([...(parent.excludedDates||[]),data.occurrenceDate])]}});}householdStore.enqueue('events',changes,'Save '+data.title);await householdStore.flush();toast('Event saved to Hearth');}else{applyLocalEvent(data);toast('Saved on this device');}return;}
+ if(!state.connected||!data.googleCalendarId){
+  if(householdStore){
+   const store=householdStore,changes=[{item:data}];
+   const parent=state.localEvents.find(e=>e.id===data.localParentId);
+   if(parent)changes.unshift({item:{...parent,excludedDates:[...new Set([...(parent.excludedDates||[]),data.occurrenceDate])]}});
+   const result=await saveHouseholdChange('events','Save '+data.title,changes);
+   if(store===householdStore)toast(result.status==='pending'?'Event waiting to sync':'Event saved to Hearth');
+  }else{
+   applyLocalEvent(data);
+   toast('Saved on this device');
+  }
+  return;
+ }
  try{if(!navigator.onLine||!state.verified)throw new TypeError('Offline');const result=await post('/api/google/events',data);const saved=normalizeEvent(result.event);state.events=state.events.filter(e=>e.id!==before?.id&&e.id!==saved.id);state.events.push(saved);cacheAccount();toast('Saved to Google Calendar');if(data.repeat&&data.repeat!=='none')setTimeout(sync,0);}
  catch(e){if(e.status&&e.status<500&&e.status!==429)throw e;enqueue({type:'event',action:'upsert',item:data,before,account:state.account});toast('Saved offline · waiting to sync');render();}
 }
 function deferDelete(op){const row=enqueue({...op,action:'delete',notBefore:Date.now()+10000});$('#undoBar span').textContent='Removed “'+(op.item.title||op.item.name)+'” · undo before it syncs';$('#undoBar').classList.remove('hidden');$('#undoDelete').dataset.id=row.id;setTimeout(()=>{flushQueue();renderSyncDetails();},10100);}
 function rebasePending(items){let changed=false;for(const op of outbox.forAccount(state.account).filter(o=>o.type==='batch')){for(const expected of op.expected){const saved=items.find(i=>i.id===expected.id);if(saved){expected.updated_at=saved.updated_at;changed=true;}}}if(changed)outbox.persist();}
 async function flushQueue(){
- await householdStore?.flush();
+ const store=householdStore;
+ try{await store?.flush();}
+ catch(error){if(store===householdStore){state.homeSyncError=error.message;renderHome();renderSyncDetails();}}
  if(state.flushing||state.mutating)return;state.flushing=true;
  try{
   await outbox.flush('device',async op=>{if(op.type==='event'){if(state.shared){const events=read('hearth-events',[]).filter(e=>e.id!==op.item.id);if(op.action!=='delete')events.push(op.item);localStorage.setItem('hearth-events',JSON.stringify(events));}else applyLocalEvent(op.item,op.action==='delete');}else{const next=applyChanges(read('hearth-home',{}),[{item:op.item,remove:op.action==='delete'}]);localStorage.setItem('hearth-home',JSON.stringify(next));if(!state.shared)state.home=next;}},()=>{render();renderHome();});
@@ -300,13 +379,55 @@ async function flushQueue(){
   });
  }catch(e){state.lastError=e.message;}finally{state.flushing=false;renderSyncDetails();}
 }
+let renderedSyncDetails='';
 function renderSyncDetails(){
  const relevant=outbox.rows.filter(o=>o.account==='device'||o.account===state.account),other=outbox.rows.length-relevant.length;
- if(!$('#syncDetails'))return;
- $('#syncDetails').innerHTML='<p>Network: '+(navigator.onLine?'online':'offline')+'</p><p>Calendar: '+(state.lastCalendarSync?esc(new Date(state.lastCalendarSync).toLocaleString()):'not synced this visit')+'</p><p>Household: '+(state.lastHomeSync?esc(new Date(state.lastHomeSync).toLocaleString()):state.shared?'not synced this visit':'device-only mode')+'</p>'+ (state.lastError?'<p class="error">'+esc(state.lastError)+'</p>':'')+relevant.map(op=>`<div class="queue-row"><strong>${esc(op.item.title||op.item.name)}</strong><p>${esc(op.action+' · '+op.status+(op.error?' · '+op.error:''))}</p>${op.status!=='sending'?`<button class="button" data-discard="${op.id}">${op.action==='delete'?'Undo deletion':'Discard pending edit'}</button>`:''}</div>`).join('')+(!relevant.length?'<p>No pending changes.</p>':'')+(other?'<p>Changes for another account remain safely queued. Sign in to that account to manage them.</p>':'');
- if(householdStore){$('#syncDetails').insertAdjacentHTML('beforeend','<h3>Hearth household</h3>'+(state.homeSyncError?'<p class="error">'+esc(state.homeSyncError)+'</p>':'')+householdStore.data.queue.map(op=>'<div class="queue-row"><strong>'+esc(op.label)+'</strong><p>'+esc(op.error||'Waiting to sync')+'</p><button class="button" data-discard="'+op.operationId+'">Discard this and dependent changes</button></div>').join(''));}
- const undo=outbox.rows.find(o=>o.id===$('#undoDelete').dataset.id)||householdStore?.data.queue.find(o=>o.operationId===$('#undoDelete').dataset.id);$('#undoBar').classList.toggle('hidden',!undo||undo.status==='sending');
- if($('#syncDetailsButton'))$('#syncDetailsButton').textContent='Sync details'+(relevant.length?' ('+relevant.length+' pending)':'');
+ const details=$('#syncDetails'),store=householdStore;
+ if(!details)return;
+ const queue=store?.data.queue||[],settingsPending=!!store?.data.pendingSettings;
+ const pending=relevant.length+queue.length+Number(settingsPending);
+ const focused=details.contains(document.activeElement)?document.activeElement:null;
+ const when=time=>time?esc(new Date(time).toLocaleString()):'Not synced this visit';
+ const calendarRows=relevant.map(op=>{
+  const status=op.status==='sending'?'Sending':op.status==='failed'?'Needs review':'Waiting to sync';
+  return `<div class="queue-row"><strong>${esc(op.item.title||op.item.name)}</strong><p>${status}</p>${op.error?'<p class="error">'+esc(op.error)+'</p>':''}${op.status!=='sending'?`<button class="button" data-discard="${esc(op.id)}">${op.action==='delete'?'Undo deletion':'Discard pending edit'}</button>`:''}</div>`;
+ }).join('');
+ const householdRows=queue.map((op,index)=>{
+  const sending=store.sendingId===op.operationId;
+  const status=sending?'Sending':op.status==='failed'?(op.conflict?'Conflict with another edit':'Needs review'):queue[0].status==='failed'?'Waiting for an earlier change':op.attempted?'Server response unconfirmed':'Saved on this device. Waiting to sync.';
+  const dependents=store.dependents(op.operationId).length-1;
+  const discardLabel=op.status==='failed'?'Discard failed change':'Undo pending change';
+  const retry=!index&&op.status==='pending'&&op.attempted;
+  return `<div class="queue-row">
+   <strong>${esc(op.label)}</strong><p>${status}</p>
+   ${op.error?'<p class="error">'+esc(op.error)+'</p>':''}
+   ${op.status==='failed'?'<p>Discard the failed change to refresh and review it again.</p>':''}
+   ${retry?`<button class="button" data-retry-operation="${esc(op.operationId)}" ${sending?'disabled':''}>Retry this change</button>`:''}
+   ${store.canDiscard(op)?`<button class="button" data-discard="${esc(op.operationId)}">${discardLabel}${dependents?` and ${dependents} dependent ${dependents===1?'change':'changes'}`:''}</button>`:''}
+  </div>`;
+ }).join('');
+ const settingsRow=settingsPending?`<div class="queue-row"><strong>Personal settings and logs</strong><p>${store.savingSettings?'Sending':store.data.settingsError?'Saved on this device. Waiting to retry.':'Saved on this device. Waiting to sync.'}</p>${store.data.settingsError?'<p class="error">'+esc(store.data.settingsError)+'</p>':''}<button class="button" data-retry-settings="" ${store.savingSettings?'disabled':''}>Retry personal changes</button></div>`:'';
+ const html=`<p>Network ${navigator.onLine?'online':'offline'}</p><p>Calendar last synced · ${when(state.lastCalendarSync)}</p><p>Household last synced · ${state.shared?when(state.lastHomeSync):'Device only'}</p>
+  ${state.lastError?'<p class="error">'+esc(state.lastError)+'</p>':''}
+  ${store?.refreshError?'<p class="error">'+esc(store.refreshError)+'</p>':''}
+  ${calendarRows?'<h3>Calendar and device changes</h3>'+calendarRows:''}
+  ${householdRows||settingsRow?'<h3>Hearth account changes</h3>'+householdRows+settingsRow:''}
+  ${pending?'':'<p>No pending changes.</p>'}
+  ${other?'<p>Sign in to the account that owns other queued changes to manage them.</p>':''}`;
+ if(renderedSyncDetails!==html){
+  renderedSyncDetails=html;
+  details.innerHTML=html;
+  if(focused){
+   const replacement=[...details.querySelectorAll('button:not(:disabled)')].find(button=>['discard','retryOperation','retrySettings'].some(key=>key in focused.dataset&&focused.dataset[key]===button.dataset[key]));
+   (replacement||$('#syncDialog [data-close]'))?.focus({preventScroll:true});
+  }
+ }
+ const undoId=$('#undoDelete').dataset.id;
+ const deviceUndo=relevant.find(op=>op.id===undoId&&op.status!=='sending');
+ const householdUndo=queue.find(op=>op.operationId===undoId&&store.canDiscard(op));
+ $('#undoBar').classList.toggle('hidden',!deviceUndo&&!householdUndo);
+ $('#syncDetailsButton').textContent='Sync details'+(pending?' ('+pending+' pending)':'');
+ $('#retryQueue').disabled=!relevant.length&&!settingsPending&&(!queue.length||queue[0].status==='failed');
 }
 function renderDashboard(){householdUI.dashboard();}
 function renderMealWeek(){householdUI.renderWeek();}
@@ -320,12 +441,50 @@ $('#settingsDialog').insertAdjacentHTML('beforeend','<label>Spouse Google email<
 $('#spouseSetting').value=settings.spouse||state.partner||'';
 $('#spouseSetting').onchange=e=>{if(e.target.validity.valid){settings.spouse=e.target.value.trim().toLowerCase();write('hearth-settings',settings);syncSettingsToPocketBase();}};
 $('#syncDetailsButton').onclick=()=>{renderSyncDetails();$('#syncDialog').showModal();};
-$('#retryQueue').onclick=async()=>{for(const op of outbox.rows.filter(o=>[state.account,'device'].includes(o.account))){if(op.status==='failed'&&(op.type==='batch'||op.error?.includes('changed in Google')))continue;op.status='pending';op.error='';}outbox.persist();await flushQueue();};
+$('#retryQueue').onclick=async()=>{
+ const button=$('#retryQueue');
+ if(!outbox.running){
+  for(const op of outbox.rows.filter(o=>[state.account,'device'].includes(o.account))){
+   if(op.status==='failed'&&(op.type==='batch'||op.error?.includes('changed in Google')))continue;
+   op.status='pending';
+   op.error='';
+  }
+  outbox.persist();
+ }
+ button.disabled=true;
+ try{await flushQueue();}catch(error){toast(error.message);}finally{renderSyncDetails();}
+};
 $('#refreshAll').onclick=async()=>{await sync();await loadHome();renderSyncDetails();};
 $('#undoDelete').onclick=()=>undoOperation($('#undoDelete').dataset.id);
-function undoOperation(id){if(householdStore?.data.queue.some(o=>o.operationId===id)){try{householdStore.discard(id);$('#undoBar').classList.add('hidden');toast('Pending changes discarded');}catch(e){toast(e.message);}return;}const op=outbox.rows.find(x=>x.id===id);if(!op||op.status==='sending')return toast('This change is already being sent.');outbox.remove(id);render();renderHome();toast(op.action==='delete'?'Deletion undone':'Pending change discarded');}
+async function undoOperation(id){
+ const store=householdStore,operation=store?.data.queue.find(op=>op.operationId===id);
+ if(operation){
+  try{
+   const count=store.dependents(id).length;
+   if(count>1&&!confirm(`Discard this change and ${count-1} dependent ${count===2?'change':'changes'}?`))return;
+   store.discard(id);
+   $('#undoBar').classList.add('hidden');
+   toast(operation.status==='failed'?'Failed change discarded':'Pending change undone');
+   if(operation.status==='failed')await loadPocketBaseData();
+  }catch(error){toast(error.message);}
+  return;
+ }
+ const op=outbox.rows.find(x=>x.id===id&&[state.account,'device'].includes(x.account));
+ if(!op||op.status==='sending')return toast('This change is already being sent.');
+ outbox.remove(id);
+ render();
+ renderHome();
+ renderSyncDetails();
+ toast(op.action==='delete'?'Deletion undone':'Pending change discarded');
+}
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.discard){undoOperation(b.dataset.discard);return;}
+ if(b.dataset.retryOperation||b.hasAttribute('data-retry-settings')){
+  const store=householdStore;
+  try{await store?.flush({operationId:b.dataset.retryOperation||null,settingsOnly:b.hasAttribute('data-retry-settings')});}
+  catch(error){if(store===householdStore)toast(error.message);}
+  return;
+ }
  if(b.dataset.planDay){state.planDay=b.dataset.planDay;householdUI.openPicker(state.planDay);return;}
   if(b.dataset.plannedMeal){
    const meal=homeItems('meals').find(m=>m.id===b.dataset.plannedMeal);
@@ -341,55 +500,112 @@ document.addEventListener('change',async e=>{const select=e.target.closest('[dat
 $('#mealWeekPrev').onclick=()=>{state.mealWeek=addDays(state.mealWeek,-7);renderMealWeek();};$('#mealWeekNext').onclick=()=>{state.mealWeek=addDays(state.mealWeek,7);renderMealWeek();};
 
 let editingCustomRecipeId=null;
-function addIngredientRow(amount='',unit='each',name=''){
+const ingredientUnitOptions=unit=>[...new Set([...ingredientUnits,unit])].map(value=>`<option value="${esc(value)}" ${value===unit?'selected':''}>${esc(value)}</option>`).join('');
+function addIngredientRow(amount='',unit='each',name='',nutrition=null){
  const div=document.createElement('div');div.className='ingredient-row';
- div.innerHTML=`<input type="number" class="ing-amount" aria-label="Ingredient amount" min="0.01" max="10000" step="any" placeholder="Amt" value="${esc(String(amount))}" required><select class="ing-unit" aria-label="Ingredient unit">${['each','cup','tbsp','tsp','g','oz','can','clove','fillet','pinch'].map(u=>`<option value="${u}" ${u===unit?'selected':''}>${u}</option>`).join('')}</select><input type="text" class="ing-name" aria-label="Ingredient name" placeholder="Ingredient (e.g. olive oil)" maxlength="100" value="${esc(name)}" required><button type="button" class="icon remove-ing-btn" aria-label="Remove ingredient">×</button>`;
+ div.innerHTML=`<input type="number" class="ing-amount" aria-label="Ingredient amount" min="0.01" max="10000" step="any" placeholder="Amt" value="${esc(String(amount))}" required>
+  <select class="ing-unit" aria-label="Ingredient unit">${ingredientUnitOptions(unit)}</select>
+  <input type="text" class="ing-name" aria-label="Ingredient name" placeholder="Ingredient (e.g. olive oil)" maxlength="100" value="${esc(name)}" required>
+  <button type="button" class="icon remove-ing-btn" aria-label="Remove ingredient">×</button>
+  <details class="ingredient-nutrition">
+    <summary>${nutrition?'Ingredient nutrition entered':'Add ingredient nutrition'}</summary>
+    <p class="muted">Enter the amount and unit shown on the label or reference. Use the same unit or compatible weight or volume units.</p>
+    <div class="ingredient-nutrition-fields">
+      <label>Based on amount<input data-ingredient-basis type="number" min="0.0001" max="100000" step="any" placeholder="e.g. 100" value="${esc(String(nutrition?.amount??''))}"></label>
+      <label>Basis unit<select data-ingredient-unit>${ingredientUnitOptions(nutrition?.unit||'g')}</select></label>
+      <label>Source<select data-ingredient-source><option value="label">Package label</option><option value="reference" ${nutrition?.source==='reference'?'selected':''}>Reference values</option></select></label>
+      <label>Brand or reference (optional)<input data-ingredient-reference type="text" maxlength="120" value="${esc(nutrition?.reference||'')}"></label>
+      ${[['protein','Protein (g)'],['carbs','Carbs (g)'],['fat','Fat (g)'],['calories','Calories (optional)']].map(([key,label])=>`<label>${label}<input data-ingredient-macro="${key}" type="number" min="0" max="${key==='calories'?9000:1000}" step="${key==='calories'?1:0.1}" value="${esc(String(nutrition?.macros?.[key]??''))}"></label>`).join('')}
+    </div>
+  </details>`;
  div.querySelector('.remove-ing-btn').onclick=()=>{
-  if($('#customRecipeIngredientsList').children.length>1)div.remove();
+  if($('#customRecipeIngredientsList').children.length>1){div.remove();renderIngredientNutrition();}
   else toast('A recipe needs at least one ingredient.');
  };
  $('#customRecipeIngredientsList').appendChild(div);
 }
 $('#customRecipeProtein').closest('.form-grid').insertAdjacentHTML('afterbegin','<label>Calories per serving (optional)<input id="customRecipeCalories" type="number" min="0" max="9000" step="1" placeholder="Calculate from macros"></label>');
+const recipeNutritionFields=$('#customRecipeProtein').closest('fieldset');
+recipeNutritionFields.querySelector('legend').textContent='Nutrition per serving';
+recipeNutritionFields.querySelector('p').innerHTML='Leave these totals blank to calculate from complete ingredient nutrition. For reference values, see <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">USDA FoodData Central</a>.';
+recipeNutritionFields.querySelector('.form-grid').insertAdjacentHTML('afterend','<label>Source of entered totals<select id="customRecipeMacroSource"><option value="entered">Entered values</option><option value="label">Package label</option><option value="reference">Reference values</option><option value="estimate">Estimate</option></select></label><p class="muted" id="ingredientNutritionPreview" aria-live="polite"></p>');
 const recipePictures=installRecipeImages();
+
+const readRecipeMacros=()=>Object.fromEntries([...macroNames,'calories'].map(key=>[key,$('#customRecipe'+key[0].toUpperCase()+key.slice(1)).value]));
+function readRecipeIngredients({revealInvalid=false}={}){
+ return $$('#customRecipeIngredientsList .ingredient-row').map(row=>{
+  const get=selector=>row.querySelector(selector).value;
+  const name=get('.ing-name').trim(),amount=quantity(get('.ing-amount')),unit=get('.ing-unit');
+  const fields=row.querySelector('.ingredient-nutrition');
+  const macros=Object.fromEntries([...fields.querySelectorAll('[data-ingredient-macro]')].map(input=>[input.dataset.ingredientMacro,input.value]));
+  try{
+   const nutrition=normalizeIngredientNutrition({amount:get('[data-ingredient-basis]'),unit:get('[data-ingredient-unit]'),source:get('[data-ingredient-source]'),reference:get('[data-ingredient-reference]'),macros});
+   fields.querySelector('summary').textContent=nutrition?'Ingredient nutrition entered':'Add ingredient nutrition';
+   return {name,amount,unit,...(nutrition?{nutrition}:{})};
+  }catch(error){
+   fields.querySelector('summary').textContent='Review ingredient nutrition';
+   if(revealInvalid){fields.open=true;fields.querySelector('[data-ingredient-basis]').focus();}
+   throw new Error(`${name||'Ingredient'}: ${error.message}`);
+  }
+ });
+}
+function renderIngredientNutrition(){
+ const output=$('#ingredientNutritionPreview');
+ let message='';
+ try{
+  const portions=readRecipeIngredients(),entered=normalizeMacros(readRecipeMacros(),{optional:true});
+  if(entered){
+   message='The entered totals will be used. Review them after changing ingredients or servings.';
+  }else if(portions.some(portion=>portion.nutrition)){
+   const calculated=recipeIngredientNutrition(portions.map(portion=>({...portion,name:portion.name||'Unnamed ingredient'})),$('#customRecipeServings').value);
+   if(calculated.macros){
+    const {protein,carbs,fat,calories}=calculated.macros;
+    message=`Per serving: ${calories} kcal · ${protein} g protein · ${carbs} g carbs · ${fat} g fat. ${nutritionDescription({...calculated,macroSource:'ingredients'})}.`;
+   }else if(calculated.issues.length){
+    message='Nutrition needs review. '+calculated.issues.join(' ');
+   }
+  }
+ }catch(error){message=error.message;}
+ if(output.textContent!==message)output.textContent=message;
+}
+$('#customRecipeForm').addEventListener('input',event=>{
+ if(event.target.closest('.ingredient-row,.recipe-macros-form')||event.target.id==='customRecipeServings')renderIngredientNutrition();
+});
 function openCustomRecipeModal(recipe=null){
  editingCustomRecipeId=recipe?.id||null;
  $('#customRecipeHeading').textContent=recipe?'Edit recipe':'Add your own recipe';
- $('#customRecipeName').value=recipe?.name||'';recipePictures.reset(recipe);$('#customRecipeCalories').value=recipe?.macros?.calories??'';
+ const entered=recipe?.macroSource==='ingredients'?null:recipe?.macros;
+ $('#customRecipeName').value=recipe?.name||'';recipePictures.reset(recipe);$('#customRecipeCalories').value=entered?.calories??'';
  $('#customRecipeMinutes').value=recipe?.minutes||30;
  $('#customRecipeServings').value=recipe?.servings||2;
- for(const name of ['Protein','Carbs','Fat'])$('#customRecipe'+name).value=recipe?.macros?.[name.toLowerCase()]??'';
+ for(const name of ['Protein','Carbs','Fat'])$('#customRecipe'+name).value=entered?.[name.toLowerCase()]??'';
+ $('#customRecipeMacroSource').value=['label','reference','estimate'].includes(recipe?.macroSource)?recipe.macroSource:'entered';
  $('#customRecipeSteps').value=recipe?.steps?recipe.steps.join('\n'):'';
  $('#customRecipeError').textContent='';
  $('#customRecipeIngredientsList').innerHTML='';
  if(recipe?.portions?.length){
-  for(const p of recipe.portions)addIngredientRow(p.amount,p.unit,p.name);
+  for(const p of recipe.portions)addIngredientRow(p.amount,p.unit,p.name,p.nutrition);
  } else {
   addIngredientRow(1,'each','');
   addIngredientRow(1,'cup','');
  }
+ renderIngredientNutrition();
  $('#customRecipeDialog').showModal();
 }
 $('#addRecipeBtn').onclick=()=>openCustomRecipeModal();
-$('#addIngredientRowBtn').onclick=()=>addIngredientRow(1,'each','');
+$('#addIngredientRowBtn').onclick=()=>{addIngredientRow(1,'each','');renderIngredientNutrition();};
 $('#customRecipeForm').onsubmit=async e=>{
  e.preventDefault();$('#customRecipeError').textContent='';
- const portions=[];
- for(const row of $$('#customRecipeIngredientsList .ingredient-row')){
-  const amount=Number(row.querySelector('.ing-amount').value);
-  const unit=row.querySelector('.ing-unit').value;
-  const name=row.querySelector('.ing-name').value.trim();
-  if(name&&amount>0)portions.push({name,amount,unit});
- }
  try{
   const recipeData={...recipePictures.value(),
    id:editingCustomRecipeId||crypto.randomUUID(),
    name:$('#customRecipeName').value.trim(),
    minutes:$('#customRecipeMinutes').value,
    servings:$('#customRecipeServings').value,
-   portions,
+   portions:readRecipeIngredients({revealInvalid:true}),
    steps:$('#customRecipeSteps').value,
-   macros:{calories:$('#customRecipeCalories').value,protein:$('#customRecipeProtein').value,carbs:$('#customRecipeCarbs').value,fat:$('#customRecipeFat').value}
+   macros:readRecipeMacros(),
+   macroSource:$('#customRecipeMacroSource').value
   };
   const normalized=normalizeCustomRecipe(recipeData);$('#saveCustomRecipeBtn').disabled=true;
   await homeChange('recipes',normalized);
@@ -627,7 +843,13 @@ $('#copyInviteCode').onclick=async()=>{
 };
 $('#joinHousehold').onclick=async()=>{const b=$('#joinHousehold');b.disabled=true;try{if(householdStore?.data.queue.length)throw Error('Sync or resolve pending edits before joining.');await pb.join($('#joinCode').value.trim());await loadPocketBaseData();$('#joinCode').value='';toast('Joined your household');}catch(e){$('#householdError').textContent=e.message;}finally{b.disabled=false;}};
 $('#resetPassword').onclick=async()=>{const email=$('#authEmail').value.trim();if(!email||!$('#authEmail').validity.valid){$('#authError').textContent='Enter your account email first.';return;}$('#resetPassword').disabled=true;try{pb.setUrl($('#authServerUrl').value);await pb.resetPassword(email);$('#authError').textContent='If this address has an account, password reset instructions will arrive by email.';}catch(e){$('#authError').textContent=e.message;}finally{$('#resetPassword').disabled=false;}};
-let householdUI=installHousehold({state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,currentMember:()=>state.shared?pb.user()?.email:'device'});
+let householdUI=installHousehold({
+ state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,
+ householdScope:()=>householdStore?.data.household?.id,
+ householdOperationPending:id=>householdStore?.data.queue.some(op=>op.operationId===id),
+ householdOperationResult:id=>householdStore?.acknowledged.get(id),
+ currentMember:()=>state.shared?pb.user()?.email:'device'
+});
 await householdUI.migrateLocal();
 installQuickAdd({homeChange,homeItems,openEvent,toast});
 householdUI.navigate(state.app,false);theme();render();renderHome();initConnection();

@@ -279,9 +279,9 @@ export class PocketBaseClient {
     return list[0] || null;
   }
 
-  saveSettings(settingsPayload) { return this.request('/api/hearth/settings',{method:'POST',body:JSON.stringify(settingsPayload)}); }
-  snapshot(){return this.request('/api/hearth/snapshot');}
-  apply(operation){return this.request('/api/hearth/apply',{method:'POST',body:JSON.stringify(operation)});}
+  saveSettings(settingsPayload,{signal}={}) { return this.request('/api/hearth/settings',{method:'POST',body:JSON.stringify(settingsPayload),signal}); }
+  snapshot({signal}={}){return this.request('/api/hearth/snapshot',{signal});}
+  apply(operation,{signal}={}){return this.request('/api/hearth/apply',{method:'POST',body:JSON.stringify(operation),signal});}
   invite(){return this.request('/api/hearth/invite',{method:'POST',body:'{}'});}
   join(code){return this.request('/api/hearth/join',{method:'POST',body:JSON.stringify({code})});}
   resetPassword(email){return this.request('/api/collections/users/request-password-reset',{method:'POST',body:JSON.stringify({email:email.trim()})});}

@@ -68,6 +68,14 @@ const limitationIds=new Set(LIMITATIONS.map(x=>x.id));
 const patternIds=new Set(['squat','hinge','push','pull','core']);
 const exerciseById=new Map(EXERCISES.map(x=>[x.id,x]));
 export const getExercise=id=>exerciseById.get(id);
+export function exerciseKey(entry){
+ if(entry.exerciseId!=='custom')return entry.exerciseId;
+ const name=String(entry.name||'').trim().toLowerCase().slice(0,80);
+ return `custom:${entry.measure==='seconds'?'seconds':'reps'}:${name}`;
+}
+export function exerciseName(entry){
+ return getExercise(entry.exerciseId)?.name||entry.name;
+}
 const dayNumber=value=>{const [year,month,day]=String(value).split('-').map(Number);return Math.floor(Date.UTC(year,month-1,day)/86400000);};
 export const dayKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 export const addDay=(value,days)=>{const date=new Date(`${value}T12:00:00`);date.setDate(date.getDate()+days);return dayKey(date);};
@@ -80,7 +88,8 @@ export function normalizeProfile(value={}){
  const limitations=Array.isArray(profile.limitations)?profile.limitations.filter(x=>limitationIds.has(x)):[];
  const availableDays=Array.isArray(profile.availableDays)?profile.availableDays.filter(x=>Number.isInteger(x)&&x>=0&&x<=6):[0,1,2,3,4,5,6];
  const preferredExercises=Object.fromEntries(Object.entries(profile.preferredExercises||{}).filter(([pattern,id])=>EXERCISES.some(exercise=>exercise.pattern===pattern&&exercise.id===id)));
- return {focus:['full','upper','lower','core'].includes(profile.focus)?profile.focus:'full',preferredExercises,equipment:[...new Set(['bodyweight',...equipment])],limitations:[...new Set(limitations)],notes:String(profile.notes||'').slice(0,500),days:clamp(Math.round(Number(profile.days)||3),2,4),minutes:[20,35,50].includes(Number(profile.minutes))?Number(profile.minutes):35,availableDays:[...new Set(availableDays)].sort()};
+ const excludedExercises=Array.isArray(profile.excludedExercises)?profile.excludedExercises.filter(id=>typeof id==='string'&&(getExercise(id)||/^custom:(reps|seconds):.{1,80}$/u.test(id))):[];
+ return {focus:['full','upper','lower','core'].includes(profile.focus)?profile.focus:'full',preferredExercises,excludedExercises:[...new Set(excludedExercises)],equipment:[...new Set(['bodyweight',...equipment])],limitations:[...new Set(limitations)],notes:String(profile.notes||'').slice(0,500),days:clamp(Math.round(Number(profile.days)||3),2,4),minutes:[20,35,50].includes(Number(profile.minutes))?Number(profile.minutes):35,availableDays:[...new Set(availableDays)].sort()};
 }
 
 export function inferredLimitations(notes=''){
@@ -99,9 +108,49 @@ export function normalizeSessions(value=[]){
  })).filter(s=>s.entries.length).sort((a,b)=>b.date.localeCompare(a.date)||b.recordedAt.localeCompare(a.recordedAt)).slice(0,200);
 }
 
-export function eligibleExercises(profile){const p=normalizeProfile(profile),limitations=effectiveLimitations(p);return EXERCISES.filter(e=>e.requires.every(x=>p.equipment.includes(x))&&!limitations.includes(e.pattern)&&!e.avoid.some(x=>limitations.includes(x)));}
+export function eligibleExercises(profile){const p=normalizeProfile(profile),limitations=effectiveLimitations(p);return EXERCISES.filter(e=>!p.excludedExercises.includes(e.id)&&e.requires.every(x=>p.equipment.includes(x))&&!limitations.includes(e.pattern)&&!e.avoid.some(x=>limitations.includes(x)));}
 export function sessionSets(session){return session.entries.flatMap(e=>e.sets.map(set=>({...set,pattern:getExercise(e.exerciseId)?.pattern||e.pattern,exerciseId:e.exerciseId})));}
 export function averageEffort(sessions,after,before){const sets=normalizeSessions(sessions).filter(s=>s.date>=after&&s.date<=before).flatMap(sessionSets);return sets.length?sets.reduce((sum,set)=>sum+set.effort,0)/sets.length:0;}
+
+function setsByExerciseDay(sessions,id){
+ const days=new Map();
+ for(const session of sessions){
+  const sets=session.entries.filter(entry=>exerciseKey(entry)===id).flatMap(entry=>entry.sets);
+  if(!sets.length)continue;
+  days.set(session.date,[...(days.get(session.date)||[]),...sets]);
+ }
+ return [...days].map(([date,sets])=>({date,sets}));
+}
+
+export function exerciseHistory(sessions,id){
+ return setsByExerciseDay(sessions,id).map(({date,sets})=>({
+  date,
+  count:sets.length,
+  reps:Math.max(...sets.map(set=>set.reps)),
+  load:Math.max(...sets.map(set=>set.load)),
+  effort:sets.reduce((total,set)=>total+set.effort,0)/sets.length,
+ }));
+}
+
+// Adjustable defaults for generated workouts, based on two comparable training days.
+function progressionTarget(exercise,sessions,date){
+ if(exercise.measure==='seconds'||exercise.requires.includes('bands'))return null;
+ const days=setsByExerciseDay(sessions.filter(session=>session.date<=date),exercise.id).slice(0,2);
+ if(days.length<2||days.some(day=>daysBetween(day.date,date)>28||day.sets.length<2))return null;
+ const sets=days.flatMap(day=>day.sets),load=sets[0].load;
+ const bodyweight=exercise.requires.every(id=>['bodyweight','bench'].includes(id));
+ if((!bodyweight&&load<=0)||!sets.every(set=>set.load===load&&set.effort<=6))return null;
+ const [min,max]=exercise.reps.match(/\d+/g).map(Number);
+ const completed=Math.min(...sets.map(set=>set.reps));
+ if(completed<min)return null;
+ if(completed<max){
+  return {reps:completed+1,load,reason:`Two comparable days felt manageable. Try ${completed+1} reps per set at the same weight.`};
+ }
+ if(!bodyweight&&load>=25&&load+2.5<=10000){
+  return {reps:min,load:load+2.5,reason:`You reached ${max} reps on two manageable days. If available, try ${load+2.5} lb for ${min} reps.`};
+ }
+ return null;
+}
 
 function patternStats(sessions,date){
  const stats={};for(const p of ['squat','hinge','push','pull','core'])stats[p]={load:0,last:null,recentEffort:0,recentSets:0};
@@ -119,6 +168,8 @@ function patternStats(sessions,date){
 
 export function recommendWorkout(profile,sessions,date){
  const p=normalizeProfile(profile),options=eligibleExercises(p),stats=patternStats(sessions,date);
+ const actual=normalizeSessions(sessions).filter(session=>session.date<=date);
+ const previous=new Set(actual.filter(s=>daysBetween(s.date,date)<=3).flatMap(s=>s.entries.map(e=>e.exerciseId)));
  const focusPatterns={full:['squat','hinge','push','pull','core'],upper:['push','pull','core'],lower:['squat','hinge','core'],core:['core']}[p.focus];
  const patterns=[...new Set(options.map(x=>x.pattern))].filter(pattern=>focusPatterns.includes(pattern));
  const rotation=dayNumber(date)%5;
@@ -127,9 +178,14 @@ export function recommendWorkout(profile,sessions,date){
  const chosen=patterns.slice(0,count).map(pattern=>{
   const list=options.filter(x=>x.pattern===pattern);
   // Favor selected equipment, then avoid repeating yesterday's exact movement.
-  const previous=new Set(normalizeSessions(sessions).filter(s=>daysBetween(s.date,date)>=0&&daysBetween(s.date,date)<=3).flatMap(s=>s.entries.map(e=>e.exerciseId)));
   list.sort((a,b)=>Number(b.id===p.preferredExercises[pattern])-Number(a.id===p.preferredExercises[pattern])||Number(previous.has(a.id))-Number(previous.has(b.id))||Number(b.requires.some(x=>x!=='bodyweight'))-Number(a.requires.some(x=>x!=='bodyweight'))||EXERCISES.indexOf(a)-EXERCISES.indexOf(b));
   const exercise=list[0],recent=stats[pattern],recentAverage=recent.recentSets?recent.recentEffort/recent.recentSets:0;
+  const progression=recentAverage<8.5?progressionTarget(exercise,actual,date):null;
+  if(progression){
+   const sideSuffix=exercise.reps.includes('/ side')?' / side':'';
+   const weightLabel=progression.load?` at ${progression.load} lb`:'';
+   return {exercise,sets:2,reps:`${progression.reps}${sideSuffix}${weightLabel}`,targetEffort:'6–7',reason:progression.reason,progression};
+  }
   const sets=recentAverage>=8.5?1:recentAverage&&recentAverage<=6?p.minutes===20?2:3:p.minutes===50?3:2;
   return {exercise,sets,reps:exercise.reps,targetEffort:recentAverage>=8.5?'5–6':recentAverage&&recentAverage<=6?'6–7':'6–7',reason:recentAverage>=8.5?'Lighter volume after hard sets':recentAverage&&recentAverage<=6?'One extra set after easier effort':''};
  });
@@ -160,13 +216,14 @@ export function recommendSchedule(profile,sessions,startDate){
 }
 
 // Prefills are suggestions. Only sets with an entered effort become completed sets.
-export function plannedSets(exerciseId,count,sessions,date,templateSets=null,name='',measure='reps'){
+export function plannedSets(exerciseId,count,sessions,date,templateSets=null,{name='',measure='reps',progression=null}={}){
  const exercise=getExercise(exerciseId),timed=(exercise?.measure||measure)==='seconds';
- const previous=normalizeSessions(sessions).filter(session=>session.date<=date).flatMap(session=>session.entries).find(entry=>entry.exerciseId===exerciseId&&(exerciseId!=='custom'||entry.name===name));
+ const id=exerciseKey({exerciseId,name,measure});
+ const previous=normalizeSessions(sessions).filter(session=>session.date<=date).flatMap(session=>session.entries).find(entry=>exerciseKey(entry)===id);
  const defaultReps=Number.parseInt(exercise?.reps,10)||(timed?20:8);
  return Array.from({length:Math.min(20,Math.max(1,count))},(_,index)=>{
   const preset=templateSets?.[index],prior=previous?.sets[index]||previous?.sets.at(-1);
   const plannedLoad=preset?.load===''?undefined:preset?.load;
-  return {reps:preset?.reps??prior?.reps??defaultReps,load:plannedLoad??prior?.load??(exercise?.requires.every(id=>['bodyweight','bench'].includes(id))?0:''),effort:''};
+  return {reps:preset?.reps??progression?.reps??prior?.reps??defaultReps,load:plannedLoad??progression?.load??prior?.load??(exercise?.requires.every(id=>['bodyweight','bench'].includes(id))?0:''),effort:''};
  });
 }

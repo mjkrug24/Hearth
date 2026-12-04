@@ -39,3 +39,93 @@ test('a closed account does not apply or announce an outstanding settings respon
  store.close();const before=notifications;release.resolve();await pending;
  assert.equal(notifications,before);assert.deepEqual(store.data.settings,{});assert.throws(()=>store.saveSettings({}),/Sign in/);
 });
+
+test('retrying an unconfirmed change uses its original receipt and leaves later work queued',async()=>{
+ const pb=client(),memory=storage(),store=new HouseholdStore(pb,memory),receipts=new Map();
+ await store.refresh();
+ const edit=store.enqueue('items',[{item:{id:'one'}}],'First change');
+ let settingsWrites=0;
+ pb.saveSettings=async()=>{settingsWrites++;};
+ pb.apply=async op=>{
+  if(receipts.has(op.operationId))return receipts.get(op.operationId);
+  receipts.set(op.operationId,{items:[{id:'one',updated_at:'first'}],removed:[]});
+  throw Object.assign(Error('Request timed out'),{status:408});
+ };
+ await store.flush();
+ const restored=new HouseholdStore(pb,memory);
+ restored.enqueue('items',[{item:{id:'two'}}],'Second change');
+ restored.saveSettings({workouts:{sessions:[]}});
+ assert.throws(()=>restored.discard(edit.operationId),/Retry this change/);
+ await restored.flush({operationId:edit.operationId});
+ assert.equal(restored.data.queue[0].label,'Second change');
+ assert.deepEqual(restored.acknowledged.get(edit.operationId),receipts.get(edit.operationId));
+ assert.equal(receipts.size,1);
+ assert.equal(settingsWrites,0);
+});
+
+test('reviewing a conflicted household edit leaves independent calendar changes queued',async()=>{
+ const pb=client(),store=new HouseholdStore(pb,storage());
+ await store.refresh();
+ const first=store.enqueue('items',[{item:{id:'first'}}],'First change');
+ store.enqueue('events',[{item:{id:'appointment'}}],'Calendar change');
+ store.enqueue('items',[{item:{id:'dependent'}}],'Dependent change');
+ pb.apply=async()=>{throw Object.assign(Error('Household changed'),{status:409});};
+ await store.flush();
+ assert.equal(first.conflict,true);
+ assert.equal(store.discard(first.operationId),2);
+ assert.equal(store.error,'');
+ assert.deepEqual(store.data.queue.map(op=>op.label),['Calendar change']);
+ pb.apply=async op=>({items:op.changes.map(change=>change.item),removed:[]});
+ await store.flush();
+ assert.deepEqual(store.view('events'),[{id:'appointment'}]);
+});
+
+test('a stalled sync request is cancelled and the change stays available to retry',async t=>{
+ const pb=client(),store=new HouseholdStore(pb,storage()),started=deferred();
+ await store.refresh();
+ const op=store.enqueue('items',[{item:{id:'rice'}}],'Add rice');
+ t.mock.timers.enable({apis:['setTimeout']});
+ pb.apply=(_operation,{signal})=>new Promise((resolve,reject)=>{
+  signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+  started.resolve();
+ });
+ const pending=store.flush();
+ await started.promise;
+ t.mock.timers.tick(15000);
+ await pending;
+ assert.equal(store.busy,false);
+ assert.equal(store.data.queue[0].operationId,op.operationId);
+ assert.equal(op.status,'pending');
+ assert.match(op.error,/timed out/);
+});
+
+test('a store bound to a different sign-in cannot send private changes with the new credentials',async()=>{
+ const pb=client(),memory=storage(),store=new HouseholdStore(pb,memory),started=deferred(),release=deferred();
+ await store.refresh();
+ const first=store.enqueue('items',[{item:{id:'first'}}],'First change');
+ store.enqueue('items',[{item:{id:'second'}}],'Next change');
+ store.saveSettings({macroLogs:[{id:'private'}]});
+ let writes=0;
+ pb.apply=async()=>{writes++;started.resolve();await release.promise;return {items:[{id:'first'}],removed:[]};};
+ pb.saveSettings=async()=>{writes++;};
+ const pending=store.flush();
+ await started.promise;
+ pb.user=()=>({id:'b'});
+ release.resolve();
+ await pending;
+ await store.flush();
+ assert.equal(writes,1);
+ assert.equal(store.data.queue[0].operationId,first.operationId);
+ assert.equal(new HouseholdStore(pb,memory).data.pendingSettings,undefined);
+});
+
+test('an incomplete snapshot keeps local data and the queue available for another refresh',async()=>{
+ const pb=client(),store=new HouseholdStore(pb,storage());
+ await store.refresh();
+ const edit=store.enqueue('items',[{item:{id:'rice'}}],'Add rice');
+ pb.snapshot=async()=>({items:[],queue:[]});
+ await assert.rejects(store.refresh(),/complete household snapshot/);
+ assert.equal(store.data.household.id,'home');
+ assert.equal(store.data.queue[0].operationId,edit.operationId);
+ assert.equal(store.view('items')[0].id,'rice');
+});

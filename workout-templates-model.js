@@ -1,4 +1,4 @@
-import {getExercise,eligibleExercises,effectiveLimitations} from './workout-model.js';
+import {getExercise,eligibleExercises,effectiveLimitations,exerciseKey,normalizeProfile} from './workout-model.js';
 
 export const TEMPLATE_LIMITS={workouts:100,exercises:30,sets:20};
 const patterns=new Set(['squat','hinge','push','pull','core']);
@@ -34,7 +34,9 @@ export function normalizeTemplates(value=[]){
 
 export function templateIssues(template,profile){
  const eligible=new Set(eligibleExercises(profile).map(exercise=>exercise.id)),limitations=effectiveLimitations(profile);
+ const excluded=new Set(normalizeProfile(profile).excludedExercises);
  return (template?.entries||[]).flatMap(entry=>{
+  if(excluded.has(exerciseKey(entry)))return [`${getExercise(entry.exerciseId)?.name||entry.name} is excluded in your setup. Edit this workout to replace it.`];
   if(entry.exerciseId==='custom')return limitations.includes(entry.pattern)?[`${entry.name}: ${entry.pattern} movements are excluded in your setup.`]:[];
   const exercise=getExercise(entry.exerciseId);
   return !exercise?[`${entry.name||'Exercise'} is unavailable. Edit this workout to replace it.`]:!eligible.has(exercise.id)?[`${exercise.name} does not match your equipment or movement limitations.`]:[];

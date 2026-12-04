@@ -75,3 +75,31 @@ test('custom timed workouts retain seconds longer than a rep limit through norma
  const normalized=normalizeSessions([{id:'hold',date:'2026-12-02',entries:[entry]}])[0];
  assert.equal(normalized.entries[0].measure,'seconds');assert.equal(normalized.entries[0].sets[0].reps,300);assert.equal(normalized.entries[0].sets[0].unit,'seconds');
 });
+
+test('generated targets progress after two comparable workout days with manageable effort',()=>{
+ const profile={equipment:['dumbbells'],focus:'upper',preferredExercises:{push:'dumbbell-floor-press'}};
+ const day='2026-12-04',exerciseId='dumbbell-floor-press';
+ const logged=(date,reps,load,effort=6)=>({id:date,date,entries:[{exerciseId,sets:[{reps,load,effort},{reps,load,effort}]}]});
+ const target=(a,b)=>recommendWorkout(profile,[a,b],day).exercises.find(item=>item.exercise.id===exerciseId);
+ const previous=logged('2026-11-26',10,25),latest=logged('2026-12-01',10,25);
+ const repTarget=target(previous,latest).progression;
+ assert.equal(repTarget.reps,11);
+ assert.equal(repTarget.load,25);
+ const weightTarget=target(logged('2026-11-26',12,25),logged('2026-12-01',12,25)).progression;
+ assert.equal(weightTarget.reps,8);
+ assert.equal(weightTarget.load,27.5);
+ assert.equal(target(previous,logged('2026-12-01',10,27.5)).progression,undefined);
+ assert.equal(target(previous,logged('2026-12-01',10,25,9)).progression,undefined);
+ assert.equal(target(latest,latest).progression,undefined);
+ assert.equal(target(logged('2026-11-26',12,0),logged('2026-12-01',12,0)).progression,undefined);
+ assert.deepEqual(plannedSets(exerciseId,1,[previous,latest],day,null,{progression:repTarget}),[{reps:11,load:25,effort:''}]);
+ assert.deepEqual(plannedSets(exerciseId,1,[previous,latest],day,[{reps:8,load:20}],{progression:repTarget}),[{reps:8,load:20,effort:''}]);
+});
+
+test('an exact exercise exclusion takes priority over a saved preference',()=>{
+ const profile={equipment:['dumbbells'],excludedExercises:['dumbbell-floor-press'],preferredExercises:{push:'dumbbell-floor-press'}};
+ const suggestion=recommendWorkout({...profile,focus:'upper'},[],'2026-12-04').exercises.find(item=>item.exercise.pattern==='push');
+ assert.ok(suggestion);
+ assert.notEqual(suggestion.exercise.id,'dumbbell-floor-press');
+ assert.ok(eligibleExercises(profile).every(exercise=>exercise.id!=='dumbbell-floor-press'));
+});

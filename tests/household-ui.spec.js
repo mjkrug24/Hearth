@@ -36,6 +36,43 @@ test('Planning offline queues the meal and missing groceries in one household op
  store.offline=false;await page.clock.fastForward(16000);await expect(page.locator('#homeStatus')).toContainText('synced');
  expect(store.items.filter(item=>item.kind==='meals')).toHaveLength(1);expect(store.items.filter(item=>item.kind==='groceries')).toHaveLength(4);
 });
+
+test('Food history reverses cooking quantities and the meal state together while keeping portions eaten',async({page})=>{
+ const planned=meal(),eggs={id:id(),kind:'pantry',name:'eggs',amount:4,unit:'each'};
+ await local(page,{meals:[planned],pantry:[eggs]});await meals(page);
+ await page.locator('#todayMealList [data-start-meal]').click();await page.click('#finishCooking');await page.click('#confirmPreview');
+ await page.click('#macroEntrySave');
+ await expect(page.locator('#todayMealList')).toContainText('Eaten');
+ await page.click('#foodActivityHeading');await expect(page.locator('#foodActivityRows')).toContainText('4 each → 0 each');
+ await page.click('#foodActivityUndo');
+ await expect(page.locator('#todayMealList [data-start-meal]')).toBeVisible();
+ await expect(page.locator('#foodActivityRows')).toContainText('Undid Made');
+ const state=await page.evaluate(()=>({home:JSON.parse(localStorage.getItem('hearth-home')),logs:JSON.parse(localStorage.getItem('hearth-macro-logs-device'))}));
+ expect(state.home.pantry.find(item=>item.id===eggs.id).amount).toBe(4);
+ expect(state.home.meals[0].done).toBe(false);
+ expect(state.logs).toHaveLength(1);
+});
+
+test('Offline pantry and cooking changes sync in order and retain an acknowledged undo after reload',async({page})=>{
+ const planned=meal({updated_at:'2026-09-15T00:00:00Z'});
+ const eggs={id:id(),kind:'groceries',name:'eggs',amount:4,unit:'each',done:true,updated_at:'2026-09-15T00:00:00Z'};
+ const store=sharedStore([planned,eggs]);await sharedSetup(page,store);
+ await go(page,'Shopping');store.offline=true;
+ await page.click('#transferPurchased');await page.click('#confirmPreview');
+ await expect(page.locator('#previewDialog')).toBeHidden();
+ await meals(page);await page.locator('#todayMealList [data-start-meal]').click();
+ await page.click('#finishCooking');await page.click('#confirmPreview');
+ await expect(page.locator('#macroEntryDialog')).toBeVisible();await page.keyboard.press('Escape');
+ await page.click('#foodActivityHeading');await expect(page.locator('#foodActivitySync')).toBeVisible();
+ expect(store.items.find(item=>item.id===eggs.id).done).toBe(true);
+ store.offline=false;await page.clock.fastForward(16000);
+ await expect.poll(()=>store.items.find(item=>item.id===planned.id)?.done).toBe(true);
+ expect(store.items.find(item=>item.name==='eggs'&&item.kind==='pantry').amount).toBe(0);
+ await expect(page.locator('#foodActivityUndo')).toBeVisible();
+ await page.reload();await page.click('#foodActivityHeading');await page.click('#foodActivityUndo');
+ await expect.poll(()=>store.items.find(item=>item.id===planned.id)?.done).toBe(false);
+ expect(store.items.find(item=>item.name==='eggs'&&item.kind==='pantry').amount).toBe(4);
+});
 test('Home first visit, persistent destinations, searchable picker retains chosen date and favorites',async({page})=>{
  await local(page);await expect(page.locator('[data-app=home]')).toHaveAttribute('aria-current','page');await go(page,'Meals');await meals(page,'week');await page.locator('#mealWeekGrid [data-plan-day="2026-09-18"]').click();await expect(page.locator('#pickerDate')).toContainText('September 18');await page.locator('#pickerSearch').fill('omelet');await page.locator('[data-pick]').click();await expect(page.locator('#recipeDate')).toHaveValue('2026-09-18');await recipeOption(page,'favoriteRecipe');await page.click('#planRecipe');await expect(page.locator('#mealWeekGrid')).toContainText('Vegetable omelet');await meals(page,'recipes');await page.check('#recipeFavorites');await expect(page.locator('#recipeList .recipe-button')).toHaveCount(1);await page.reload();await expect(page.locator('[data-app=meals]')).toHaveAttribute('aria-current','page');
 });

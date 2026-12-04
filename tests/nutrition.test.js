@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit} from '../nutrition.js';
+import {normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,recipeIngredientNutrition} from '../nutrition.js';
+import {hasIngredient,normalizeCustomRecipe} from '../recipes.js';
 
 const targets={protein:100,carbs:100,fat:40};
 
@@ -63,4 +64,51 @@ test('label calories scale with portions and mix with estimated older logs',()=>
  const values=normalizeMacros({protein:10,carbs:20,fat:5,calories:180});assert.equal(macroCalories(recipeMacros({macros:values},1.5)),270);
  assert.equal(dayCalories([{date:'2026-09-15',macros:values},{date:'2026-09-15',macros:{protein:10,carbs:20,fat:5}},{date:'2026-09-16',macros:values}],'2026-09-15'),345);
  assert.throws(()=>normalizeMacros({protein:1,carbs:1,fat:1,calories:-1}));assert.throws(()=>normalizeMacros({calories:100},{optional:true}));
+});
+
+const ingredient=(name,amount,unit,basisAmount,basisUnit,macros)=>({
+ name,amount,unit,nutrition:{amount:basisAmount,unit:basisUnit,source:'label',macros}
+});
+
+test('ingredient nutrition scales across compatible dimensions and uses documented calories when available',()=>{
+ const oats=ingredient('oats',100,'g',1,'oz',{protein:4,carbs:18,fat:2,calories:110});
+ const milk=ingredient('milk',1,'cup',2,'tbsp',{protein:1,carbs:1.5,fat:1});
+ const result=recipeIngredientNutrition([oats,milk],2);
+ assert.deepEqual(result,{macros:{protein:11.1,carbs:37.7,fat:7.5,calories:270},issues:[],calorieSource:'mixed'});
+ assert.match(nutritionDescription({...result,macroSource:'ingredients'}),/Some calories estimated/);
+});
+
+test('incomplete and incompatible ingredient nutrition cannot produce a partial recipe total',()=>{
+ const dry=ingredient('flour',2,'cup',100,'g',{protein:10,carbs:76,fat:1,calories:364});
+ const water={name:'water',amount:1,unit:'cup'};
+ const recipe={name:'Dough',servings:4,portions:[dry,water],steps:['Mix.']};
+ assert.deepEqual(recipeIngredientNutrition(recipe.portions,4),{macros:null,issues:[
+  'flour: cup and g need matching units or a measured conversion.','water: enter ingredient nutrition.'
+ ]});
+ const review=normalizeCustomRecipe(recipe);
+ assert.equal(review.macros,null);
+ assert.equal(review.macroSource,'review');
+ assert.match(nutritionDescription(review),/needs review/);
+});
+
+test('whole-recipe label values take precedence and log snapshots preserve sources after a recipe changes',()=>{
+ const portions=[ingredient('milk',200,'ml',0.1,'l',{protein:3,carbs:5,fat:2,calories:42})];
+ const recipe=normalizeCustomRecipe({name:'Milk',servings:2,portions,steps:['Pour.']});
+ assert.deepEqual(recipe.macros,{protein:3,carbs:5,fat:2,calories:42});
+ assert.equal(recipe.macroSource,'ingredients');
+ const entry={id:'milk',name:'Milk',date:'2026-12-02',macroSource:recipe.macroSource,macros:recipeMacros(recipe,2)};
+ const revised=normalizeCustomRecipe({...recipe,servings:1});
+ assert.deepEqual(revised.macros,{protein:6,carbs:10,fat:4,calories:84});
+ assert.deepEqual(normalizeMacroLogs([entry]),[entry]);
+ assert.equal(macroCalories(entry.macros),84);
+ const label=normalizeCustomRecipe({...recipe,macroSource:'label',macros:{protein:9,carbs:12,fat:5,calories:110}});
+ assert.equal(label.macroSource,'label');
+ assert.equal(label.macros.calories,110);
+ assert.deepEqual(normalizeCustomRecipe(label),label);
+});
+
+test('ingredient lookup treats punctuation in label names literally',()=>{
+ assert.equal(hasIngredient([{name:'cereal [brand'}],'cereal [brand'),true);
+ assert.equal(hasIngredient([{name:'cereal X brand'}],'cereal . brand'),false);
+ assert.equal(hasIngredient([{name:'constructor'}],'constructor'),true);
 });

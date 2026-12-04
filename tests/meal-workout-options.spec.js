@@ -38,7 +38,7 @@ test('Recipe title picture search saves the selected photo, credit, and label ca
 
 test('Workout focus, saved alternatives, explanations and session swaps work together',async({page})=>{
  await setup(page);await go(page,'workouts');await page.click('#workoutEditSetup');await page.selectOption('#workoutFocus','upper');await page.locator('#workoutProfileForm button[type=submit]').click();
- const options=page.locator('.workout-next .exercise-options').filter({has:page.locator('[data-prefer-exercise=push]')});await options.locator('summary').click();await options.locator('select').selectOption('dumbbell-floor-press');await options.locator('button').click();
+ const options=page.locator('.workout-next .exercise-options').filter({has:page.locator('[data-prefer-exercise=push]')});await options.locator('summary').click();await options.locator('select').selectOption('dumbbell-floor-press');await options.getByRole('button',{name:'Use in my plan'}).click();
  await expect(page.locator('.workout-next')).toContainText('Dumbbell floor press');const help=page.locator('.workout-next li').filter({hasText:'Dumbbell floor press'}).locator('.exercise-help');await help.locator('summary').click();await expect(help).toContainText('Lie on the floor');await expect(help.locator('a').first()).toHaveAttribute('href',/youtube.com\/results/);
  await page.reload();await expect(page.locator('.workout-next')).toContainText('Dumbbell floor press');await page.locator('.workout-next [data-workout-start]').click();
  const entry=page.locator('.workout-entry').filter({hasText:'Dumbbell floor press'});await entry.locator('.exercise-options summary').click();await entry.locator('.exercise-options select').selectOption('wall-pushup');await entry.locator('[data-swap-exercise]').click();

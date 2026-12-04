@@ -44,7 +44,33 @@ export function cookingPreview(meal,recipes,pantry){
  return {rows:[...merged.values()],warnings};
 }
 export function applyChanges(home,changes){const next=structuredClone(home);for(const {item,remove} of changes){next[item.kind]=(next[item.kind]||[]).filter(i=>i.id!==item.id);if(!remove)next[item.kind].push(item);}return next;}
-export function fingerprint(home){return JSON.stringify(kinds.flatMap(k=>(home[k]||[]).map(i=>[k,i.id,i.updated_at||'',i.amount||0,i.done||false,i.due||'',i.expires||''])).sort((a,b)=>String(a).localeCompare(String(b))));}
+const canonical=(key,value)=>value&&typeof value==='object'&&!Array.isArray(value)
+ ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])) : value;
+
+export function itemSignature(item){
+ if(!item)return 'null';
+ const {pending,updated_at,pb_id,...values}=item;
+ return JSON.stringify(values,canonical);
+}
+
+export function fingerprint(home){
+ return JSON.stringify(kinds.filter(kind=>kind!=='tasks').flatMap(kind=>
+  (home[kind]||[]).map(item=>itemSignature(item))).sort());
+}
+
+// Undo uses the acknowledged state of each affected row and its revision when available.
+export function reverseFoodChanges(before,after,home){
+ return before.map(({item},index)=>{
+  const saved=after[index];
+  const key=item||saved;
+  const current=(home[key.kind]||[]).find(row=>row.id===key.id);
+  if(itemSignature(current)!==itemSignature(saved)||current?.pending||
+     (saved?.updated_at&&current?.updated_at!==saved.updated_at)){
+   throw Error('An affected meal or ingredient has changed. Review it before adjusting quantities.');
+  }
+  return item?{item}:{item:saved,remove:true};
+ });
+}
 export async function advanceChore(item,skipped=false){
  const completed={...item,done:true,skipped};if(!item.repeat||item.repeat==='none'||!item.due)return [{item:completed}];
  let due=nextDue(item.scheduledDue||item.due,item.repeat);

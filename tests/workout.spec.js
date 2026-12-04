@@ -1,5 +1,52 @@
 import {test,expect} from '@playwright/test';
 
+test('workout progression, rest controls, exclusions, and exercise trends work in one session',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-03T16:00:00Z')});
+ await page.addInitScript(()=>{
+  localStorage.setItem('hearth-guest','1');
+  const exerciseId='dumbbell-floor-press';
+  const sessions=['2026-11-27','2026-11-30'].map(date=>({id:date,date,entries:[{exerciseId,sets:[{reps:12,load:25,effort:6},{reps:12,load:25,effort:6}]}]}));
+  const profile={focus:'upper',equipment:['dumbbells'],preferredExercises:{push:exerciseId}};
+  localStorage.setItem('hearth-workouts-device',JSON.stringify({profile,sessions}));
+ });
+ await page.route('**/api/google/status',route=>route.fulfill({json:{connected:false,configured:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=workouts]').click();
+ await expect(page.locator('.workout-next')).toContainText('8 at 27.5 lb');
+ await page.locator('.workout-next [data-workout-start]').click();
+ const press=page.locator('.workout-entry').filter({hasText:'Dumbbell floor press'});
+ await expect(press.locator('.workout-load').first()).toHaveValue('27.5');
+ await expect(press.locator('.workout-effort').first()).toHaveValue('');
+ await page.selectOption('#workoutRestDuration','60');
+ await page.click('#workoutRestStart');
+ await page.clock.fastForward(5000);
+ await expect(page.locator('#workoutRestTime')).toHaveText(/0:5[0-9]/);
+ await page.click('#workoutRestStart');
+ const pausedTime=await page.locator('#workoutRestTime').textContent();
+ await page.clock.fastForward(3000);
+ await expect(page.locator('#workoutRestTime')).toHaveText(pausedTime);
+ await page.click('#workoutRestStart');
+ await page.clock.fastForward(60000);
+ await expect(page.locator('#workoutRestStatus')).toHaveText('Rest complete.');
+ await press.locator('.workout-effort').first().selectOption('7');
+ await press.locator('.exercise-options summary').click();
+ await press.getByRole('button',{name:'Avoid Dumbbell floor press'}).click();
+ await expect(page.locator('#workoutSessionFeedback')).toContainText('Wall push-up added');
+ await expect(press.locator('.workout-effort')).toHaveValue('7');
+ await expect(page.getByRole('combobox',{name:'Effort for Wall push-up set 1',exact:true})).toHaveValue('');
+ await page.locator('#workoutSessionForm button[type=submit]').click();
+ await expect(page.locator('#workoutDialog')).toBeHidden();
+ await page.click('#workoutHistoryTab');
+ await page.locator('#workoutTrends summary').click();
+ await page.selectOption('#workoutTrendExercise','dumbbell-floor-press');
+ await expect(page.locator('#workoutTrendTable')).toContainText('3 training days');
+ await expect(page.locator('#workoutTrendTable tbody tr').first()).toContainText('27.5 lb');
+ await expect(page.locator('#workoutTrendTable tbody tr').first()).toContainText('7.0/10');
+ await page.click('#workoutEditSetup');
+ await page.getByRole('button',{name:'Allow Dumbbell floor press again'}).click();
+ await expect(page.locator('#workoutExcluded')).toBeHidden();
+});
+
 test('workout setup and completed set change the next schedule',async({page})=>{
  await page.clock.install({time:new Date('2026-12-02T16:00:00Z')});
  await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
