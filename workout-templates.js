@@ -2,6 +2,7 @@ import {escapeHTML as esc} from './calendar-model.js';
 import {getExercise,eligibleExercises} from './workout-model.js';
 import {normalizeTemplates,templateIssues,TEMPLATE_LIMITS} from './workout-templates-model.js';
 import {exerciseDrawing} from './exercise-drawings.js';
+import {settingsEqual} from './settings-merge.js';
 
 const patterns={squat:'Knee-dominant',hinge:'Hip-dominant',push:'Push',pull:'Pull',core:'Core'};
 const clone=value=>structuredClone(value);
@@ -18,7 +19,7 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
  dialog.innerHTML='<form id="workoutTemplateForm"><div class="dialog-heading"><h2 id="workoutTemplateTitle">Create workout</h2><button type="button" class="icon" data-template-close aria-label="Close workout editor">&times;</button></div><label class="workout-notes-label">Workout name<input id="workoutTemplateName" maxlength="80" required autocomplete="off" placeholder="e.g. Upper body at home"></label><details class="workout-template-notes"><summary>Notes</summary><label class="workout-notes-label">Workout notes<textarea id="workoutTemplateNotes" maxlength="1000" rows="2" placeholder="Warm-up, rest periods, or reminders"></textarea></label></details><p class="muted">Set your planned reps or seconds and weight in pounds. Actual effort is entered when you log the workout.</p><div id="workoutTemplateEntries"></div><div class="workout-add-row"><select id="workoutTemplateExercise" aria-label="Exercise to add to workout"></select><button type="button" class="button" id="workoutTemplateAddExercise">Add exercise</button></div><details class="workout-custom"><summary>Add your own movement</summary><div class="workout-custom-fields"><label>Movement name<input id="workoutTemplateCustomName" maxlength="80" placeholder="e.g. Calf raise"></label><label>Movement type<select id="workoutTemplateCustomPattern">'+Object.entries(patterns).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')+'</select></label><label>Measure<select id="workoutTemplateCustomMeasure"><option value="reps">Reps</option><option value="seconds">Seconds</option></select></label><button type="button" class="button" id="workoutTemplateAddCustom">Add movement</button></div><p class="muted">Custom movements are your choices. Review them against your equipment and limitations; the app can only filter their selected movement type.</p></details><p id="workoutTemplateError" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button" data-template-close>Cancel</button><button type="submit" class="primary">Save workout</button></div></form>';
  document.body.append(dialog);
  const $=selector=>dialog.querySelector(selector),list=panel.querySelector('#workoutTemplateList');
- let editingId=null,draft=[],returnFocus=null,revision=0;
+ let editingId=null,editingOriginal=null,draft=[],returnFocus=null,revision=0;
  const restoreFocus=()=>{
   if(!returnFocus)return;
   const card=returnFocus.id?panel.querySelector('[data-template-id="'+CSS.escape(returnFocus.id)+'"]'):null;
@@ -26,7 +27,7 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
   const target=original?.isConnected&&original.checkVisibility()?original:replacement?.checkVisibility()?replacement:card?.querySelector('summary')||document.querySelector('#workoutLibraryTab');
   target?.focus({preventScroll:true});
  };
- dialog.addEventListener('close',()=>{draft=[];editingId=null;revision++;restoreFocus();returnFocus=null;});
+ dialog.addEventListener('close',()=>{draft=[];editingId=null;editingOriginal=null;revision++;restoreFocus();returnFocus=null;});
  dialog.addEventListener('click',event=>{if(event.target.closest('[data-template-close]'))dialog.close();});
  dialog.addEventListener('invalid',event=>{for(let parent=event.target.parentElement;parent&&parent!==dialog;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;},true);
 
@@ -58,7 +59,7 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
  }
  function open(template=null){
   const active=document.activeElement;returnFocus={element:active,id:active?.closest('[data-template-id]')?.dataset.templateId,action:active?.dataset.templateAction};
-  editingId=template?.id||null;draft=clone(template?.entries||[]);revision++;
+  editingId=template?.id||null;editingOriginal=template;draft=clone(template?.entries||[]);revision++;
   $('#workoutTemplateTitle').textContent=template?'Edit workout':'Create workout';$('#workoutTemplateName').value=template?.name||'';$('#workoutTemplateNotes').value=template?.notes||'';$('.workout-template-notes').open=!!template?.notes;
   $('#workoutTemplateError').textContent='';$('#workoutTemplateCustomName').value='';$('#workoutTemplateCustomPattern').value='squat';$('#workoutTemplateCustomMeasure').value='reps';$('.workout-custom').open=false;
   $('#workoutTemplateExercise').innerHTML='<option value="">Choose an exercise...</option>'+eligibleExercises(getData().profile).map(exercise=>'<option value="'+exercise.id+'">'+esc(exercise.name)+'</option>').join('');
@@ -110,6 +111,9 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
   const template=normalizeTemplates([{id:editingId||crypto.randomUUID(),name,notes:$('#workoutTemplateNotes').value,entries:draft}])[0];
   if(!template||template.entries.length!==draft.length||template.entries.some((entry,index)=>entry.sets.length!==draft[index].sets.length)){error.textContent='Check each movement and set. Reps must be 1-200, seconds 1-3,600, and weight 0-10,000 lb.';return;}
   const data=getData(),templates=normalizeTemplates(data.templates),index=templates.findIndex(item=>item.id===editingId);
+  if(editingId&&!settingsEqual(templates[index],editingOriginal)){
+   error.textContent='This saved workout changed. Close and reopen it to review the latest version.';return;
+  }
   if(index>=0)templates[index]=template;else if(templates.length<TEMPLATE_LIMITS.workouts)templates.push(template);else{error.textContent='Your library can hold 100 workouts. Delete one before adding another.';return;}
   const token=revision,submit=event.submitter;submit?.setAttribute('disabled','');
   try{await saveData({...data,templates});if(token!==revision)return;dialog.close();render();toast('Workout saved.');}catch(caught){if(token===revision)error.textContent=caught.message||'Could not save this workout.';}finally{submit?.removeAttribute('disabled');}

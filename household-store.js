@@ -69,10 +69,12 @@ export class HouseholdStore {
  enqueue(collection,changes,label,{delay=0,expected=null}={}){if(!this.current)throw Error('Sign in again.');if(!this.data.household)throw Error('Connect once before making offline household changes.');if(this.data.queue.some(o=>o.status==='failed'))throw Error('Open Sync details to discard the failed changes, then refresh and review.');if(expected&&JSON.stringify(versions(expected))!==JSON.stringify(versions(this.view(collection))))throw Error('Household changed. Refresh and review this operation again.');const op={operationId:crypto.randomUUID(),household:this.data.household.id,collection,changes:queuedChanges(changes),expected:expected||versions(this.view(collection)),label,status:'pending',notBefore:Date.now()+delay};this.data.queue.push(op);try{this.persist();}catch(e){this.data.queue.pop();throw e;}return op;}
  saveSettings(edits){
   if(!this.current)throw Error('Sign in again.');
-  const {pendingSettings:previous,settingsBase:base}=this.data;
+  const {pendingSettings:previous,settingsBase:base,settingsAttempt:attempt}=this.data;
   this.data.settingsBase=base||this.data.settings||{};
   this.data.pendingSettings={...(previous||this.data.settings),...structuredClone(edits)};
+  if(attempt&&!attempt.pending)this.data.settingsAttempt={...attempt,pending:previous};
   try{this.persist();}catch(error){
+   if(attempt)this.data.settingsAttempt=attempt;
    if(previous)this.data.pendingSettings=previous;else delete this.data.pendingSettings;
    if(base)this.data.settingsBase=base;else delete this.data.settingsBase;
    throw error;
@@ -89,8 +91,13 @@ export class HouseholdStore {
   else delete this.data.settingsError;
   return conflicts;
  }
- resolveSettings(choice){return this.run(async()=>{
+ resolveSettings(choice){
+  const viewed=this.data.settings,viewedPending=this.data.pendingSettings;
+  return this.run(async()=>{
   if(!['local','remote'].includes(choice)||!this.data.pendingSettings||!this.data.settingsConflicts?.length)return;
+  if(!settingsEqual(viewed,this.data.settings)||viewedPending!==this.data.pendingSettings){
+   throw Error('These personal changes were updated. Review the latest versions in Sync details.');
+  }
   const previous=this.data.pendingSettings,base=this.data.settingsBase,conflicts=this.data.settingsConflicts,error=this.data.settingsError;
   this.data.pendingSettings=this.mergePending(choice).settings;
   this.data.settingsBase=this.data.settings;
@@ -101,7 +108,8 @@ export class HouseholdStore {
    throw caught;
   }
   await this.flushSettings();
- });}
+  });
+ }
  async flushSettings(){
   let retries=0;
   const reload=async()=>{
@@ -114,22 +122,34 @@ export class HouseholdStore {
    try{
     if(!this.settingsChecked)await reload();
     if(!this.current)return;
-    const pending=this.data.pendingSettings;
-    const {settings,conflicts}=this.mergePending();
-    if(conflicts.length){this.updateSettingsConflicts();this.persist();break;}
-    if(settingsEqual(settings,this.data.settings)){
-     delete this.data.pendingSettings;
-     delete this.data.settingsBase;
-     delete this.data.settingsError;
-     delete this.data.settingsConflicts;
-     this.persist();break;
-    }
     const versioned=Object.hasOwn(this.data,'settingsVersion');
-    const payload=versioned?{protocol:1,expectedVersion:this.data.settingsVersion,settings}:settings;
+    const pending=this.data.settingsAttempt?.pending||this.data.pendingSettings;
+    let attempt=this.data.settingsAttempt,settings;
+    if(attempt)settings=attempt.settings||pending;
+    else{
+     const merged=this.mergePending();
+     settings=merged.settings;
+     if(merged.conflicts.length){this.updateSettingsConflicts();this.persist();break;}
+     if(settingsEqual(settings,this.data.settings)){
+      this.finishSettingsSave(pending);break;
+     }
+     if(versioned){
+      attempt={operationId:crypto.randomUUID(),expectedVersion:this.data.settingsVersion};
+      if(!settingsEqual(settings,pending))attempt.settings=settings;
+      this.data.settingsAttempt=attempt;
+     }
+    }
+    if(attempt)this.persist();
+    const payload=versioned?{protocol:1,expectedVersion:attempt.expectedVersion,operationId:attempt.operationId,settings}:settings;
     let result;
     try{result=await this.request(signal=>this.client.saveSettings(payload,{signal}));}
     catch(error){
-     if(versioned&&error.status===409&&retries++<3){await reload();continue;}
+     if(versioned&&error.status===409){
+      delete this.data.settingsAttempt;
+      this.persist();
+      if(retries++<3){await reload();continue;}
+     }
+     if([400,413,422].includes(error.status))delete this.data.settingsAttempt;
      throw error;
     }
     if(!this.current)return;
@@ -139,17 +159,21 @@ export class HouseholdStore {
      }
      this.receiveSettings(result);
     }else this.data.settings=settings;
-    if(this.data.pendingSettings===pending){delete this.data.pendingSettings;delete this.data.settingsBase;}
-    else this.data.settingsBase=pending;
-    delete this.data.settingsError;
-    delete this.data.settingsConflicts;
-    this.persist();
+    this.finishSettingsSave(pending);
     retries=0;
    }catch(error){
     if(this.current){this.data.settingsError=error.message;this.persist();}
     break;
    }finally{this.savingSettings=false;}
   }
+ }
+ finishSettingsSave(pending){
+  if(settingsEqual(this.data.pendingSettings,pending)){delete this.data.pendingSettings;delete this.data.settingsBase;}
+  else this.data.settingsBase=pending;
+  delete this.data.settingsAttempt;
+  delete this.data.settingsError;
+  delete this.data.settingsConflicts;
+  this.persist();
  }
  canDiscard(op){return this.current&&!this.busy&&(!op.attempted||op.status==='failed');}
  dependents(id){

@@ -57,17 +57,25 @@ module.exports={
   const body=e.requestInfo().body;
   if(!isObject(body))throw new BadRequestError('Invalid personal settings.');
   const versioned=['protocol','expectedVersion','settings'].some(key=>owns(body,key));
-  const expected=body.expectedVersion;
+  const expected=body.expectedVersion,operationId=body.operationId;
   if(versioned&&(body.protocol!==1||!isObject(body.settings)||
      !(expected===null||typeof expected==='string'&&expected.length>0&&expected.length<=128))){
    throw new BadRequestError('A settings version and settings object are required.');
   }
+  if(versioned&&operationId!==undefined&&(typeof operationId!=='string'||!/^[a-zA-Z0-9-]{15,60}$/.test(operationId))){
+   throw new BadRequestError('Invalid personal settings operation.');
+  }
   const settings={...(versioned?body.settings:body)};
   delete settings.destination;
   delete settings[settingsVersionKey];
-  let record,settingsVersion;
+  let record,settingsVersion,replayed;
   e.app.runInTransaction(app=>{
    const [existing]=find(app,'hearth_settings','user = {:user}',{user:e.auth.id});
+   const scope=e.auth.id+'|settings';
+   if(versioned&&operationId&&find(app,'hearth_operations','scope = {:scope} && operation = {:op}',{scope,op:operationId}).length){
+    replayed=settingsState(existing);
+    return;
+   }
    if(versioned&&settingsState(existing).settingsVersion!==expected){
     throw new ApiError(409,'Personal settings changed on another device. Refresh and review your changes.');
    }
@@ -76,7 +84,15 @@ module.exports={
    record.set('user',e.auth.id);
    record.set('settings',{...settings,[settingsVersionKey]:settingsVersion});
    app.save(record);
+   if(versioned&&operationId){
+    const receipt=new Record(app.findCollectionByNameOrId('hearth_operations'));
+    receipt.set('scope',scope);
+    receipt.set('operation',operationId);
+    receipt.set('result',{settingsVersion});
+    app.save(receipt);
+   }
   });
+  if(replayed)return e.json(200,replayed);
   if(versioned)return e.json(200,{settings,settingsVersion});
   // Keep the original record-shaped response for older clients.
   record.set('settings',settings);

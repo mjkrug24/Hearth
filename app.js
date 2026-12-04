@@ -88,7 +88,13 @@ function syncSettingsToPocketBase(edits){
  };
  try{store.saveSettings(edits);store.flush().catch(failed);}catch(error){failed(error);}
 }
-function applyPocketBaseSettings(data){
+function applyPocketBaseSettings(data,previous,authoritative){
+ const removed=key=>previous&&Object.hasOwn(previous,key)&&!Object.hasOwn(data,key);
+ if(removed('theme'))data={...data,theme:'system'};
+ if(removed('view'))data={...data,view:'month'};
+ if(removed('spouse'))data={...data,spouse:''};
+ if(removed('calendarColors'))data={...data,calendarColors:{}};
+ if(removed('hiddenCalendars'))data={...data,hiddenCalendars:[]};
  if(['light','dark','system'].includes(data.theme)){settings.theme=data.theme;theme();}
  if(['month','week','day','schedule'].includes(data.view)){settings.view=data.view;$('#defaultView').value=data.view;}
  if(data.spouse!==undefined){settings.spouse=data.spouse;$('#spouseSetting').value=data.spouse||'';}
@@ -98,11 +104,13 @@ function applyPocketBaseSettings(data){
  if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}
  for(const [name,key] of [['favorites','favorites'],['macroLogs','macro-logs']]){
   if(Array.isArray(data[name]))write('hearth-'+key+'-'+state.homeAccount,data[name]);
+  else if(authoritative||removed(name))write('hearth-'+key+'-'+state.homeAccount,[]);
  }
  if(data.macroTargets===null||data.macroTargets&&typeof data.macroTargets==='object'){
   write('hearth-macro-targets-'+state.homeAccount,data.macroTargets);
- }
+ }else if(authoritative||removed('macroTargets'))write('hearth-macro-targets-'+state.homeAccount,null);
  if(data.workouts&&typeof data.workouts==='object'&&!Array.isArray(data.workouts))write('hearth-workouts-'+state.homeAccount,data.workouts);
+ else if(authoritative||removed('workouts'))write('hearth-workouts-'+state.homeAccount,{});
  write('hearth-settings',settings);
 }
 function renderHouseholdStore(){
@@ -118,7 +126,9 @@ function renderHouseholdStore(){
  state.homeReady=!!store.data.household;
  const settingsView=store.data.pendingSettings||store.data.settings;
  if(settingsView&&(lastSettingsStore!==store||lastSettingsView!==settingsView)){
-  lastSettingsStore=store;lastSettingsView=settingsView;applyPocketBaseSettings(settingsView);
+  const previous=lastSettingsStore===store?lastSettingsView:null;
+  lastSettingsStore=store;lastSettingsView=settingsView;
+  applyPocketBaseSettings(settingsView,previous,Object.hasOwn(store.data,'settingsVersion'));
  }
  renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();updatePocketBaseUI();
 }
@@ -130,7 +140,7 @@ function closeAccountEditors(){
  $('#undoBar').classList.add('hidden');
 }
 function activateHousehold(){const key=pb.getUrl()+':'+pb.user()?.id;if(householdStore?.identity===key)return;closeAccountEditors();householdStore?.close();state.lastHomeSync=null;householdStore=new HouseholdStore(pb,localStorage,renderHouseholdStore);householdStore.identity=key;renderHouseholdStore();}
-function leaveHousehold(){closeAccountEditors();householdStore?.close();householdStore=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';state.lastHomeSync=null;restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();}
+function leaveHousehold(){closeAccountEditors();householdStore?.close();householdStore=null;lastSettingsStore=null;lastSettingsView=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';state.householdSyncBlocked=false;state.lastHomeSync=null;restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();}
 async function loadPocketBaseData(){
  if(!pb.isAuthenticated())return;
  activateHousehold();

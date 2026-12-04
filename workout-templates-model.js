@@ -6,7 +6,7 @@ const plain=value=>value&&typeof value==='object'&&!Array.isArray(value);
 const clipped=(value,size)=>String(value??'').trim().slice(0,size);
 
 // Templates contain a prescription, never completed sets or inferred effort.
-export function normalizeTemplates(value=[]){
+export function normalizeTemplates(value=[],limit=TEMPLATE_LIMITS.workouts){
  if(!Array.isArray(value))return [];
  const seen=new Set();
  return value.filter(plain).flatMap(template=>{
@@ -29,7 +29,7 @@ export function normalizeTemplates(value=[]){
   });
   if(!entries.length)return [];
   return [{id,name,notes:clipped(template.notes,1000),entries}];
- }).slice(0,TEMPLATE_LIMITS.workouts);
+ }).slice(0,limit);
 }
 
 export function templateIssues(template,profile){

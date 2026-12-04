@@ -78,6 +78,11 @@ try{
  const legacyUpdated=await snapshot(a.token);
  assert.deepEqual(legacyUpdated.settings,{theme:'light'});
  assert.notEqual(legacyUpdated.settingsVersion,current.settingsVersion);
+ const uncertain={protocol:1,operationId:crypto.randomUUID(),expectedVersion:legacyUpdated.settingsVersion,settings:{macroLogs:[{id:'snack'}]}};
+ const accepted=await request(settingsRoute,a.token,uncertain);
+ const removed=await postSettings(a.token,accepted.settingsVersion,{macroLogs:[]});
+ assert.deepEqual(await request(settingsRoute,a.token,uncertain),removed);
+ assert.deepEqual((await snapshot(a.token)).settings,{macroLogs:[]});
  await request('/api/hearth/apply',b.token,{...op,operationId:crypto.randomUUID(),expected,changes:[{item:{id:'rice'},remove:true}]});assert.equal((await snapshot(a.token)).items.length,0);
  console.log('PASS: real PocketBase account isolation, membership, transaction rollback, retry receipts, stale snapshots, versioned personal settings, and empty lists.');
 }catch(e){await writeFile(path.join(dir,'test-server.log'),logs);console.error('Server diagnostics:',path.join(dir,'test-server.log'));throw e;}finally{proc.kill();}

@@ -15,6 +15,7 @@ test('refresh waits for a settings write and preserves its acknowledged values',
  const pb=client(),store=new HouseholdStore(pb,storage()),started=deferred(),release=deferred();let remote={},snapshots=0;
  pb.saveSettings=async settings=>{started.resolve();await release.promise;remote=structuredClone(settings);};
  pb.snapshot=async()=>{snapshots++;return {household:{id:'home'},items:[],events:[],settings:remote};};
+ await store.refresh();snapshots=0;
  store.saveSettings({macroLogs:[{id:'lunch'}],workouts:{sessions:[{id:'training'}]}});
  const saved=store.flush();await started.promise;const refreshed=store.refresh();
  assert.equal(snapshots,0);release.resolve();await Promise.all([saved,refreshed]);
@@ -128,4 +129,50 @@ test('an incomplete snapshot keeps local data and the queue available for anothe
  assert.equal(store.data.household.id,'home');
  assert.equal(store.data.queue[0].operationId,edit.operationId);
  assert.equal(store.view('items')[0].id,'rice');
+});
+
+test('a lost personal save acknowledgement does not recreate food removed on another device',async()=>{
+ const pb=client(),memory=storage(),receipts=new Set(),attempts=[];
+ let remote={settings:{macroLogs:[]},settingsVersion:'initial'};
+ pb.snapshot=async()=>({household:{id:'home'},items:[],events:[],...structuredClone(remote)});
+ pb.saveSettings=async payload=>{
+  attempts.push(payload.operationId);
+  if(receipts.has(payload.operationId))return structuredClone(remote);
+  if(payload.expectedVersion!==remote.settingsVersion)throw Object.assign(Error('Personal settings changed'),{status:409});
+  receipts.add(payload.operationId);
+  remote={settings:payload.settings,settingsVersion:'log was added'};
+  throw Error('Response dropped');
+ };
+ const first=new HouseholdStore(pb,memory);await first.refresh();
+ first.saveSettings({macroLogs:[{id:'snack'}]});await first.flush();
+ assert.equal(first.data.settingsAttempt.operationId,attempts[0]);
+ assert.equal(remote.settings.macroLogs.length,1);
+ remote={settings:{macroLogs:[]},settingsVersion:'another device removed snack'};
+ const restored=new HouseholdStore(pb,memory);await restored.flush();
+ assert.deepEqual(attempts,[attempts[0],attempts[0]]);
+ assert.deepEqual(restored.data.settings,remote.settings);
+ assert.equal(restored.data.pendingSettings,undefined);
+ assert.equal(restored.data.settingsAttempt,undefined);
+});
+
+test('resolving a personal conflict keeps independent settings and reviews a newer conflicting revision',async()=>{
+ const pb=client(),memory=storage();
+ let remote={settingsVersion:'initial',settings:{macroLogs:[{id:'lunch',servings:1}]}};
+ pb.snapshot=async()=>({household:{id:'home'},items:[],events:[],...structuredClone(remote)});
+ pb.saveSettings=async payload=>{
+  if(payload.expectedVersion!==remote.settingsVersion)throw Object.assign(Error('Personal settings changed'),{status:409});
+  remote={settings:payload.settings,settingsVersion:'saved'};return structuredClone(remote);
+ };
+ const store=new HouseholdStore(pb,memory);await store.refresh();
+ store.saveSettings({macroLogs:[{id:'lunch',servings:2}],theme:'dark'});
+ remote={settingsVersion:'first edit',settings:{macroLogs:[{id:'lunch',servings:3}]}};
+ await store.flush();
+ assert.equal(store.data.settingsConflicts.length,1);
+ remote={settingsVersion:'second edit',settings:{macroLogs:[{id:'lunch',servings:4}]}};
+ await store.resolveSettings('local');
+ assert.equal(store.data.settingsConflicts.length,1);
+ assert.equal(remote.settings.macroLogs[0].servings,4);
+ await store.resolveSettings('local');
+ assert.equal(store.data.settingsConflicts,undefined);
+ assert.deepEqual(remote.settings,{macroLogs:[{id:'lunch',servings:2}],theme:'dark'});
 });

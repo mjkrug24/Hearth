@@ -2,6 +2,7 @@ import {escapeHTML as esc,isDateKey} from './calendar-model.js';
 import {EQUIPMENT,LIMITATIONS,getExercise,dayKey,addDay,normalizeProfile,normalizeSessions,inferredLimitations,effectiveLimitations,eligibleExercises,recommendSchedule,recommendWorkout,sessionSets,plannedSets,exerciseKey,exerciseName,exerciseHistory} from './workout-model.js';
 import {exerciseDrawing} from './exercise-drawings.js';
 import {normalizeTemplates} from './workout-templates-model.js';
+import {settingsEqual} from './settings-merge.js';
 import {installWorkoutTemplates} from './workout-templates.js';
 
 const $=selector=>document.querySelector(selector);
@@ -18,13 +19,21 @@ export function installWorkouts(ctx){
  if(!workspace)return {render:()=>{}};
  const key=()=>`hearth-workouts-${state.homeAccount||'device'}`;
  const current=()=>{const stored=read(key(),{});return {profile:normalizeProfile(stored?.profile),sessions:normalizeSessions(stored?.sessions),templates:normalizeTemplates(stored?.templates)};};
- const persist=next=>{
-  const workouts={profile:normalizeProfile(next.profile),sessions:normalizeSessions(next.sessions),templates:normalizeTemplates(next.templates)};
+ const persist=(next,part)=>{
+  const workouts={...read(key(),{})};
+  if(part==='profile')workouts.profile={...workouts.profile,...normalizeProfile(next.profile)};
+  else{
+   const normalize=part==='sessions'?normalizeSessions:normalizeTemplates;
+   const visible=new Set(normalize(workouts[part]).map(row=>row.id));
+   // Records outside the editable history view were not deleted by this edit.
+   const outsideView=normalize(workouts[part],Infinity).filter(row=>!visible.has(row.id));
+   workouts[part]=normalize([...next[part],...outsideView],Infinity);
+  }
   if(write(key(),workouts)===false)throw Error('Could not save the workout. Device storage is full or unavailable.');
   ctx.syncSettingsToPocketBase?.({workouts});render();
  };
  let templateLibrary=null;
- let editingId=null,draft=[],editorAccount=null,profileAccount=null,profileDirty=false,historyLimit=12,section='plan',setupOpen=false,returnFocus=null;
+ let editingId=null,editingOriginal=null,draft=[],editorAccount=null,profileAccount=null,profileDirty=false,profileBefore=null,historyLimit=12,section='plan',setupOpen=false,returnFocus=null;
  const heading=workspace.querySelector('.workout-heading'),profileCard=workspace.querySelector('.workout-profile-card'),planCard=workspace.querySelector('.workout-plan-card'),historyCard=workspace.querySelector('.workout-history-card');
  heading.querySelector('.eyebrow').remove();$('#workoutHeading').textContent='Workouts';heading.querySelector('p').textContent='Your next session, shaped by what you have done.';
  heading.insertAdjacentHTML('afterend','<div class="workout-toolbar"><div class="section-tabs" role="tablist" aria-label="Workout sections"><button type="button" id="workoutPlanTab" role="tab" aria-controls="workoutPlanPanel" aria-selected="true" data-workout-section="plan">Plan</button><button type="button" id="workoutLibraryTab" role="tab" aria-controls="workoutLibraryPanel" aria-selected="false" tabindex="-1" data-workout-section="library">My workouts</button><button type="button" id="workoutHistoryTab" role="tab" aria-controls="workoutHistoryPanel" aria-selected="false" tabindex="-1" data-workout-section="history">History</button></div><button type="button" class="button" id="workoutEditSetup" aria-controls="workoutSetupPanel" aria-expanded="false">Edit setup</button><p id="workoutSetupSummary" class="muted"></p></div>');
@@ -170,7 +179,7 @@ export function installWorkouts(ctx){
 
  function saveExclusion(data,id){
   data.profile.excludedExercises=[...new Set([...data.profile.excludedExercises,id])];
-  persist(data);
+  persist(data,'profile');
  }
 
  workspace.addEventListener('click',event=>{
@@ -186,7 +195,7 @@ export function installWorkouts(ctx){
     $('#workoutPlanTab').focus({preventScroll:true});
    }else{
     data.profile.excludedExercises=data.profile.excludedExercises.filter(id=>id!==restore.dataset.restoreExercise);
-    persist(data);
+    persist(data,'profile');
     ($('#workoutExcludedList button')||$('#workoutFocus')).focus({preventScroll:true});
     toast('Exercise is available again when it matches your setup.');
    }
@@ -224,7 +233,7 @@ export function installWorkouts(ctx){
   $('#workoutSessionFeedback').textContent=message;
   (dialog.querySelector(`[data-workout-entry="${replacementIndex}"] .workout-reps`)||$('#workoutSessionFeedback')).focus({preventScroll:true});
  });
- workspace.addEventListener('click',event=>{const button=event.target.closest('[data-prefer-exercise]');if(!button)return;const id=button.closest('details').querySelector('select').value,data=current();if(!eligibleExercises(data.profile).some(exercise=>exercise.id===id&&exercise.pattern===button.dataset.preferExercise))return;data.profile.preferredExercises[button.dataset.preferExercise]=id;try{persist(data);toast('Exercise choice saved for future workouts.');$('#workoutPlanTab').focus({preventScroll:true});}catch(error){toast(error.message);}});
+ workspace.addEventListener('click',event=>{const button=event.target.closest('[data-prefer-exercise]');if(!button)return;const id=button.closest('details').querySelector('select').value,data=current();if(!eligibleExercises(data.profile).some(exercise=>exercise.id===id&&exercise.pattern===button.dataset.preferExercise))return;data.profile.preferredExercises[button.dataset.preferExercise]=id;try{persist(data,'profile');toast('Exercise choice saved for future workouts.');$('#workoutPlanTab').focus({preventScroll:true});}catch(error){toast(error.message);}});
  dialog.addEventListener('click',event=>{
   const button=event.target.closest('[data-swap-exercise]');
   if(!button||editorAccount!==key())return;
@@ -314,7 +323,7 @@ export function installWorkouts(ctx){
  function openSession(date,session=null,fromPlan=false,template=null){
   const data=current(),plan=fromPlan?recommendWorkout(data.profile,data.sessions,date):null;
   const active=document.activeElement;returnFocus={element:active,id:active?.id,start:active?.dataset.workoutStart,edit:active?.dataset.workoutEdit,template:active?.closest("[data-template-id]")?.dataset.templateId};
-  editingId=session?.id||null;editorAccount=key();
+  editingId=session?.id||null;editingOriginal=session;editorAccount=key();
   if(template){
    draft=template.entries.map(entry=>({...entry,sets:plannedSets(entry.exerciseId,entry.sets.length,data.sessions,date,entry.sets,{name:entry.name,measure:entry.measure})}));
   }else if(session){
@@ -338,10 +347,11 @@ export function installWorkouts(ctx){
  }
 
  $('#workoutProfileForm').onsubmit=event=>{
-  event.preventDefault();try{const data=current();data.profile=readProfile();persist(data);profileDirty=false;setupOpen=false;render();$('#workoutProfileStatus').textContent='Setup saved. The next 7 days have been recalculated.';$('#workoutEditSetup').focus();toast('Setup saved. Your plan is ready.');}catch(error){$('#workoutProfileStatus').textContent=error.message;}
+  event.preventDefault();try{const data=current();if(profileDirty&&!settingsEqual(data.profile,profileBefore))throw Error('Your workout setup changed on another device. Cancel and reopen setup to review it.');data.profile=readProfile();persist(data,'profile');profileDirty=false;setupOpen=false;render();$('#workoutProfileStatus').textContent='Setup saved. The next 7 days have been recalculated.';$('#workoutEditSetup').focus();toast('Setup saved. Your plan is ready.');}catch(error){$('#workoutProfileStatus').textContent=error.message;}
  };
- $('#workoutProfileForm').addEventListener('input',()=>{profileDirty=true;$('#workoutProfileStatus').textContent='Unsaved setup changes';});
- $('#workoutProfileForm').addEventListener('change',()=>{profileDirty=true;$('#workoutProfileStatus').textContent='Unsaved setup changes';});
+ const markProfileDirty=()=>{if(!profileDirty)profileBefore=current().profile;profileDirty=true;$('#workoutProfileStatus').textContent='Unsaved setup changes';};
+ $('#workoutProfileForm').addEventListener('input',markProfileDirty);
+ $('#workoutProfileForm').addEventListener('change',markProfileDirty);
  $('#workoutNotes').addEventListener('input',()=>showInferred($('#workoutNotes').value,[...$('#workoutLimitations').querySelectorAll('input:checked')].map(input=>input.value)));
  $('#workoutLimitations').addEventListener('change',()=>showInferred($('#workoutNotes').value,[...$('#workoutLimitations').querySelectorAll('input:checked')].map(input=>input.value)));
  $('#workoutLogToday').onclick=()=>openSession(dayKey(new Date()));
@@ -356,12 +366,17 @@ export function installWorkouts(ctx){
   for(const entry of draft){if(error)break;const sets=[],timed=(getExercise(entry.exerciseId)?.measure||entry.measure)==='seconds';for(const row of entry.sets){if(!String(row.effort).trim())continue;const reps=Number(row.reps),effort=Number(row.effort),load=row.load===''?0:Number(row.load);if(!row.reps||!row.effort||!Number.isInteger(reps)||reps<1||reps>(timed?3600:200)||!Number.isInteger(effort)||effort<1||effort>10||!Number.isFinite(load)||load<0||load>10000){error=`For each completed set, enter ${timed?'1–3,600 seconds':'1–200 reps'} and effort from 1–10. Weight is optional.`;break;}sets.push({reps,effort,load,...(timed?{unit:'seconds'}:{})});}if(error)break;if(sets.length)entries.push({...entry,sets});}
   if(!error&&!entries.length)error='Log at least one completed set before saving.';
   if(error){$('#workoutSessionError').textContent=error;return;}
-  try{const data=current(),id=editingId||crypto.randomUUID();data.sessions=data.sessions.filter(session=>session.id!==editingId);data.sessions.push({id,date,recordedAt:new Date().toISOString(),entries});persist(data);dialog.close();toast(editingId?'Workout updated':'Workout logged. Your schedule has changed.');}catch(error){$('#workoutSessionError').textContent=error.message;}
+  try{const data=current(),id=editingId||crypto.randomUUID();checkSessionOriginal(data);data.sessions=data.sessions.filter(session=>session.id!==editingId);data.sessions.push({id,date,recordedAt:new Date().toISOString(),entries});persist(data,'sessions');dialog.close();toast(editingId?'Workout updated':'Workout logged. Your schedule has changed.');}catch(error){$('#workoutSessionError').textContent=error.message;}
  };
- $('#workoutDelete').onclick=()=>{if(!editingId||editorAccount!==key()||!confirm('Delete this workout log?'))return;try{const data=current();data.sessions=data.sessions.filter(session=>session.id!==editingId);persist(data);dialog.close();toast('Workout log deleted. Your schedule has changed.');}catch(error){$('#workoutSessionError').textContent=error.message;}};
+ function checkSessionOriginal(data){
+  if(editingId&&!settingsEqual(data.sessions.find(session=>session.id===editingId),editingOriginal)){
+   throw Error('This workout log changed. Close and reopen it to review the latest version.');
+  }
+ }
+ $('#workoutDelete').onclick=()=>{if(!editingId||editorAccount!==key()||!confirm('Delete this workout log?'))return;try{const data=current();checkSessionOriginal(data);data.sessions=data.sessions.filter(session=>session.id!==editingId);persist(data,'sessions');dialog.close();toast('Workout log deleted. Your schedule has changed.');}catch(error){$('#workoutSessionError').textContent=error.message;}};
 
  function openNext(){render();showSection('plan');if(!savedProfile()){profileCard.querySelector('h2').focus();return;}const data=current(),today=dayKey(new Date()),next=recommendSchedule(data.profile,data.sessions,today).find(day=>day.type==='planned');openSession(next?.date||today,null,!!next);}
- templateLibrary=installWorkoutTemplates({workspace,getData:current,saveData:persist,startWorkout:template=>openSession(dayKey(new Date()),null,false,template),toast});
+ templateLibrary=installWorkoutTemplates({workspace,getData:current,saveData:data=>persist(data,'templates'),startWorkout:template=>openSession(dayKey(new Date()),null,false,template),toast});
  $('#workoutLibraryPanel').setAttribute('role','tabpanel');$('#workoutLibraryPanel').setAttribute('aria-labelledby','workoutLibraryTab');
  return {render,openNext,selectView:view=>showSection(['history','library'].includes(view)?view:'plan')};
 }

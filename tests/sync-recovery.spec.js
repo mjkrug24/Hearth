@@ -151,6 +151,22 @@ test('Two devices merge distinct food logs and review a conflicting food edit',a
   await second.keyboard.press('Escape');
   await expect(second.locator('#macroLogList')).toContainText('Oatmeal with berries');
   await expect(second.locator('#macroLogList')).not.toContainText('Oatmeal with raisins');
+
+  remote={settingsVersion:`v${++version}`,settings:{...remote.settings,macroTargets:{protein:100,carbs:150,fat:50}}};
+  await second.clock.fastForward(16000);
+  const targets=second.locator('#macroTargetsForm');
+  await second.locator('#macroTargetsDetails summary').click();
+  await expect(targets.locator('#macroTargetProtein')).toHaveValue('100');
+  await targets.locator('#macroTargetProtein').fill('110');
+  remote={settingsVersion:`v${++version}`,settings:{...remote.settings,macroTargets:{protein:120,carbs:150,fat:50}}};
+  await second.clock.fastForward(16000);
+  await expect(second.locator('#macroTargetSummary')).toContainText('120 P');
+  await expect(targets.locator('#macroTargetProtein')).toHaveValue('110');
+  await targets.locator('button[type=submit]').click();
+  await expect(second.locator('#loadSyncedTargets')).toBeVisible();
+  expect(remote.settings.macroTargets.protein).toBe(120);
+  await second.click('#loadSyncedTargets');
+  await expect(targets.locator('#macroTargetProtein')).toHaveValue('120');
  }finally{
   await Promise.all(contexts.map(context=>context.close()));
  }

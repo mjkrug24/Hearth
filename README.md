@@ -65,6 +65,8 @@ Hearth uses PocketBase 0.40.4 for household data and personal preferences. Googl
 - Persistent operation IDs and database receipts make lost responses safe to retry. Concurrent changes reject the entire operation with a refresh-and-review message.
 - Queues and caches are separated by server URL and user ID. Sign-out retains pending edits and restores separate device lists. Changing server URLs clears authentication.
 - **Sync details** shows pending household operations and personal settings separately. Retry the first pending operation or retry personal settings. You can undo an unsent operation or discard a rejected conflict along with changes to the same collection that depend on it. Unconfirmed operations keep their original ID so a retry can recover the result without applying the change twice.
+- Personal sync merges independent food logs, workout sessions, routines, and preferences across devices. If two devices change the same entry or setting, **Sync details** shows both versions. The choice applies to the listed conflicts, and separate edits are merged. Unconfirmed saves retain their original operation ID through a reload.
+- Update the PocketBase hooks and reload Hearth on each device to enable these version checks. Existing PocketBase records work with the updated hooks. Clients or servers using the older settings protocol still allow a later full settings save to overwrite earlier changes.
 - Device lists stay local until **Import device lists** is selected. Matching IDs are skipped. Meals offers a recipe-only import. Local calendar events are not included in list import.
 - Empty remote lists replace cached lists. Real-time notifications trigger snapshot refreshes, with foreground polling as a fallback.
 

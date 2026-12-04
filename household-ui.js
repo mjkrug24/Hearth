@@ -2,6 +2,7 @@ import {installCookingMode} from './cooking-mode.js';
 import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,occursOn} from './calendar-model.js';
 import {recipes,hasIngredient} from './recipes.js';
 import {installWorkouts} from './workout-ui.js';
+import {settingsEqual} from './settings-merge.js';
 import {macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
 import {stableUUID,normalizedFood} from './planning.js';
@@ -19,7 +20,7 @@ const options=(list,value='')=>list.map(x=>`<option value="${esc(x)}" ${x===valu
 export function installHousehold(ctx){
  const {state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,openCustomRecipeModal,sync}=ctx;
  const cooking=installCookingMode();
- let selectedRecipe=null,selectedMeal=null,pickerDay=today(),preview=null,macroEditor=null,deletedMacro=null,macroTargetsDirty=false,autoShoppingSignature='',autoShoppingBusy=false;
+ let selectedRecipe=null,selectedMeal=null,pickerDay=today(),preview=null,macroEditor=null,deletedMacro=null,macroTargetsDirty=false,macroTargetsBefore=null,autoShoppingSignature='',autoShoppingBusy=false;
  let recipeIntent='plan',viewAccount=state.homeAccount,weekDay=today(),cookingMeal=null,foodUndoBusy=false,recipePlanBefore=null;
  const sections={meals:'today',shopping:'list'},scrollPositions=new Map();
  const currentHome=()=>Object.fromEntries(kinds.map(k=>[k,homeItems(k)]));
@@ -62,6 +63,7 @@ export function installHousehold(ctx){
  $('#macroTracker').before(todayPanel);todayPanel.querySelector('.today-meal-heading').prepend($('.macro-day-controls'));todayPanel.querySelector('#todayMealList').insertAdjacentHTML('afterend','<section id="upcomingCooking" class="card upcoming-cooking"><h2>Cook in the next 3 days</h2><div id="upcomingCookingList"></div></section>');todayPanel.append($('#macroTracker'));$('#macroTracker').removeAttribute('data-destination');
  $('#macroHeading').textContent='Macros & food log';$('#macroHeading').nextElementSibling.textContent='Your personal portions, separate from household cooking.';
  $('#macroProgress').before($('#macroTargetsDetails'));$('#macroTargetsDetails').open=false;
+ $('#macroTargetsForm').insertAdjacentHTML('afterend','<button type="button" class="button hidden" id="loadSyncedTargets">Load synced targets</button>');
  $('#mealWeekGrid').before(Object.assign(document.createElement('nav'),{id:'mealWeekDays',className:'week-day-selector'}));$('#mealWeekDays').setAttribute('aria-label','Choose a meal day');
  for(const [view,panel] of [['today',todayPanel],['week',$('#mealWeekPanel')],['recipes',recipeCard]]){panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','mealTab-'+view);}
  const shoppingNav=document.createElement('nav');shoppingNav.id='shoppingSections';shoppingNav.className='section-tabs';shoppingNav.dataset.destination='shopping';shoppingNav.setAttribute('role','tablist');shoppingNav.setAttribute('aria-label','Shopping sections');shoppingNav.innerHTML=[['list','Shopping list','groceriesPanel'],['pantry','Pantry','pantryPanel']].map(([view,label,panel])=>button(label,`id="shoppingTab-${view}" role="tab" data-shopping-view="${view}" aria-controls="${panel}"`)).join('');grid.before(shoppingNav);
@@ -149,6 +151,7 @@ export function installHousehold(ctx){
   const targets=macroTargets(),date=macroDate(),entries=macroLogs().filter(entry=>entry.date===date).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))),totals=dayMacros(entries,date);
   const accountChanged=$('#macroTargetsForm').dataset.account!==state.homeAccount;
   if(accountChanged||!macroTargetsDirty){
+   $('#loadSyncedTargets').classList.add('hidden');
    for(const name of macroNames)$('#macroTarget'+name[0].toUpperCase()+name.slice(1)).value=targets?.[name]??'';
    $('#macroTargetCalories').value=targets?.calories??'';$('#macroTargetsForm').dataset.account=state.homeAccount;
   }
@@ -446,8 +449,21 @@ export function installHousehold(ctx){
  for(const prefix of ['recipe','picker'])for(const suffix of ['Search','Time','Favorites','Pantry','UseSoon'])$('#'+prefix+suffix).addEventListener(suffix==='Search'?'input':'change',()=>recipeCards(prefix,prefix==='picker'?'#pickerRecipes':'#recipeList',prefix==='picker'));
  $('#macroDate').onchange=()=>{renderMacros();renderToday();recipeCards();};
  for(const [id,offset] of [['macroDayPrev',-1],['macroDayNext',1],['macroDayToday',0]])$('#'+id).onclick=()=>{$('#macroDate').value=offset?dateKey(addDays(parseDay(macroDate()),offset)):today();renderMacros();renderToday();recipeCards();};
- $('#macroTargetsForm').oninput=()=>{macroTargetsDirty=true;};
- $('#macroTargetsForm').onsubmit=e=>{e.preventDefault();try{const values=normalizeMacros({...Object.fromEntries(macroNames.map(name=>[name,$('#macroTarget'+name[0].toUpperCase()+name.slice(1)).value])),calories:$('#macroTargetCalories').value});if(macroNames.some(name=>values[name]<=0)||values.calories!=null&&values.calories<=0)throw new Error('Daily targets must be greater than zero.');saveMacro('targets',values);macroTargetsDirty=false;$('#macroTargetsDetails').open=false;toast('Daily macro targets saved');}catch(error){toast(error.message);}};
+ $('#macroTargetsForm').oninput=()=>{if(!macroTargetsDirty)macroTargetsBefore=macroTargets();macroTargetsDirty=true;};
+ $('#loadSyncedTargets').onclick=()=>{macroTargetsDirty=false;renderMacros();$('#macroTargetProtein').focus();};
+ $('#macroTargetsForm').onsubmit=event=>{
+  event.preventDefault();
+  try{
+   if(macroTargetsDirty&&!settingsEqual(macroTargetsBefore,macroTargets())){
+    $('#loadSyncedTargets').classList.remove('hidden');
+    throw Error('Daily targets changed on another device. Load the synced targets before editing them again.');
+   }
+   const inputs=Object.fromEntries(macroNames.map(name=>[name,$('#macroTarget'+name[0].toUpperCase()+name.slice(1)).value]));
+   const values=normalizeMacros({...inputs,calories:$('#macroTargetCalories').value});
+   if(macroNames.some(name=>values[name]<=0)||values.calories!=null&&values.calories<=0)throw Error('Daily targets must be greater than zero.');
+   saveMacro('targets',values);macroTargetsDirty=false;$('#macroTargetsDetails').open=false;toast('Daily macro targets saved');
+  }catch(error){toast(error.message);}
+ };
  $('#macroManualForm').onsubmit=event=>{
   event.preventDefault();$('#macroManualError').textContent='';
   try{

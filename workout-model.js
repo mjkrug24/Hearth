@@ -100,12 +100,12 @@ export function inferredLimitations(notes=''){
 
 export function effectiveLimitations(profile){const p=normalizeProfile(profile);return [...new Set([...p.limitations,...inferredLimitations(p.notes)])];}
 
-export function normalizeSessions(value=[]){
+export function normalizeSessions(value=[],limit=200){
  if(!Array.isArray(value))return [];
  return value.filter(s=>s&&typeof s==='object'&&isDateKey(s.date)&&Array.isArray(s.entries)).map(s=>({
   id:String(s.id||''),date:s.date,recordedAt:String(s.recordedAt||''),
   entries:s.entries.filter(e=>e&&(getExercise(e.exerciseId)||e.exerciseId==='custom'&&String(e.name||'').trim())&&Array.isArray(e.sets)).map(e=>({exerciseId:e.exerciseId,...(e.exerciseId==='custom'?{name:String(e.name).trim().slice(0,80),pattern:patternIds.has(e.pattern)?e.pattern:'core',...(e.measure==='seconds'?{measure:'seconds'}:{})}:{}),sets:e.sets.filter(set=>set&&Number.isInteger(Number(set.reps))&&Number(set.reps)>0&&Number.isFinite(Number(set.effort))&&Number(set.effort)>=1&&Number(set.effort)<=10).map(set=>({reps:clamp(Number(set.reps),1,(getExercise(e.exerciseId)?.measure||e.measure)==='seconds'?3600:200),...((getExercise(e.exerciseId)?.measure||e.measure)==='seconds'?{unit:'seconds'}:{}),effort:clamp(Number(set.effort),1,10),load:Number.isFinite(Number(set.load))&&Number(set.load)>=0?Math.min(Number(set.load),10000):0}))})).filter(e=>e.sets.length)
- })).filter(s=>s.entries.length).sort((a,b)=>b.date.localeCompare(a.date)||b.recordedAt.localeCompare(a.recordedAt)).slice(0,200);
+ })).filter(s=>s.entries.length).sort((a,b)=>b.date.localeCompare(a.date)||b.recordedAt.localeCompare(a.recordedAt)).slice(0,limit);
 }
 
 export function eligibleExercises(profile){const p=normalizeProfile(profile),limitations=effectiveLimitations(p);return EXERCISES.filter(e=>!p.excludedExercises.includes(e.id)&&e.requires.every(x=>p.equipment.includes(x))&&!limitations.includes(e.pattern)&&!e.avoid.some(x=>limitations.includes(x)));}
