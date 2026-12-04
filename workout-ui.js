@@ -18,7 +18,11 @@ export function installWorkouts(ctx){
  if(!workspace)return {render:()=>{}};
  const key=()=>`hearth-workouts-${state.homeAccount||'device'}`;
  const current=()=>{const stored=read(key(),{});return {profile:normalizeProfile(stored?.profile),sessions:normalizeSessions(stored?.sessions),templates:normalizeTemplates(stored?.templates)};};
- const persist=next=>{if(write(key(),{profile:normalizeProfile(next.profile),sessions:normalizeSessions(next.sessions),templates:normalizeTemplates(next.templates)})===false)throw Error('Could not save the workout. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.();render();};
+ const persist=next=>{
+  const workouts={profile:normalizeProfile(next.profile),sessions:normalizeSessions(next.sessions),templates:normalizeTemplates(next.templates)};
+  if(write(key(),workouts)===false)throw Error('Could not save the workout. Device storage is full or unavailable.');
+  ctx.syncSettingsToPocketBase?.({workouts});render();
+ };
  let templateLibrary=null;
  let editingId=null,draft=[],editorAccount=null,profileAccount=null,profileDirty=false,historyLimit=12,section='plan',setupOpen=false,returnFocus=null;
  const heading=workspace.querySelector('.workout-heading'),profileCard=workspace.querySelector('.workout-profile-card'),planCard=workspace.querySelector('.workout-plan-card'),historyCard=workspace.querySelector('.workout-history-card');

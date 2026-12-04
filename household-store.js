@@ -1,4 +1,4 @@
-import {mergeSettings} from './settings-merge.js';
+import {mergeSettings,settingsEqual} from './settings-merge.js';
 
 // Durable, server/account-bound operations. A server receipt makes lost responses safe to retry.
 export const versions=rows=>rows.map(({id,updated_at})=>({id,updated_at:updated_at||null})).sort((a,b)=>a.id.localeCompare(b.id));
@@ -117,6 +117,13 @@ export class HouseholdStore {
     const pending=this.data.pendingSettings;
     const {settings,conflicts}=this.mergePending();
     if(conflicts.length){this.updateSettingsConflicts();this.persist();break;}
+    if(settingsEqual(settings,this.data.settings)){
+     delete this.data.pendingSettings;
+     delete this.data.settingsBase;
+     delete this.data.settingsError;
+     delete this.data.settingsConflicts;
+     this.persist();break;
+    }
     const versioned=Object.hasOwn(this.data,'settingsVersion');
     const payload=versioned?{protocol:1,expectedVersion:this.data.settingsVersion,settings}:settings;
     let result;

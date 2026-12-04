@@ -41,7 +41,7 @@ export function installHousehold(ctx){
    ...(sameCalories&&source.calorieSource?{calorieSource:source.calorieSource}:{})};
  }
  const macroDate=()=>$('#macroDate').value||today();
- function saveMacro(part,value){if(write(macroKey(part),value)===false)throw Error('Could not save the food log. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.();renderMacros();recipeCards();renderWeek();dashboard();}
+ function saveMacro(part,value){if(write(macroKey(part),value)===false)throw Error('Could not save the food log. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.({[part==='logs'?'macroLogs':'macroTargets']:value});renderMacros();recipeCards();renderWeek();dashboard();}
  const memberOptions=(value='')=>'<option value="">Anyone</option>'+members().map(m=>`<option value="${esc(m)}" ${m===value?'selected':''}>${esc(person(m))}</option>`).join('');
  const headings={home:['Home','Your day at a glance.'],tasks:['Tasks','What needs doing.'],meals:['Meals','Plan, cook, and log your food.'],shopping:['Shopping','Your list and what is at home.']};
 
@@ -277,7 +277,7 @@ export function installHousehold(ctx){
  }
 
  async function syncPlannedShopping(){
-  if(autoShoppingBusy||!state.homeReady||$('#previewDialog').open||state.shared&&state.homeSyncError)return;
+  if(autoShoppingBusy||!state.homeReady||$('#previewDialog').open||state.shared&&state.householdSyncBlocked)return;
   const signature=state.homeAccount+JSON.stringify(['meals','pantry','groceries','recipes'].map(homeItems));
   if(signature===autoShoppingSignature)return;autoShoppingSignature=signature;
   const changes=plannedShoppingChanges(homeItems('meals'),allRecipes(),homeItems('pantry'),homeItems('groceries'));
@@ -495,7 +495,7 @@ export function installHousehold(ctx){
   if(event.target.closest('#jumpToFoodLog')){$('.macro-manual').open=true;$('#macroManualName').focus();}
  });
  $('#recipeServings').oninput=renderRecipe;
- $('#favoriteRecipe').onclick=()=>{const list=favorites(),id=selectedRecipe.id;write('hearth-favorites-'+(state.shared?state.homeAccount:'device'),list.includes(id)?list.filter(x=>x!==id):[...list,id]);renderRecipe();recipeCards();if(ctx.syncSettingsToPocketBase)ctx.syncSettingsToPocketBase();};
+ $('#favoriteRecipe').onclick=()=>{const list=favorites(),id=selectedRecipe.id,next=list.includes(id)?list.filter(x=>x!==id):[...list,id];if(write('hearth-favorites-'+state.homeAccount,next)===false)return toast('Could not save the favorite.');ctx.syncSettingsToPocketBase?.({favorites:next});renderRecipe();recipeCards();};
  $('#planRecipe').onclick=async()=>{
   const servings=Number($('#recipeServings').value),due=$('#recipeDate').value;
   if(!isDateKey(due)||!Number.isFinite(servings)||servings<1||servings>20)return toast('Choose a date and between 1 and 20 servings.');

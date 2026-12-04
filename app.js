@@ -113,6 +113,7 @@ function renderHouseholdStore(){
  state.localEvents=store.view('events').map(event=>normalizeEvent({...event,calendar:'local',googleCalendarId:null}));
  state.events=[...state.events.filter(event=>event.googleCalendarId),...state.localEvents];
  state.homeSyncError=store.error||'';
+ state.householdSyncBlocked=!!(store.data.queue[0]?.error||store.refreshError);
  state.homePending=store.data.queue.length+Number(!!store.data.pendingSettings);
  state.homeReady=!!store.data.household;
  const settingsView=store.data.pendingSettings||store.data.settings;
@@ -290,7 +291,7 @@ async function deleteEvent(){
  if(e.pending)return toast('Sync or discard this pending edit in Sync details before deleting it.');
  try{deferDelete({type:'event',item:e,before:e,account:state.connected?state.account:'device'});$('#eventDialog').close();render();}catch(error){$('#eventError').textContent=error.message;}
 }
-function theme(){const dark=settings.theme==='dark'||settings.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';$('#themeSelect').value=settings.theme;write('hearth-settings',settings);syncSettingsToPocketBase();}
+function theme(){const dark=settings.theme==='dark'||settings.theme==='system'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=dark?'dark':'light';$('#themeSelect').value=settings.theme;write('hearth-settings',settings);}
 function openSettings(){
  $('#defaultView').value=settings.view;
  $('#timezoneLabel').textContent=zone;
@@ -336,14 +337,14 @@ document.addEventListener('click',async e=>{
  if(b?.dataset.day){state.date=parseDay(b.dataset.day);state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();return;}
  if(b?.dataset.share){shareCalendar=state.calendars.find(c=>c.id===b.dataset.share);$('#shareName').textContent=shareCalendar.name;$('#shareEmail').value=state.partner||settings.spouse||'';$('#shareRole').value='reader';$('#shareError').textContent='';$('#shareDialog').showModal();loadSharing();return;}
  if(b?.dataset.colorFor){const calId=b.dataset.colorFor;const existing=$('.color-palette-popover');const wasSame=existing&&existing.dataset.calId===calId;existing?.remove();if(wasSame)return;const pop=document.createElement('div');pop.className='color-palette-popover';pop.dataset.calId=calId;pop.innerHTML=calendarPalette.map((p,i)=>`<button type="button" class="palette-dot${safeColor((state.calendars.find(c=>c.id===calId)||localCalendar).backgroundColor)===p.bg?' selected':''}" data-pick-color="${i}" data-pick-cal="${esc(calId)}" style="background:${p.bg}" aria-label="Color ${i+1}" title="Select color"></button>`).join('');b.closest('.calendar-row').appendChild(pop);return;}
- if(b?.dataset.pickColor!=null){const calId=b.dataset.pickCal,pi=Number(b.dataset.pickColor);const saved=read(calColorKey,{});saved[calId]=pi;write(calColorKey,saved);syncSettingsToPocketBase();$('.color-palette-popover')?.remove();if(calId==='local'){applyLocalColor();const localInState=state.calendars.find(c=>c.id==='local');if(localInState){localInState.backgroundColor=localCalendar.backgroundColor;localInState.foregroundColor=localCalendar.foregroundColor;}}else{state.calendars=colorizeCalendars(state.calendars.map(c=>({...c})));}renderCalendars();render();renderDashboard();return;}
+ if(b?.dataset.pickColor!=null){const calId=b.dataset.pickCal,pi=Number(b.dataset.pickColor);const saved=read(calColorKey,{});saved[calId]=pi;write(calColorKey,saved);syncSettingsToPocketBase({calendarColors:saved});$('.color-palette-popover')?.remove();if(calId==='local'){applyLocalColor();const localInState=state.calendars.find(c=>c.id==='local');if(localInState){localInState.backgroundColor=localCalendar.backgroundColor;localInState.foregroundColor=localCalendar.foregroundColor;}}else{state.calendars=colorizeCalendars(state.calendars.map(c=>({...c})));}renderCalendars();render();renderDashboard();return;}
  if(b?.dataset.recipe){openRecipe(b.dataset.recipe);return;}
  if(b?.dataset.deleteItem||b?.dataset.editItem){const kind=b.dataset.kind,item=homeItems(kind).find(x=>x.id===(b.dataset.deleteItem||b.dataset.editItem));if(!item)return;if(b.dataset.deleteItem){try{await homeChange(kind,item,true);}catch{}}else{editingItem={...item,kind};$('#itemName').value=item.name;$('#itemDue').value=item.due||'';$('#itemQuantity').value=item.quantity||'';$('#taskFields').classList.toggle('hidden',kind!=='tasks');$('#inventoryFields').classList.toggle('hidden',!['pantry','groceries'].includes(kind));$('#itemAssignee').innerHTML='<option value="">Anyone</option>'+[...new Set((state.shared?state.members:['device']))].map(email=>`<option value="${esc(email)}">${esc(person(email))}</option>`).join('');$('#itemAssignee').value=item.assignedTo||'';$('#itemPriority').value=item.priority||'normal';$('#itemRepeat').value=item.repeat||'none';$('#itemAmount').value=item.amount||'';$('#itemUnit').value=item.unit||'each';householdUI.prepareItem(item);$('#itemError').textContent='';$('#itemDialog').showModal();}return;}
  const day=e.target.closest('[data-new-day]');if(day){openEvent(null,day.dataset.newDay);return;}
  const timeline=e.target.closest('[data-time-day]');if(timeline){const min=Math.max(0,Math.min(1425,Math.floor((e.clientY-timeline.getBoundingClientRect().top)/15)*15));openEvent(null,timeline.dataset.timeDay,String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0'));}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('.color-palette-popover')?.remove();});
-document.addEventListener('change',async e=>{if(e.target.dataset.calendar){const id=e.target.dataset.calendar;state.hidden=state.hidden.filter(x=>x!==id);if(!e.target.checked)state.hidden.push(id);write('hearth-hidden-calendars',state.hidden);syncSettingsToPocketBase();render();renderDashboard();}if(e.target.dataset.check){const kind=e.target.dataset.kind,item=homeItems(kind).find(x=>x.id===e.target.dataset.check);try{await completeItem(kind,item,e.target.checked);}catch(error){toast(error.message);}}});
+document.addEventListener('change',async e=>{if(e.target.dataset.calendar){const id=e.target.dataset.calendar;state.hidden=state.hidden.filter(x=>x!==id);if(!e.target.checked)state.hidden.push(id);write('hearth-hidden-calendars',state.hidden);syncSettingsToPocketBase({hiddenCalendars:state.hidden});render();renderDashboard();}if(e.target.dataset.check){const kind=e.target.dataset.kind,item=homeItems(kind).find(x=>x.id===e.target.dataset.check);try{await completeItem(kind,item,e.target.checked);}catch(error){toast(error.message);}}});
 $('#todayBtn').onclick=()=>{state.date=new Date();state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();};
 $('#prevBtn').onclick=()=>navigate(-1);$('#nextBtn').onclick=()=>navigate(1);
 $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()-1,1);renderMini();};$('#miniNext').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()+1,1);renderMini();};
@@ -352,8 +353,8 @@ const calendarCreate=$('#createBtn');calendarCreate.className='primary calendar-
 $('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
 $('#connectBtn').onclick=()=>state.connected?sync():location.assign('/auth/google');$('#signInBtn').onclick=()=>location.assign('/auth/google');
 $('#disconnectBtn').onclick=async()=>{try{await post('/api/google/status',{},'DELETE');++syncSequence;state.connected=false;state.account='device';state.verified=false;localStorage.removeItem('hearth-account-cache');localStorage.removeItem('hearth-google-authed');state.events=[...state.localEvents];state.calendars=[localCalendar];$('#settingsDialog').close();await initConnection();toast('Disconnected Google account.');if(!pb.isAuthenticated()&&!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')){showAuthOverlay();}}catch(e){toast(e.message);}};
-$('#themeSelect').onchange=e=>{settings.theme=e.target.value;theme();};matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
-$('#defaultView').onchange=e=>{settings.view=e.target.value;write('hearth-settings',settings);syncSettingsToPocketBase();};
+$('#themeSelect').onchange=e=>{settings.theme=e.target.value;theme();syncSettingsToPocketBase({theme:settings.theme});};matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+$('#defaultView').onchange=e=>{settings.view=e.target.value;write('hearth-settings',settings);syncSettingsToPocketBase({view:settings.view});};
 $('#settingsBtn').onclick=openSettings;
 $('#accountBtn').onclick=openAccount;
 $('#menuBtn').onclick=()=>document.body.classList.toggle(matchMedia('(max-width:700px)').matches?'sidebar-open':'sidebar-closed');
@@ -417,6 +418,27 @@ async function flushQueue(){
  }catch(e){state.lastError=e.message;}finally{state.flushing=false;renderSyncDetails();}
 }
 let renderedSyncDetails='';
+function settingsConflictValue(settings,key){
+ const value=key.slice(1).split('/').reduce((record,segment)=>{
+  const part=segment.replaceAll('~1','/').replaceAll('~0','~');
+  return Array.isArray(record)?record.find(entry=>entry?.id===part):record?.[part];
+ },settings);
+ if(value==null)return 'Removed or unset';
+ if(Array.isArray(value))return value.length?value.join(', '):'None';
+ if(typeof value!=='object')return String(value);
+ const macros=value.macros||value;
+ if(['protein','carbs','fat'].every(name=>Number.isFinite(macros[name]))){
+  const portion=value.name?[value.name,value.date,`${value.servings||1} serving(s)`].filter(Boolean):[];
+  return [...portion,`${macros.protein} g protein`,`${macros.carbs} g carbs`,`${macros.fat} g fat`,
+   ...(Number.isFinite(macros.calories)?[`${macros.calories} kcal`]:[])].join(' · ');
+ }
+ if(Array.isArray(value.entries)){
+  const sets=value.entries.flatMap(entry=>entry.sets||[]);
+  const format=set=>[`${set.reps}${set.unit==='seconds'?' sec':' reps'}`,set.load?`${set.load} lb`:'',set.effort?`effort ${set.effort}/10`:''].filter(Boolean).join(' ');
+  return [value.name||value.date,sets.slice(0,5).map(format).join(', '),sets.length>5?`and ${sets.length-5} more sets`:''].filter(Boolean).join(' · ');
+ }
+ return Object.entries(value).map(([name,entry])=>`${name} ${Array.isArray(entry)?entry.length+' entries':typeof entry==='object'?'settings':entry}`).join(' · ');
+}
 function renderSyncDetails(){
  const relevant=outbox.rows.filter(o=>o.account==='device'||o.account===state.account),other=outbox.rows.length-relevant.length;
  const details=$('#syncDetails'),store=householdStore;
@@ -443,7 +465,14 @@ function renderSyncDetails(){
    ${store.canDiscard(op)?`<button class="button" data-discard="${esc(op.operationId)}">${discardLabel}${dependents?` and ${dependents} dependent ${dependents===1?'change':'changes'}`:''}</button>`:''}
   </div>`;
  }).join('');
- const settingsRow=settingsPending?`<div class="queue-row"><strong>Personal settings and logs</strong><p>${store.savingSettings?'Sending':store.data.settingsError?'Saved on this device. Waiting to retry.':'Saved on this device. Waiting to sync.'}</p>${store.data.settingsError?'<p class="error">'+esc(store.data.settingsError)+'</p>':''}<button class="button" data-retry-settings="" ${store.savingSettings?'disabled':''}>Retry personal changes</button></div>`:'';
+ const conflicts=store?.data.settingsConflicts||[];
+ const review=conflicts.length?`<p>These entries or settings changed on both devices. Choose which version to keep for the listed conflicts. Other changes are merged.</p>
+  <ul class="settings-conflicts">${conflicts.map(({key,label})=>`<li><strong>${esc(label)}</strong><dl>
+  <dt>This device</dt><dd>${esc(settingsConflictValue(store.data.pendingSettings,key))}</dd>
+  <dt>Synced</dt><dd>${esc(settingsConflictValue(store.data.settings,key))}</dd></dl></li>`).join('')}</ul>
+  <div class="settings-resolution"><button class="button" data-settings-resolution="local" ${store.savingSettings?'disabled':''}>Keep this device’s versions</button>
+  <button class="button" data-settings-resolution="remote" ${store.savingSettings?'disabled':''}>Use synced versions</button></div>`:'';
+ const settingsRow=settingsPending?`<div class="queue-row"><strong>Personal settings and logs</strong>${review||`<p>${store.savingSettings?'Sending':store.data.settingsError?'Saved on this device. Waiting to retry.':'Saved on this device. Waiting to sync.'}</p>${store.data.settingsError?'<p class="error">'+esc(store.data.settingsError)+'</p>':''}<button class="button" data-retry-settings="" ${store.savingSettings?'disabled':''}>Retry personal changes</button>`}</div>`:'';
  const html=`<p>Network ${navigator.onLine?'online':'offline'}</p><p>Calendar last synced · ${when(state.lastCalendarSync)}</p><p>Household last synced · ${state.shared?when(state.lastHomeSync):'Device only'}</p>
   ${state.lastError?'<p class="error">'+esc(state.lastError)+'</p>':''}
   ${store?.refreshError?'<p class="error">'+esc(store.refreshError)+'</p>':''}
@@ -455,7 +484,7 @@ function renderSyncDetails(){
   renderedSyncDetails=html;
   details.innerHTML=html;
   if(focused){
-   const replacement=[...details.querySelectorAll('button:not(:disabled)')].find(button=>['discard','retryOperation','retrySettings'].some(key=>key in focused.dataset&&focused.dataset[key]===button.dataset[key]));
+   const replacement=[...details.querySelectorAll('button:not(:disabled)')].find(button=>['discard','retryOperation','retrySettings','settingsResolution'].some(key=>key in focused.dataset&&focused.dataset[key]===button.dataset[key]));
    (replacement||$('#syncDialog [data-close]'))?.focus({preventScroll:true});
   }
  }
@@ -476,7 +505,7 @@ function decorateTimedEvents(){for(const el of $$('.timed-event')){const event=d
 $('.sync-card').insertAdjacentHTML('beforeend','<button class="text-button" id="syncDetailsButton">Sync details</button>');
 $('#settingsDialog').insertAdjacentHTML('beforeend','<label>Spouse Google email<input id="spouseSetting" type="email" placeholder="your-spouse@gmail.com"></label><p class="muted">Used by your calendar sharing switch. Household membership is verified by the server configuration.</p>');
 $('#spouseSetting').value=settings.spouse||state.partner||'';
-$('#spouseSetting').onchange=e=>{if(e.target.validity.valid){settings.spouse=e.target.value.trim().toLowerCase();write('hearth-settings',settings);syncSettingsToPocketBase();}};
+$('#spouseSetting').onchange=e=>{if(e.target.validity.valid){settings.spouse=e.target.value.trim().toLowerCase();write('hearth-settings',settings);syncSettingsToPocketBase({spouse:settings.spouse});}};
 $('#syncDetailsButton').onclick=()=>{renderSyncDetails();$('#syncDialog').showModal();};
 $('#retryQueue').onclick=async()=>{
  const button=$('#retryQueue');
@@ -516,6 +545,12 @@ async function undoOperation(id){
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.discard){undoOperation(b.dataset.discard);return;}
+ if(b.dataset.settingsResolution){
+  const store=householdStore;
+  try{await store?.resolveSettings(b.dataset.settingsResolution);}
+  catch(error){if(store===householdStore)toast(error.message);}
+  return;
+ }
  if(b.dataset.retryOperation||b.hasAttribute('data-retry-settings')){
   const store=householdStore;
   try{await store?.flush({operationId:b.dataset.retryOperation||null,settingsOnly:b.hasAttribute('data-retry-settings')});}
