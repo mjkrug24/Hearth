@@ -21,12 +21,11 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
  let editingId=null,draft=[],returnFocus=null,revision=0;
  const restoreFocus=()=>{
   if(!returnFocus)return;
-  if(returnFocus?.element?.isConnected)returnFocus.element.focus({preventScroll:true});
-  else if(returnFocus?.id)panel.querySelector('[data-template-id="'+CSS.escape(returnFocus.id)+'"] [data-template-action="'+returnFocus.action+'"]')?.focus({preventScroll:true});
-  else document.querySelector('#workoutLibraryTab')?.focus({preventScroll:true});
+  const card=returnFocus.id?panel.querySelector('[data-template-id="'+CSS.escape(returnFocus.id)+'"]'):null;
+  const original=returnFocus.element,replacement=card?.querySelector('[data-template-action="'+returnFocus.action+'"]');
+  const target=original?.isConnected&&original.checkVisibility()?original:replacement?.checkVisibility()?replacement:card?.querySelector('summary')||document.querySelector('#workoutLibraryTab');
+  target?.focus({preventScroll:true});
  };
- dialog.addEventListener('close',()=>{restoreFocus();returnFocus=null;});
- dialog.addEventListener('click',event=>{if(event.target.closest('[data-template-close]'))dialog.close();});
  dialog.addEventListener('close',()=>{draft=[];editingId=null;revision++;restoreFocus();returnFocus=null;});
  dialog.addEventListener('click',event=>{if(event.target.closest('[data-template-close]'))dialog.close();});
  dialog.addEventListener('invalid',event=>{for(let parent=event.target.parentElement;parent&&parent!==dialog;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;},true);

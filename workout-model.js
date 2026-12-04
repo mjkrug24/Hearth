@@ -166,6 +166,7 @@ export function plannedSets(exerciseId,count,sessions,date,templateSets=null,nam
  const defaultReps=Number.parseInt(exercise?.reps,10)||(timed?20:8);
  return Array.from({length:Math.min(20,Math.max(1,count))},(_,index)=>{
   const preset=templateSets?.[index],prior=previous?.sets[index]||previous?.sets.at(-1);
-  return {reps:preset?.reps??prior?.reps??defaultReps,load:preset?.load??prior?.load??(exercise?.requires.every(id=>['bodyweight','bench'].includes(id))?0:''),effort:''};
+  const plannedLoad=preset?.load===''?undefined:preset?.load;
+  return {reps:preset?.reps??prior?.reps??defaultReps,load:plannedLoad??prior?.load??(exercise?.requires.every(id=>['bodyweight','bench'].includes(id))?0:''),effort:''};
  });
 }

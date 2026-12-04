@@ -64,6 +64,8 @@ test('workout prefills use saved plans or previous reps and loads, never previou
  const logs=[{id:'last',date:'2026-12-01',entries:[{exerciseId:'band-row',sets:[{reps:12,effort:8,load:25},{reps:10,effort:9,load:30}]}]}];
  assert.deepEqual(plannedSets('band-row',3,logs,'2026-12-02'),[{reps:12,load:25,effort:''},{reps:10,load:30,effort:''},{reps:10,load:30,effort:''}]);
  assert.deepEqual(plannedSets('band-row',1,logs,'2026-12-02',[{reps:8,load:15}]),[{reps:8,load:15,effort:''}]);
+ assert.deepEqual(plannedSets('band-row',1,logs,'2026-12-02',[{reps:8,load:''}]),[{reps:8,load:25,effort:''}]);
+ assert.deepEqual(plannedSets('band-row',1,logs,'2026-12-02',[{reps:8,load:0}]),[{reps:8,load:0,effort:''}]);
  assert.deepEqual(plannedSets('band-row',1,logs,'2026-11-30'),[{reps:8,load:'',effort:''}]);
  assert.deepEqual(plannedSets('side-plank',1,[],'2026-12-02'),[{reps:20,load:0,effort:''}]);
 });
