@@ -10,6 +10,17 @@ function plain(r,events=false){
 }
 function rows(app,h,user,events){return find(app,events?'hearth_events':'hearth_items',events?'user = {:scope}':'household = {:scope}',{scope:events?user:h.id});}
 function members(app,h){return Array.from(h.getStringSlice('members')).map(id=>{const u=app.findRecordById('users',id);return {id,email:u.email()};});}
+const settingsVersionKey='__hearthSettingsVersion';
+const owns=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
+const isObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+function settingsState(record){
+  if(!record)return {settings:{},settingsVersion:null};
+  const stored=JSON.parse(record.getString('settings')||'{}');
+  const settings=isObject(stored)?stored:{};
+  const revision=settings[settingsVersionKey];
+  delete settings[settingsVersionKey];
+  return {settings,settingsVersion:typeof revision==='string'&&revision?revision:`legacy:${record.id}:${record.getString('updated')}`};
+}
 function validate(item,events){
   if(!item||typeof item.id!=='string'||!item.id||item.id.length>200)throw new BadRequestError('Invalid item ID.');
   const name=events?item.title:item.name;if(typeof name!=='string'||!name.trim()||name.length>(events?500:200))throw new BadRequestError('A name is required.');
@@ -23,7 +34,7 @@ function validate(item,events){
   if(events){if(!/^\d{4}-\d{2}-\d{2}$/.test(item.date)||!/^\d{4}-\d{2}-\d{2}$/.test(item.endDate))throw new BadRequestError('Invalid event date.');const start=Date.parse(item.date+(item.allDay?'T00:00':('T'+item.time))),end=Date.parse(item.endDate+(item.allDay?'T00:00':('T'+item.end)));if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)throw new BadRequestError('Event end must be after start.');}
 }
 module.exports={
- snapshot(e){let result;e.app.runInTransaction(app=>{const h=home(app,e.auth.id),settings=find(app,'hearth_settings','user = {:user}',{user:e.auth.id});result={household:{id:h.id,name:h.getString('name'),owner:h.getString('owner')},members:members(app,h),items:rows(app,h,e.auth.id,false).map(r=>plain(r)),events:rows(app,h,e.auth.id,true).map(r=>plain(r,true)),settings:JSON.parse(settings[0]?.getString('settings')||'{}')};});return e.json(200,result);},
+ snapshot(e){let result;e.app.runInTransaction(app=>{const h=home(app,e.auth.id),settings=find(app,'hearth_settings','user = {:user}',{user:e.auth.id});result={household:{id:h.id,name:h.getString('name'),owner:h.getString('owner')},members:members(app,h),items:rows(app,h,e.auth.id,false).map(r=>plain(r)),events:rows(app,h,e.auth.id,true).map(r=>plain(r,true)),...settingsState(settings[0])};});return e.json(200,result);},
  apply(e){const b=e.requestInfo().body;let result;e.app.runInTransaction(app=>{
   const h=home(app,e.auth.id),events=b.collection==='events';if(!['items','events'].includes(b.collection)||b.household!==h.id||typeof b.operationId!=='string'||!/^[a-zA-Z0-9-]{15,60}$/.test(b.operationId))throw new BadRequestError('Invalid operation or household.');
   const scope=e.auth.id+'|'+h.id+'|'+b.collection,receipt=find(app,'hearth_operations','scope = {:scope} && operation = {:op}',{scope,op:b.operationId});if(receipt.length){result=JSON.parse(receipt[0].getString('result'));return;}
@@ -42,7 +53,35 @@ module.exports={
   }
   result={items:saved,removed};const receiptRecord=new Record(app.findCollectionByNameOrId('hearth_operations'));receiptRecord.set('scope',scope);receiptRecord.set('operation',b.operationId);receiptRecord.set('result',result);app.save(receiptRecord);
  });return e.json(200,result);},
- settings(e){const data=e.requestInfo().body;delete data.destination;let result;e.app.runInTransaction(app=>{const existing=find(app,'hearth_settings','user = {:user}',{user:e.auth.id});const r=existing[0]||new Record(app.findCollectionByNameOrId('hearth_settings'));r.set('user',e.auth.id);r.set('settings',data);app.save(r);result=r;});return e.json(200,result);},
+ settings(e){
+  const body=e.requestInfo().body;
+  if(!isObject(body))throw new BadRequestError('Invalid personal settings.');
+  const versioned=['protocol','expectedVersion','settings'].some(key=>owns(body,key));
+  const expected=body.expectedVersion;
+  if(versioned&&(body.protocol!==1||!isObject(body.settings)||
+     !(expected===null||typeof expected==='string'&&expected.length>0&&expected.length<=128))){
+   throw new BadRequestError('A settings version and settings object are required.');
+  }
+  const settings={...(versioned?body.settings:body)};
+  delete settings.destination;
+  delete settings[settingsVersionKey];
+  let record,settingsVersion;
+  e.app.runInTransaction(app=>{
+   const [existing]=find(app,'hearth_settings','user = {:user}',{user:e.auth.id});
+   if(versioned&&settingsState(existing).settingsVersion!==expected){
+    throw new ApiError(409,'Personal settings changed on another device. Refresh and review your changes.');
+   }
+   record=existing||new Record(app.findCollectionByNameOrId('hearth_settings'));
+   settingsVersion=$security.randomString(24);
+   record.set('user',e.auth.id);
+   record.set('settings',{...settings,[settingsVersionKey]:settingsVersion});
+   app.save(record);
+  });
+  if(versioned)return e.json(200,{settings,settingsVersion});
+  // Keep the original record-shaped response for older clients.
+  record.set('settings',settings);
+  return e.json(200,record);
+ },
  invite(e){let token;e.app.runInTransaction(app=>{const h=home(app,e.auth.id);if(h.getString('owner')!==e.auth.id)throw new ForbiddenError('Only the household owner can invite members.');const r=new Record(app.findCollectionByNameOrId('hearth_invites'));token=$security.randomString(32);r.set('token',token);r.set('household',h.id);r.set('expires',new Date(Date.now()+86400000).toISOString());app.save(r);});return e.json(200,{code:token,expiresInHours:24});},
  join(e){const token=e.requestInfo().body.code;if(typeof token!=='string'||token.length!==32)throw new BadRequestError('Enter a valid invitation code.');e.app.runInTransaction(app=>{const invites=find(app,'hearth_invites','token = {:token}',{token});const invite=invites[0];if(!invite||invite.getBool('used')||Date.parse(invite.getString('expires'))<Date.now())throw new BadRequestError('This invitation is invalid or expired.');const target=app.findRecordById('hearth_households',invite.getString('household')),old=home(app,e.auth.id);if(target.id===old.id)return;if(old.getStringSlice('members').length>1)throw new BadRequestError('Ask your administrator to move membership from your existing shared household.');for(const item of rows(app,old,e.auth.id,false)){item.set('household',target.id);app.save(item);}target.set('members',[...target.getStringSlice('members'),e.auth.id]);app.save(target);old.set('members',[]);app.save(old);invite.set('used',true);app.save(invite);});return e.json(200,{joined:true});}
 };

@@ -79,10 +79,48 @@ async function api(url,options={}){const r=await fetch(url,{cache:'no-store',cre
 const post=(url,body,method='POST')=>api(url,{method,body:JSON.stringify(body)});
 function notice(message=''){$('#calendarNotice').textContent=message;$('#calendarNotice').classList.toggle('hidden',!message);}
 // Household identity is independent of the connected Google calendar.
-let householdStore=null,unsubscribeHousehold=null,applyingSettings=false;
-function syncSettingsToPocketBase(){if(applyingSettings||!householdStore)return;const store=householdStore,failed=error=>{if(store!==householdStore)return;state.homeSyncError=error.message;toast('Saved on this device. Account sync needs attention.');renderHome();};try{store.saveSettings({theme:settings.theme,view:settings.view,spouse:settings.spouse||'',calendarColors:read(calColorKey,{}),hiddenCalendars:state.hidden,favorites:read('hearth-favorites-'+state.homeAccount,[]),macroTargets:read('hearth-macro-targets-'+state.homeAccount,null),macroLogs:read('hearth-macro-logs-'+state.homeAccount,[]),workouts:read('hearth-workouts-'+state.homeAccount,{})});store.flush().catch(failed);}catch(error){failed(error);}}
-function applyPocketBaseSettings(data){if(!data)return;applyingSettings=true;try{if(['light','dark','system'].includes(data.theme)){settings.theme=data.theme;theme();}if(['month','week','day','schedule'].includes(data.view)){settings.view=data.view;$('#defaultView').value=data.view;}if(data.spouse!==undefined)settings.spouse=data.spouse;if(data.calendarColors&&typeof data.calendarColors==='object'){write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();}if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}if(Array.isArray(data.favorites))write('hearth-favorites-'+state.homeAccount,data.favorites);if(data.macroTargets&&typeof data.macroTargets==='object')write('hearth-macro-targets-'+state.homeAccount,data.macroTargets);if(Array.isArray(data.macroLogs))write('hearth-macro-logs-'+state.homeAccount,data.macroLogs);if(data.workouts&&typeof data.workouts==='object'&&!Array.isArray(data.workouts))write('hearth-workouts-'+state.homeAccount,data.workouts);write('hearth-settings',settings);householdUI?.render?.();householdUI?.refreshWorkouts?.();}finally{applyingSettings=false;}}
-function renderHouseholdStore(){if(!householdStore?.active)return;state.shared=true;state.homeAccount=householdStore.key;state.members=(householdStore.data.members||[]).map(m=>m.email);state.home=Object.fromEntries(kinds.map(k=>[k,householdStore.view('items').filter(i=>i.kind===k)]));state.localEvents=householdStore.view('events').map(e=>normalizeEvent({...e,calendar:'local',googleCalendarId:null}));state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];state.homeSyncError=householdStore.error||'';state.homePending=householdStore.data.queue.length+(householdStore.data.pendingSettings?1:0);state.homeReady=!!householdStore.data.household;renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();updatePocketBaseUI();}
+let householdStore=null,unsubscribeHousehold=null,lastSettingsStore=null,lastSettingsView=null;
+function syncSettingsToPocketBase(edits){
+ const store=householdStore;if(!store)return;
+ const failed=error=>{
+  if(store!==householdStore)return;
+  state.homeSyncError=error.message;toast('Saved on this device. Account sync needs attention.');renderHome();
+ };
+ try{store.saveSettings(edits);store.flush().catch(failed);}catch(error){failed(error);}
+}
+function applyPocketBaseSettings(data){
+ if(['light','dark','system'].includes(data.theme)){settings.theme=data.theme;theme();}
+ if(['month','week','day','schedule'].includes(data.view)){settings.view=data.view;$('#defaultView').value=data.view;}
+ if(data.spouse!==undefined){settings.spouse=data.spouse;$('#spouseSetting').value=data.spouse||'';}
+ if(data.calendarColors&&typeof data.calendarColors==='object'){
+  write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();
+ }
+ if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}
+ for(const [name,key] of [['favorites','favorites'],['macroLogs','macro-logs']]){
+  if(Array.isArray(data[name]))write('hearth-'+key+'-'+state.homeAccount,data[name]);
+ }
+ if(data.macroTargets===null||data.macroTargets&&typeof data.macroTargets==='object'){
+  write('hearth-macro-targets-'+state.homeAccount,data.macroTargets);
+ }
+ if(data.workouts&&typeof data.workouts==='object'&&!Array.isArray(data.workouts))write('hearth-workouts-'+state.homeAccount,data.workouts);
+ write('hearth-settings',settings);
+}
+function renderHouseholdStore(){
+ const store=householdStore;if(!store?.current)return;
+ state.shared=true;state.homeAccount=store.key;state.members=(store.data.members||[]).map(member=>member.email);
+ const items=store.view('items');
+ state.home=Object.fromEntries(kinds.map(kind=>[kind,items.filter(item=>item.kind===kind)]));
+ state.localEvents=store.view('events').map(event=>normalizeEvent({...event,calendar:'local',googleCalendarId:null}));
+ state.events=[...state.events.filter(event=>event.googleCalendarId),...state.localEvents];
+ state.homeSyncError=store.error||'';
+ state.homePending=store.data.queue.length+Number(!!store.data.pendingSettings);
+ state.homeReady=!!store.data.household;
+ const settingsView=store.data.pendingSettings||store.data.settings;
+ if(settingsView&&(lastSettingsStore!==store||lastSettingsView!==settingsView)){
+  lastSettingsStore=store;lastSettingsView=settingsView;applyPocketBaseSettings(settingsView);
+ }
+ renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();updatePocketBaseUI();
+}
 function closeAccountEditors(){
  dialogFocusEpoch++;
  lastOutsideFocus=null;
@@ -102,7 +140,6 @@ async function loadPocketBaseData(){
    await store.flush();
    await store.refresh();
    if(store!==householdStore||!store.current)return;
-   if(!store.data.pendingSettings)applyPocketBaseSettings(store.data.settings);
    state.lastHomeSync=Date.now();
    if(store.data.queue[0]?.status!=='failed')await householdUI.migrateShared();
   }catch(error){

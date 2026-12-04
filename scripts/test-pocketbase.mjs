@@ -19,6 +19,13 @@ await writeFile(path.join(migrationDir,'1750000000_legacy_fixture.js'),`migrate(
 },()=>{});`);
 // Reapplying the additive migration must leave rows and household ownership intact.
 await writeFile(path.join(migrationDir,'1789516801_rerun.js'),await readFile(path.join(root,'pocketbase/pb_migrations/1789516800_household_sync.js')));
+await writeFile(path.join(migrationDir,'1789516802_legacy_settings.js'),`migrate(dbOrApp=>{
+ const legacy=typeof dbOrApp.findCollectionByNameOrId!=='function',dao=legacy?new Dao(dbOrApp):null;
+ const app=legacy?{findCollectionByNameOrId:name=>dao.findCollectionByNameOrId(name),findRecordsByFilter:(...args)=>dao.findRecordsByFilter(...args),save:model=>dao.saveRecord(model)}:dbOrApp;
+ const [user]=Array.from(app.findRecordsByFilter('users','email = {:email}','',1,0,{email:'legacy@example.com'}));
+ const settings=new Record(app.findCollectionByNameOrId('hearth_settings'));
+ settings.set('user',user.id);settings.set('settings',{theme:'light',macroLogs:[{id:'legacy-meal'}]});app.save(settings);
+},()=>{});`);
 const proc=spawn(binary,['serve','--http=127.0.0.1:8199',legacyVersion?'--debug=false':'--dev=false','--dir='+dir,'--migrationsDir='+migrationDir,'--hooksDir='+path.join(root,'pocketbase/pb_hooks')],{windowsHide:true});let logs='';proc.stdout.on('data',b=>logs+=b);proc.stderr.on('data',b=>logs+=b);
 async function request(route,token,body,expected=200){const r=await fetch(base+route,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:token||''},body:body?JSON.stringify(body):undefined});const t=await r.text();assert.equal(r.status,expected,t);return t?JSON.parse(t):null;}
 async function user(email){await request('/api/collections/users/records','',{email,password:'Disposable-test-123',passwordConfirm:'Disposable-test-123'});return request('/api/collections/users/auth-with-password','',{identity:email,password:'Disposable-test-123'});}
@@ -28,6 +35,13 @@ try{
  const snapshot=token=>request('/api/hearth/snapshot',token);
  const legacy=await request('/api/collections/users/auth-with-password','',{identity:'legacy@example.com',password:'Disposable-test-123'}),migrated=await snapshot(legacy.token);
  assert.equal(migrated.items.length,1);assert.equal(migrated.items[0].amount,4);assert.equal(migrated.items[0].expires,'2026-10-01');
+ assert.deepEqual(migrated.settings,{theme:'light',macroLogs:[{id:'legacy-meal'}]});
+ assert.equal(typeof migrated.settingsVersion,'string');
+ assert.equal((await snapshot(legacy.token)).settingsVersion,migrated.settingsVersion);
+ const postSettings=(token,expectedVersion,settings,status=200)=>request('/api/hearth/settings',token,{protocol:1,expectedVersion,settings},status);
+ const migratedWrite=await postSettings(legacy.token,migrated.settingsVersion,{...migrated.settings,theme:'dark'});
+ assert.deepEqual(migratedWrite.settings.macroLogs,[{id:'legacy-meal'}]);
+ assert.notEqual(migratedWrite.settingsVersion,migrated.settingsVersion);
  let s=await snapshot(a.token);assert.ok(s.household.id);assert.equal((await snapshot(a.token)).household.id,s.household.id);
  const op={operationId:crypto.randomUUID(),household:s.household.id,collection:'items',expected:[],changes:[{item:{id:'rice',kind:'pantry',name:'Rice',unit:'cup',amount:3}}]};
  const saved=await request('/api/hearth/apply',a.token,op);assert.equal(saved.items[0].amount,3);assert.deepEqual(await request('/api/hearth/apply',a.token,op),saved);assert.equal((await snapshot(a.token)).items.length,1);
@@ -37,7 +51,33 @@ try{
  await request('/api/hearth/apply',a.token,{...op,operationId:crypto.randomUUID()},409);
  s=await snapshot(a.token);const expected=s.items.map(({id,updated_at})=>({id,updated_at}));
  await request('/api/hearth/apply',a.token,{...op,operationId:crypto.randomUUID(),expected,changes:[{item:{id:'rice',kind:'pantry',name:'Rice',amount:1,unit:'cup'}},{item:{id:'bad',kind:'pantry',name:'Bad',amount:-1}}]},400);assert.equal((await snapshot(a.token)).items[0].amount,3);
- await request('/api/hearth/settings',a.token,{theme:'dark',destination:'shopping'});assert.equal((await snapshot(b.token)).settings.theme,undefined);assert.equal((await snapshot(a.token)).settings.destination,undefined);
+ const settingsRoute='/api/hearth/settings';
+ assert.equal((await snapshot(a.token)).settingsVersion,null);
+ await request(settingsRoute,a.token,{protocol:1,settings:{}},400);
+ const firstWrite=await postSettings(a.token,null,{theme:'dark',destination:'shopping',__hearthSettingsVersion:'forged'});
+ assert.deepEqual(firstWrite.settings,{theme:'dark'});
+ assert.equal(typeof firstWrite.settingsVersion,'string');
+ assert.notEqual(firstWrite.settingsVersion,'forged');
+ const secondDevice=await snapshot(a.token);
+ assert.equal(secondDevice.settingsVersion,firstWrite.settingsVersion);
+ const [winner,loser]=await Promise.all([1,2].map(index=>fetch(base+settingsRoute,{
+  method:'POST',headers:{'Content-Type':'application/json',Authorization:a.token},
+  body:JSON.stringify({protocol:1,expectedVersion:firstWrite.settingsVersion,settings:{theme:'dark',writer:index}})
+ }))).then(responses=>responses.sort((x,y)=>x.status-y.status));
+ assert.deepEqual([winner.status,loser.status],[200,409]);
+ const committed=await winner.json();
+ assert.notEqual(committed.settingsVersion,firstWrite.settingsVersion);
+ const current=await snapshot(a.token);
+ assert.deepEqual(current.settings,committed.settings);
+ assert.equal(current.settingsVersion,committed.settingsVersion);
+ await postSettings(b.token,current.settingsVersion,{theme:'dark'},409);
+ assert.deepEqual((await snapshot(b.token)).settings,{});
+ const legacyWrite=await request(settingsRoute,a.token,{theme:'light',destination:'shopping'});
+ assert.deepEqual(legacyWrite.settings,{theme:'light'});
+ await postSettings(a.token,current.settingsVersion,{theme:'dark'},409);
+ const legacyUpdated=await snapshot(a.token);
+ assert.deepEqual(legacyUpdated.settings,{theme:'light'});
+ assert.notEqual(legacyUpdated.settingsVersion,current.settingsVersion);
  await request('/api/hearth/apply',b.token,{...op,operationId:crypto.randomUUID(),expected,changes:[{item:{id:'rice'},remove:true}]});assert.equal((await snapshot(a.token)).items.length,0);
- console.log('PASS: real PocketBase account isolation, membership, transaction rollback, retry receipts, stale snapshots, settings ownership, and empty lists.');
+ console.log('PASS: real PocketBase account isolation, membership, transaction rollback, retry receipts, stale snapshots, versioned personal settings, and empty lists.');
 }catch(e){await writeFile(path.join(dir,'test-server.log'),logs);console.error('Server diagnostics:',path.join(dir,'test-server.log'));throw e;}finally{proc.kill();}

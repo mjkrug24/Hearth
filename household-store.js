@@ -1,3 +1,5 @@
+import {mergeSettings} from './settings-merge.js';
+
 // Durable, server/account-bound operations. A server receipt makes lost responses safe to retry.
 export const versions=rows=>rows.map(({id,updated_at})=>({id,updated_at:updated_at||null})).sort((a,b)=>a.id.localeCompare(b.id));
 const changeRows=(rows,changes)=>{const map=new Map(rows.map(i=>[i.id,i]));for(const c of changes)c.remove?map.delete(c.item.id):map.set(c.item.id,c.item);return [...map.values()];};
@@ -6,6 +8,12 @@ const queuedChanges=changes=>structuredClone(changes).map(change=>{
  const {pending,...item}=change.item;
  return {...change,item};
 });
+const checkSnapshot=snapshot=>{
+ if(!snapshot?.household?.id||!Array.isArray(snapshot.items)||!Array.isArray(snapshot.events)){
+  throw Error('The server did not return a complete household snapshot.');
+ }
+ return snapshot;
+};
 export class HouseholdStore {
  constructor(client,storage,onChange=()=>{}){
   this.client=client;
@@ -19,6 +27,7 @@ export class HouseholdStore {
   this.active=true;
   this.operation=Promise.resolve();
   this.acknowledged=new Map();
+  this.settingsChecked=Object.hasOwn(this.data,'settingsVersion');
  }
  get current(){return this.active&&this.client.getUrl()===this.server&&this.client.user()?.id===this.userId;}
  run(task){const next=this.operation.then(async()=>{if(!this.current)return;this.busy=true;try{return await task();}finally{this.busy=false;if(this.current)this.onChange();}});this.operation=next.catch(()=>{});return next;}
@@ -32,21 +41,109 @@ export class HouseholdStore {
  persist(){this.storage.setItem(this.key,JSON.stringify(this.data));this.onChange();}
  view(collection){let rows=this.data[collection]||[];for(const op of this.data.queue){if(op.status==='failed')break;if(op.collection===collection)rows=changeRows(rows,op.changes.map(c=>({...c,item:{...c.item,pending:true}})));}return rows;}
  get error(){return this.data.queue[0]?.error||this.data.settingsError||this.refreshError||'';}
+ receiveSettings(snapshot){
+  const versioned=Object.hasOwn(snapshot,'settingsVersion');
+  if(!versioned&&Object.hasOwn(this.data,'settingsVersion')){
+   throw Error('Personal sync requires the updated Hearth server hooks.');
+  }
+  if(versioned&&snapshot.settingsVersion!==null&&typeof snapshot.settingsVersion!=='string'){
+   throw Error('The server returned an invalid personal settings version.');
+  }
+  if(this.data.pendingSettings&&!this.data.settingsBase)this.data.settingsBase=this.data.settings||{};
+  this.data.settings=snapshot.settings||{};
+  if(versioned)this.data.settingsVersion=snapshot.settingsVersion;
+  this.settingsChecked=true;
+  if(this.data.settingsConflicts?.length)this.updateSettingsConflicts();
+ }
  refresh(){return this.run(async()=>{
   try{
    const snapshot=await this.request(signal=>this.client.snapshot({signal}));
    if(!this.current)return;
-   if(!snapshot?.household?.id||!Array.isArray(snapshot.items)||!Array.isArray(snapshot.events)){
-    throw Error('The server did not return a complete household snapshot.');
-   }
-   const {household,items,events,members=[],settings={}}=snapshot;
-   Object.assign(this.data,{household,items,events,members,settings});
+   const {household,items,events,members=[]}=checkSnapshot(snapshot);
+   this.receiveSettings(snapshot);
+   Object.assign(this.data,{household,items,events,members});
    this.refreshError='';
    this.persist();
   }catch(error){if(this.current)this.refreshError=error.message;throw error;}
  });}
  enqueue(collection,changes,label,{delay=0,expected=null}={}){if(!this.current)throw Error('Sign in again.');if(!this.data.household)throw Error('Connect once before making offline household changes.');if(this.data.queue.some(o=>o.status==='failed'))throw Error('Open Sync details to discard the failed changes, then refresh and review.');if(expected&&JSON.stringify(versions(expected))!==JSON.stringify(versions(this.view(collection))))throw Error('Household changed. Refresh and review this operation again.');const op={operationId:crypto.randomUUID(),household:this.data.household.id,collection,changes:queuedChanges(changes),expected:expected||versions(this.view(collection)),label,status:'pending',notBefore:Date.now()+delay};this.data.queue.push(op);try{this.persist();}catch(e){this.data.queue.pop();throw e;}return op;}
- saveSettings(settings){if(!this.current)throw Error('Sign in again.');const previous=this.data.pendingSettings;this.data.pendingSettings=structuredClone(settings);try{this.persist();}catch(e){if(previous)this.data.pendingSettings=previous;else delete this.data.pendingSettings;throw e;}}
+ saveSettings(edits){
+  if(!this.current)throw Error('Sign in again.');
+  const {pendingSettings:previous,settingsBase:base}=this.data;
+  this.data.settingsBase=base||this.data.settings||{};
+  this.data.pendingSettings={...(previous||this.data.settings),...structuredClone(edits)};
+  try{this.persist();}catch(error){
+   if(previous)this.data.pendingSettings=previous;else delete this.data.pendingSettings;
+   if(base)this.data.settingsBase=base;else delete this.data.settingsBase;
+   throw error;
+  }
+ }
+ mergePending(resolve){
+  const {settingsBase,pendingSettings,settings}=this.data;
+  return mergeSettings(settingsBase||settings,pendingSettings,settings,{resolve});
+ }
+ updateSettingsConflicts(){
+  const {conflicts}=this.mergePending();
+  this.data.settingsConflicts=conflicts;
+  if(conflicts.length)this.data.settingsError='Review conflicting personal changes in Sync details.';
+  else delete this.data.settingsError;
+  return conflicts;
+ }
+ resolveSettings(choice){return this.run(async()=>{
+  if(!['local','remote'].includes(choice)||!this.data.pendingSettings||!this.data.settingsConflicts?.length)return;
+  const previous=this.data.pendingSettings,base=this.data.settingsBase,conflicts=this.data.settingsConflicts,error=this.data.settingsError;
+  this.data.pendingSettings=this.mergePending(choice).settings;
+  this.data.settingsBase=this.data.settings;
+  delete this.data.settingsConflicts;
+  delete this.data.settingsError;
+  try{this.persist();}catch(caught){
+   Object.assign(this.data,{pendingSettings:previous,settingsBase:base,settingsConflicts:conflicts,settingsError:error});
+   throw caught;
+  }
+  await this.flushSettings();
+ });}
+ async flushSettings(){
+  let retries=0;
+  const reload=async()=>{
+   const snapshot=await this.request(signal=>this.client.snapshot({signal}));
+   if(this.current)this.receiveSettings(checkSnapshot(snapshot));
+  };
+  while(this.current&&this.data.pendingSettings){
+   this.savingSettings=true;
+   this.onChange();
+   try{
+    if(!this.settingsChecked)await reload();
+    if(!this.current)return;
+    const pending=this.data.pendingSettings;
+    const {settings,conflicts}=this.mergePending();
+    if(conflicts.length){this.updateSettingsConflicts();this.persist();break;}
+    const versioned=Object.hasOwn(this.data,'settingsVersion');
+    const payload=versioned?{protocol:1,expectedVersion:this.data.settingsVersion,settings}:settings;
+    let result;
+    try{result=await this.request(signal=>this.client.saveSettings(payload,{signal}));}
+    catch(error){
+     if(versioned&&error.status===409&&retries++<3){await reload();continue;}
+     throw error;
+    }
+    if(!this.current)return;
+    if(versioned){
+     if(typeof result?.settingsVersion!=='string'||!result.settings||typeof result.settings!=='object'){
+      throw Error('The server did not confirm the personal changes. Retry sync to check their status.');
+     }
+     this.receiveSettings(result);
+    }else this.data.settings=settings;
+    if(this.data.pendingSettings===pending){delete this.data.pendingSettings;delete this.data.settingsBase;}
+    else this.data.settingsBase=pending;
+    delete this.data.settingsError;
+    delete this.data.settingsConflicts;
+    this.persist();
+    retries=0;
+   }catch(error){
+    if(this.current){this.data.settingsError=error.message;this.persist();}
+    break;
+   }finally{this.savingSettings=false;}
+  }
+ }
  canDiscard(op){return this.current&&!this.busy&&(!op.attempted||op.status==='failed');}
  dependents(id){
   const index=this.data.queue.findIndex(op=>op.operationId===id);
@@ -97,22 +194,7 @@ export class HouseholdStore {
    this.persist();
    if(operationId)break;
   }
-  while(this.current&&!operationId&&this.data.pendingSettings){
-   const pending=this.data.pendingSettings;
-   this.savingSettings=true;
-   this.onChange();
-   try{
-    await this.request(signal=>this.client.saveSettings(pending,{signal}));
-    if(!this.current)return;
-    this.data.settings=structuredClone(pending);
-    if(this.data.pendingSettings===pending)delete this.data.pendingSettings;
-    delete this.data.settingsError;
-    this.persist();
-   }catch(error){
-    if(this.current){this.data.settingsError=error.message;this.persist();}
-    break;
-   }finally{this.savingSettings=false;}
-  }
+  if(!operationId)await this.flushSettings();
  });}
  close(){this.active=false;this.requestController?.abort();}
 }
