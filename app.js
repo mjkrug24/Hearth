@@ -12,6 +12,7 @@ import {pb as pocketbase} from './pocketbase.js';
 import {loadAccountBackend} from './account-backend.js';
 const {provider,client:pb,emailAuth=false}=await loadAccountBackend(pocketbase);
 const hosted=provider!=='pocketbase';
+const hostedCalendar=provider==='supabase'&&pb.googleCalendar;
 const guestMode=()=>!!(localStorage.getItem('hearth-guest')||sessionStorage.getItem('hearth-guest'));
 let hostedRecovery=false;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -80,7 +81,14 @@ document.addEventListener('close',event=>{
 },true);
 document.addEventListener('invalid',event=>{for(let details=event.target.closest('details');details;details=details.parentElement?.closest('details'))details.open=true;},true);
 function toast(message){$('#toast').textContent=message;$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),6000);}
-async function api(url,options={}){const r=await fetch(url,{cache:'no-store',credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}});const data=r.status===204?null:await r.json().catch(()=>({error:'The service returned an unexpected response.'}));if(!r.ok){const error=new Error(data?.error||'Request failed');error.status=r.status;throw error;}return data;}
+async function api(url,options={}){
+ const request={cache:'no-store',credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}};
+ const calendarRequest=hostedCalendar&&url.startsWith('/api/google/')&&pb.isAuthenticated()&&!hostedRecovery;
+ const response=await (calendarRequest?pb.calendarRequest(url,request):fetch(url,request));
+ const data=response.status===204?null:await response.json().catch(()=>({error:'The service returned an unexpected response.'}));
+ if(!response.ok){const error=new Error(data?.error||'Request failed');error.status=response.status;throw error;}
+ return data;
+}
 const post=(url,body,method='POST')=>api(url,{method,body:JSON.stringify(body)});
 function notice(message=''){$('#calendarNotice').textContent=message;$('#calendarNotice').classList.toggle('hidden',!message);}
 // Household identity is independent of the connected Google calendar.
@@ -219,34 +227,80 @@ let listCache={source:null,key:'',value:null};
 function displayEvents(){const from=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth(),1),-7)),to=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth()+1,1),190)),key=state.date.getTime()+'|'+state.account+'|'+outbox.revision;if(listCache.source===state.events&&listCache.key===key)return listCache.value;const value=mergePending(expandLocal(state.events,from,to),outbox.forAccount(state.account));listCache={source:state.events,key,value};return value;}
 function events(){const q=$('#searchInput').value.trim().toLowerCase();return displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')&&(!q||[e.title,e.notes,e.location].some(s=>(s||'').toLowerCase().includes(q))));}
 function saveLocal(){state.localEvents=state.events.filter(e=>!e.googleEventId);write('hearth-events',state.localEvents);}
+function calendarCacheKey(){
+ if(!hosted)return 'hearth-account-cache';
+ const id=pb.user()?.id;
+ if(!id||hostedRecovery||pb.persisted&&read(pb.storageKey,null)?.record?.id!==id)return null;
+ return 'hearth-account-cache:'+id;
+}
+function resetCalendar(){
+ ++syncSequence;
+ Object.assign(state,{connected:false,verified:false,account:'device',partner:null,calendars:[localCalendar],events:[...state.localEvents],lastCalendarSync:null,loading:false});
+ $('#connectBtn').disabled=false;
+}
+function updateCalendarActions(){
+ const button=$('#connectBtn'),accountAction=$('#signInBtn');
+ if(hosted){
+  const signedIn=pb.isAuthenticated();
+  const label=signedIn?'Allow Calendar access':'Sign in with Google';
+  button.textContent=state.connected?'Sync now':label;
+  button.classList.toggle('hidden',!hostedCalendar);
+  accountAction.textContent=label;
+  accountAction.classList.toggle('hidden',!hostedCalendar||state.connected||!signedIn);
+  $('#disconnectBtn').classList.add('hidden');
+ }else{
+  button.textContent=state.connected?'Sync now':'Connect Google';
+  accountAction.textContent=state.connected?'Switch Google account':'Connect Google';
+  $('#disconnectBtn').classList.toggle('hidden',!state.connected);
+ }
+}
 function syncRange(){let start=new Date(state.date.getFullYear(),state.date.getMonth(),1),end=new Date(state.date.getFullYear(),state.date.getMonth()+1,1);if(state.app==='home'||state.view==='schedule'){start=parseDay(dateKey(new Date()));end=addDays(start,state.app==='home'?14:180);}else{start=addDays(start,-7);end=addDays(end,7);}return {from:start.toISOString(),to:end.toISOString()};}
 async function sync(){
   if(!state.connected||state.mutating)return;
   const sequence=++syncSequence;state.loading=true;$('#connectBtn').disabled=true;$('#syncStatus').textContent='Syncing…';notice();
   try{const remote=await api('/api/google/events?'+new URLSearchParams(syncRange()));if(sequence!==syncSequence)return;
-    state.calendars=colorizeCalendars(remote.calendars);state.events=remote.events.map(normalizeEvent);if(state.account==='device')state.account=remote.calendars.find(c=>c.primary)?.id||'device';state.lastCalendarSync=Date.now();state.lastError='';cacheAccount();
+    state.calendars=colorizeCalendars(remote.calendars);state.events=[...remote.events.map(normalizeEvent),...state.localEvents];if(state.account==='device')state.account=remote.calendars.find(c=>c.primary)?.id||'device';state.lastCalendarSync=Date.now();state.lastError='';cacheAccount();
     $('#syncStatus').textContent='Synced at '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
     if(remote.warnings?.length){notice(remote.warnings.join(' '));state.lastError=remote.warnings.join(' ');}render();renderDashboard();
-  }catch(e){if(sequence!==syncSequence)return;$('#syncStatus').textContent='Sync failed — retry';notice(e.message);if(e.status===401){state.connected=false;$('#connectBtn').textContent='Reconnect';}}
+  }catch(error){
+   if(sequence!==syncSequence)return;
+   $('#syncStatus').textContent='Sync failed — retry';notice(error.message);
+   if(error.status===401){
+    if(hosted){
+     const key=calendarCacheKey();if(key)localStorage.removeItem(key);
+     resetCalendar();updateCalendarActions();render();renderDashboard();
+    }else{state.connected=false;$('#connectBtn').textContent='Reconnect';}
+   }
+  }
   finally{if(sequence===syncSequence){state.loading=false;$('#connectBtn').disabled=false;}}
 }
 async function initConnection(){
+  const key=calendarCacheKey();
   try{
    const s=await api('/api/google/status');
+   if(key!==calendarCacheKey())return;
    if(state.account!==(s.account||'device'))$$('dialog[open]:not(#hostedRecoveryDialog)').forEach(dialog=>dialog.close());
+   if(hosted&&!s.connected){resetCalendar();if(key)localStorage.removeItem(key);}
    state.connected=s.connected;state.configured=s.configured;state.verified=!!s.connected;state.account=s.account||'device';state.partner=s.partner||null;state.householdConfigured=s.householdConfigured;
-   $('#connectBtn').textContent=s.connected?'Sync now':'Connect Google';
-   $('#syncStatus').textContent=s.connected?'Connected':s.configured?'Sign in to see your calendars':'Google connection needs setup';
+   updateCalendarActions();
+   $('#syncStatus').textContent=s.connected?'Connected':!s.configured?'Google Calendar is unavailable':hosted&&pb.isAuthenticated()?'Calendar access needs permission':'Sign in to see your calendars';
    if(s.connected){
     localStorage.setItem('hearth-google-authed','1');
     if(!hosted||pb.isAuthenticated()||guestMode())hideAuthOverlay();
-    state.events=[];await sync();await flushQueue();
+    state.events=[...state.localEvents];await sync();await flushQueue();
    }else{
     localStorage.removeItem('hearth-google-authed');
     if(!pb.isAuthenticated()&&!guestMode()&&$('#authOverlay').classList.contains('hidden'))showAuthOverlay();
    }
   }
-  catch{const cached=read('hearth-account-cache',null);if(cached){Object.assign(state,{account:cached.account,calendars:colorizeCalendars(cached.calendars),events:[...cached.events.filter(e=>e.googleCalendarId),...state.localEvents],connected:true,partner:cached.partner,verified:false});$('#syncStatus').textContent='Offline · cached calendars';$('#connectBtn').textContent='Retry sync';}else $('#syncStatus').textContent='Offline · local calendar';}
+  catch{
+   if(key!==calendarCacheKey())return;
+   const cached=key?read(key,null):null;
+   if(cached){Object.assign(state,{account:cached.account,calendars:colorizeCalendars(cached.calendars),events:[...cached.events.filter(e=>e.googleCalendarId),...state.localEvents],connected:true,partner:cached.partner,verified:false});}
+   updateCalendarActions();
+   $('#syncStatus').textContent=cached?'Offline · cached calendars':'Offline · local calendar';
+   if(cached)$('#connectBtn').textContent='Retry sync';
+  }
   updatePocketBaseUI();await loadHome();render();
 }
 function renderCalendars(){
@@ -329,8 +383,7 @@ function openSettings(){
 function openAccount(){
  updatePocketBaseUI();
  $('#accountStatus').textContent=state.connected?'Google Calendar is connected in this browser.':state.configured?'Sign in with Google to load your calendars.':'Google connection needs deployment configuration.';
- $('#signInBtn').textContent=state.connected?'Switch Google account':'Connect Google';
- $('#disconnectBtn').classList.toggle('hidden',!state.connected);
+ updateCalendarActions();
  $('#storageExplanation').textContent=state.shared?'Recipes, meals, tasks, pantry, and shopping are shared with your household and refresh while a household screen is open.':'Household lists and recipes currently save on this device. Connect a configured household to share them across devices.';
  $('#accountDialog').showModal();
 }
@@ -380,7 +433,12 @@ $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.m
 $('#viewSelect').onchange=e=>{state.view=e.target.value;$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=420;sync();};
 const calendarCreate=$('#createBtn');calendarCreate.className='primary calendar-create';calendarCreate.textContent='Add event';$('.toolbar').append(calendarCreate);
 $('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
-$('#connectBtn').onclick=()=>state.connected?sync():location.assign('/auth/google');$('#signInBtn').onclick=()=>location.assign('/auth/google');
+function signInForCalendar(button){
+ if(hostedCalendar)return signInWithHostedGoogle(button,button.id==='signInBtn'?$('#accountStatus'):$('#syncStatus'));
+ if(!hosted)location.assign('/auth/google');
+}
+$('#connectBtn').onclick=()=>state.connected?sync():signInForCalendar($('#connectBtn'));
+$('#signInBtn').onclick=()=>signInForCalendar($('#signInBtn'));
 $('#disconnectBtn').onclick=async()=>{try{await post('/api/google/status',{},'DELETE');++syncSequence;state.connected=false;state.account='device';state.verified=false;localStorage.removeItem('hearth-account-cache');localStorage.removeItem('hearth-google-authed');state.events=[...state.localEvents];state.calendars=[localCalendar];$('#settingsDialog').close();await initConnection();toast('Disconnected Google account.');if(!pb.isAuthenticated()&&!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')){showAuthOverlay();}}catch(e){toast(e.message);}};
 $('#themeSelect').onchange=e=>{settings.theme=e.target.value;theme();syncSettingsToPocketBase({theme:settings.theme});};matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
 $('#defaultView').onchange=e=>{settings.view=e.target.value;write('hearth-settings',settings);syncSettingsToPocketBase({view:settings.view});};
@@ -395,7 +453,7 @@ $('#itemForm').onsubmit=async e=>{e.preventDefault();const button=e.target.query
 const oauthResult=new URLSearchParams(location.search).get('sync');if(oauthResult){history.replaceState({},'',location.pathname);if(oauthResult==='connected'){localStorage.setItem('hearth-google-authed','1');hideAuthOverlay();toast('Connected Google account and calendar');}else toast('Google connection: '+oauthResult.replaceAll('-',' '));}
 // Planning, account-bound offline writes, and delayed deletion.
 function person(email){return email==='device'?'Me (this device)':email===pb.user()?.email?'Me':email===state.partner?'Spouse':email;}
-function cacheAccount(){if(state.connected&&state.account!=='device')write('hearth-account-cache',{account:state.account,calendars:state.calendars,events:state.events.filter(e=>e.googleCalendarId),partner:state.partner,lastCalendarSync:state.lastCalendarSync,lastHomeSync:state.lastHomeSync});}
+function cacheAccount(){const key=calendarCacheKey();if(key&&state.connected&&state.account!=='device')write(key,{account:state.account,calendars:state.calendars,events:state.events.filter(e=>e.googleCalendarId),partner:state.partner,lastCalendarSync:state.lastCalendarSync,lastHomeSync:state.lastHomeSync});}
 function enqueue(op){const row=outbox.add(op);state.lastError='';renderSyncDetails();return row;}
 function applyLocalEvent(item,remove=false){
  if(item.localParentId){state.events=state.events.map(e=>e.id===item.localParentId?{...e,excludedDates:[...new Set([...(e.excludedDates||[]),item.occurrenceDate])]}:e);}
@@ -737,6 +795,11 @@ document.addEventListener('pointerdown',e=>{
  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',cancel);
 });
 window.addEventListener('online',async()=>{await initConnection();await flushQueue();});
+if(provider==='supabase')window.addEventListener('storage',event=>{
+ if((event.key===pb.storageKey||event.key===null)&&pb.isAuthenticated()&&!calendarCacheKey()){
+  resetCalendar();$('#shareDialog').close();$('#eventDialog').close();updateCalendarActions();render();renderDashboard();
+ }
+});
 window.addEventListener('offline',()=>{state.verified=false;renderSyncDetails();toast('Offline · your changes will wait to sync');});
 setInterval(()=>{if(!state.loading&&!state.mutating)flushQueue();},15000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
@@ -755,6 +818,7 @@ async function loadSharing(){
 async function finishHearthSignIn(){
  localStorage.removeItem('hearth-guest');sessionStorage.removeItem('hearth-guest');
  hideAuthOverlay();updatePocketBaseUI();setupPocketBaseSubscriptions();await loadPocketBaseData();
+ if(hostedCalendar)await initConnection();
 }
 function loginError(error){
  const message=error?.message||'';
@@ -803,7 +867,15 @@ $('#pbSignUpBtn').onclick=async()=>{
 };
 
 $('#pbDisconnectBtn').onclick=()=>{
+ if(hosted){
+  const key=calendarCacheKey();
+  if(key)localStorage.removeItem(key);
+  resetCalendar();
+  $('#syncStatus').textContent='Sign in to see your calendars';
+ }
  pb.logout();leaveHousehold();$('#settingsDialog').close();$('#accountDialog').close();
+ if(hosted)updateCalendarActions();
+ if(hostedCalendar)post('/api/google/status',{},'DELETE').catch(()=>{});
  localStorage.removeItem('hearth-guest');
  sessionStorage.removeItem('hearth-guest');
  updatePocketBaseUI();
@@ -855,7 +927,7 @@ function setAuthMode(mode){
   if(toggle)toggle.textContent='Already have an account? Sign in';
  }else{
   if(title)title.textContent='Sign in to continue';
-  if(sub)sub.textContent=hosted?'Sign in to sync your Hearth data across devices.':'Use your account to sync your calendar, meals, recipes, and lists across all your devices.';
+  if(sub)sub.textContent=hostedCalendar?'Sign in with Google to sync Hearth and load your calendars.':hosted?'Sign in to sync your Hearth data across devices.':'Use your account to sync your calendar, meals, recipes, and lists across all your devices.';
   if(submit)submit.textContent='Sign In';
   if(toggle)toggle.textContent='Need an account? Create one';
  }
@@ -886,7 +958,8 @@ if(authGoogleBtn)authGoogleBtn.onclick=()=>{
 };
 if(hosted){
  $('.auth-advanced').classList.add('hidden');$('#pbDisconnectedState details').classList.add('hidden');
- $('#pbDisconnectedState > p.muted').textContent='Sign in to sync with your household. Connect Google Calendar separately below.';
+ $('#pbDisconnectedState > p.muted').textContent=hostedCalendar?'Sign in with Google to sync your household and Calendar.':'Sign in to sync with your household.';
+ updateCalendarActions();
  if(provider==='supabase'){
   $('#pbDisconnectedState').insertAdjacentHTML('afterbegin','<button type="button" class="button" id="hostedGoogleBtn">Sign in to Hearth with Google</button>');
   $('#hostedGoogleBtn').onclick=()=>signInWithHostedGoogle($('#hostedGoogleBtn'),$('#pbError'));

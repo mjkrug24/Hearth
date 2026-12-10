@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
-import {callbackUrl,configured,cookieOptions,appendCookie} from '../_lib/google.js';
+import {callbackUrl,configured,cookieOptions,appendCookie,hostedMode} from '../_lib/google.js';
 export default function handler(req,res){
  res.setHeader('Cache-Control','no-store');
+ if(hostedMode())return res.redirect('/');
  if(!configured())return res.redirect('/?sync=configuration-required');
  const state=crypto.randomBytes(24).toString('base64url'),verifier=crypto.randomBytes(32).toString('base64url');
  appendCookie(res,`hearth_oauth_state=${state}; ${cookieOptions()}; Max-Age=600`);

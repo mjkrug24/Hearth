@@ -38,9 +38,9 @@ Google OAuth authorized redirect URI: https://hearth.krugcloud.com/auth/google/c
 
 When changing the public domain, add its exact callback URL to the existing Google OAuth web client, set Vercel's Production `APP_BASE_URL` to that domain's origin, then redeploy. Start Google sign-in again from the new domain. Updating only the Google redirect setting is insufficient: Hearth also uses `APP_BASE_URL` to validate calendar writes. Starting sign-in on one domain and returning to another loses the host-only OAuth state cookie and can cause an invalid-state error.
 
-The existing OAuth consent-screen publication and Calendar API enablement still apply. Changing environment values requires a new deployment. Preview deployments need a matching origin and OAuth redirect.
+Enable the Google Calendar API and configure the Google consent screen in Google Cloud. For hosted Supabase, use the same Google OAuth client in Supabase and the Hearth environment. Register the Supabase callback on that client, and use the Hearth origin for `APP_BASE_URL` on each deployment that enables Calendar. Changing environment values requires a new deployment.
 
-Tokens are encrypted in HttpOnly cookies (Secure on HTTPS). The server refreshes Google access tokens as needed. The session cookie lasts up to 180 days; Google revocation or testing-mode token expiration can still require reconnection. Disconnect clears this browser's cookie; revoke the app in Google account permissions to remove authorization globally.
+Tokens are encrypted in HttpOnly cookies (Secure on HTTPS). The server refreshes Google access tokens as needed. A hosted Calendar cookie is scoped to the signed-in Hearth account. The cookie lasts up to 180 days. If Google revokes access or the grant expires, sign in with Google again to restore it.
 
 ## Calendars
 
@@ -57,7 +57,7 @@ Google API references: [event pagination](https://developers.google.com/workspac
 
 ## Hearth accounts and household storage
 
-Hearth can use hosted Supabase or PocketBase 0.40.4 for household data and personal preferences. Google Calendar connects separately from the Hearth account. Navigation stays local to each device.
+Hearth can use hosted Supabase or PocketBase 0.40.4 for household data and personal preferences. With hosted Supabase, **Sign in with Google** can also grant access to Google Calendar in the same flow. Navigation stays local to each device.
 
 - Sign in from the Hearth account button. In Settings, the owner can create a one-use invitation code valid for 24 hours. No invitation email is sent. Joining brings your personal lists into the destination household; moving from an already shared household requires an administrator.
 - Hosted Hearth defaults to Google sign-in for the Hearth account. Enable email authentication after configuring email delivery. PocketBase accounts use the PocketBase sign-in and password recovery flows.

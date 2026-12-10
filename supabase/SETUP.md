@@ -1,6 +1,6 @@
 # Move Hearth to hosted Supabase
 
-Hearth's backend is selected per deployment. Set up a Vercel Preview first and verify hosted sign-in before switching production. Hosted sign-in uses Supabase Auth and Google. Calendar access still uses the existing Google Calendar OAuth connection.
+Hearth's backend is selected per deployment. Set up a Vercel Preview first and verify hosted sign-in before switching production. Hosted sign-in uses Supabase Auth and can load Google Calendar from the same sign-in.
 
 ## Prepare the preview
 
@@ -14,7 +14,7 @@ Hearth's backend is selected per deployment. Set up a Vercel Preview first and v
    ```
 
    [Database migrations](https://supabase.com/docs/guides/deployment/database-migrations)
-3. In Supabase **Authentication**, configure the Google provider. Register the callback URL displayed by Supabase as an authorized redirect URI in Google Cloud. Set the Supabase Site URL to the preview origin and allow `https://YOUR-PREVIEW-HOST/?hearth_auth=*` for redirects. Keep the production Hearth Google Calendar callback registered. To test Calendar OAuth in the preview, set `APP_BASE_URL` to the preview origin there and register its own `/auth/google/callback` URL. [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Redirect settings](https://supabase.com/docs/guides/auth/redirect-urls)
+3. In Supabase **Authentication**, configure the Google provider. Register the callback URL displayed by Supabase as an authorized redirect URI in Google Cloud. Set the Supabase Site URL to the preview origin and allow `https://YOUR-PREVIEW-HOST/?hearth_auth=*` for redirects. To enable Calendar in Preview, set `APP_BASE_URL` to the preview origin, set `TOKEN_ENCRYPTION_KEY`, and configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for the same OAuth client used by Supabase. [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Redirect settings](https://supabase.com/docs/guides/auth/redirect-urls)
 4. Deploy the preview and sign in. Hearth creates a personal household when an account first connects. For an import, have each household member sign in with the same email address they use in PocketBase and keep the preview households empty until the import. When a member needs email and password sign-in, configure Supabase email confirmation and delivery first and set `HEARTH_EMAIL_AUTH=true` for the preview. [Email delivery setup](https://supabase.com/docs/guides/auth/auth-smtp)
 
 To start with a fresh household, proceed to **Verify and switch** after verifying preview sign-in.
@@ -49,7 +49,7 @@ To export from the PocketBase backup instead, extract the backup's `data.db` in 
 
 For an import, check the preview as each member. Confirm the shared recipes, meal plans, tasks, shopping list, and pantry. Confirm that each user sees their own food logs, workout history, and Hearth events. Hosted sync refreshes open Hearth pages about every 15 seconds.
 
-Set the production origin as the Supabase Site URL and add `https://YOUR-PRODUCTION-HOST/?hearth_auth=*` to the redirect allowlist. Set the verified project's `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel Production, then set `HEARTH_BACKEND=supabase` and redeploy. Have each user reload and sign in to hosted Hearth. Verify the separately connected Google Calendar in production. For an import, keep the PocketBase backup as a recovery copy. If you need to switch back after people have written new data to Supabase, preserve those new records before changing the production backend flag.
+Set the production origin as the Supabase Site URL and add `https://YOUR-PRODUCTION-HOST/?hearth_auth=*` to the redirect allowlist. Set the verified project's `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel Production, then set `HEARTH_BACKEND=supabase` and redeploy. Sign in with Google, grant Calendar permission, and verify that events appear. For an import, keep the PocketBase backup as a recovery copy. If you need to switch back after people have written new data to Supabase, preserve those new records before changing the production backend flag.
 
 ## Local verification
 

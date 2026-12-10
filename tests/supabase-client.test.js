@@ -95,6 +95,40 @@ test('Google sign-in binds its callback to a PKCE verifier without leaving the c
  await assert.rejects(new SupabaseClient(config()).completeAuthCallback(),/no longer valid/);
 });
 
+test('Calendar-enabled Google sign-in exchanges the code on Hearth and sends the active session to Calendar',async t=>{
+ const {location,memory}=browser(t);
+ const options={...config(),googleCalendar:true};
+ await new SupabaseClient(options).startGoogle();
+ const authorize=new URL(location.next);
+ assert.equal(authorize.searchParams.get('scopes'),'https://www.googleapis.com/auth/calendar');
+ assert.equal(authorize.searchParams.get('access_type'),'offline');
+ assert.equal(authorize.searchParams.get('prompt'),'consent');
+ const callback=new URL(authorize.searchParams.get('redirect_to'));
+ callback.searchParams.set('code','calendar-code');
+ location.href=callback.href;
+ const calls=[];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  calls.push(url);
+  if(url==='/api/oauth/hosted'){
+   assert.equal(options.credentials,'same-origin');
+   assert.equal(options.redirect,'error');
+   const body=JSON.parse(options.body);
+   assert.equal(body.auth_code,'calendar-code');
+   assert.match(body.code_verifier,/^[A-Za-z0-9_-]{43}$/);
+   return json({...session('supabase-token'),calendarConnected:false,provider_token:'discard-google-token'});
+  }
+  assert.equal(url,'/api/google/status');
+  assert.equal(options.headers.Authorization,'Bearer supabase-token');
+  return json({connected:false});
+ });
+ const client=new SupabaseClient(options);
+ await client.completeAuthCallback();
+ assert.equal(client.user().id,account.id);
+ assert.doesNotMatch([...memory.values()].join(' '),/discard-google-token/);
+ await client.calendarRequest('/api/google/status',{headers:{}});
+ assert.deepEqual(calls,['/api/oauth/hosted','/api/google/status']);
+});
+
 test('email confirmation waits for a callback and password recovery changes only the active account',async t=>{
  const {location}=browser(t);
  let link;

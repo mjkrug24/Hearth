@@ -1,8 +1,9 @@
-import {callbackUrl,storeTokens,cookies,appendCookie,cookieOptions} from '../_lib/google.js';
+import {callbackUrl,storeTokens,cookies,appendCookie,cookieOptions,hostedMode} from '../_lib/google.js';
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  const saved=cookies(req);
  for(const name of ['hearth_oauth_state','hearth_oauth_verifier'])appendCookie(res,`${name}=; ${cookieOptions()}; Max-Age=0`);
+ if(hostedMode())return res.redirect('/');
  try{
   if(!req.query.state||req.query.state!==saved.hearth_oauth_state||!saved.hearth_oauth_verifier)return res.redirect('/?sync=invalid-state');
   if(req.query.error)return res.redirect('/?sync=cancelled');
