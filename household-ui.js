@@ -11,6 +11,11 @@ import {kinds,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cook
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const paths={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
 paths.workouts='M3 8v8m3-10v12m3-8h6m3-4v12m3-10v8';
+paths.media='M3 5h18v14H3zM10 9l5 3-5 3z';
+paths.book='M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15';
+paths.film='M3 4h18v16H3zm4 0v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4';
+paths.series='M3 5h18v13H3zm4 16h10M8 1l4 4 4-4';
+const destinations=['home','calendar','tasks','meals','shopping','workouts','media'];
 export const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||paths.plus}"/></svg>`;
 const button=(label,attrs='',style='button')=>`<button type="button" class="${style}" ${attrs}>${label}</button>`;
 const today=()=>dateKey(new Date());
@@ -47,7 +52,8 @@ export function installHousehold(ctx){
  const headings={home:['Home','Your day at a glance.'],tasks:['Tasks','What needs doing.'],meals:['Meals','Plan, cook, and log your food.'],shopping:['Shopping','Your list and what is at home.']};
 
  // Reuse the existing forms and their accessible labels in focused destinations.
- $('.app-tabs').innerHTML=['home','calendar','tasks','meals','shopping','workouts'].map(n=>button(icon(n)+`<span>${n[0].toUpperCase()+n.slice(1)}</span>`,`data-app="${n}" aria-label="${n[0].toUpperCase()+n.slice(1)}"`,'nav-item')).join('');
+ $('.app-tabs').innerHTML=destinations.map(n=>button(icon(n)+`<span>${n[0].toUpperCase()+n.slice(1)}</span>`,`data-app="${n}" aria-label="${n[0].toUpperCase()+n.slice(1)}"`,'nav-item')).join('');
+ $$('[data-media-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.mediaIcon);});
  $('.brand').innerHTML='<img src="/icon.svg" alt="" width="38" height="38">Hearth';
  $('.brand').onclick=e=>{e.preventDefault();navigate('home');};
  const grid=$('.home-grid'),taskCard=$('#taskForm').closest('article'),groceryCard=$('#groceryForm').closest('article'),pantryCard=$('#pantryForm').closest('article'),recipeCard=$('#recipeList').closest('article'),balanceCard=$('#mealForm').closest('article');
@@ -105,7 +111,9 @@ export function installHousehold(ctx){
  $('#macroManualForm .macro-target-grid').insertAdjacentHTML('afterend','<label class="food-log-source">Nutrition source<select id="macroManualSource"><option value="entered">Entered values</option><option value="label">Package label</option><option value="reference">Reference data</option><option value="estimate">Estimate</option></select></label>');
  const mobileAccount=$('#accountBtn');mobileAccount.innerHTML=icon('account')+'<span>Account</span>';
 
- const scrollElement=destination=>destination==='calendar'?$('#calendarContent'):destination==='workouts'?$('#workoutWorkspace'):$('#homeWorkspace');
+ const workspaces={calendar:$('#calendarWorkspace'),home:$('#homeWorkspace'),workouts:$('#workoutWorkspace'),media:$('#mediaWorkspace')};
+ const workspace=destination=>Object.hasOwn(workspaces,destination)?workspaces[destination]:workspaces.home;
+ const scrollElement=destination=>destination==='calendar'?$('#calendarContent'):workspace(destination);
  const scrollKey=()=>state.app+'/'+(sections[state.app]||'');
  const rememberScroll=()=>scrollPositions.set(scrollKey(),scrollElement(state.app).scrollTop);
  function applySections(){
@@ -118,14 +126,18 @@ export function installHousehold(ctx){
  function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';for(const form of ['taskForm','groceryForm','pantryForm','mealForm'])$('#'+form).reset();$('#mealResult').textContent='';$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';$('#pantrySort').value='expires';for(const id of ['recipeSearch','pickerSearch','pantrySearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
  function navigate(destination,refresh=true){
   rememberScroll();
-  if(!['home','calendar','tasks','meals','shopping','workouts'].includes(destination))destination='home';
+  if(!destinations.includes(destination))destination='home';
   state.app=destination;settings.destination=destination;write('hearth-settings',settings);
   $$('[data-app]').forEach(b=>{b.classList.toggle('active',b.dataset.app===destination);if(b.dataset.app===destination)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  $('#calendarWorkspace').classList.toggle('hidden',destination!=='calendar');$('#homeWorkspace').classList.toggle('hidden',['calendar','workouts'].includes(destination));$('#workoutWorkspace').classList.toggle('hidden',destination!=='workouts');$('#sidebar').classList.toggle('hidden',destination!=='calendar');$('#menuBtn').classList.toggle('hidden',destination!=='calendar');document.body.classList.remove('sidebar-open');
+  const activeWorkspace=workspace(destination);
+  for(const panel of Object.values(workspaces))panel.classList.toggle('hidden',panel!==activeWorkspace);
+  $('#sidebar').classList.toggle('hidden',destination!=='calendar');$('#menuBtn').classList.toggle('hidden',destination!=='calendar');document.body.classList.remove('sidebar-open');
   $$('[data-destination]').forEach(el=>el.classList.toggle('hidden',el.dataset.destination!==destination));
   $('#homeWorkspace').dataset.screen=destination;
   const heading=headings[destination];if(heading){$('.home-heading h1').innerHTML=`<span class="desktop-heading">${esc(heading[0])}</span><span class="mobile-heading">${esc(destination==='home'?heading[0]:destination[0].toUpperCase()+destination.slice(1))}</span>`;$('.home-heading p:last-child').textContent=heading[1];$('.eyebrow').textContent=destination==='home'?'WELCOME HOME':destination.toUpperCase();}
-  render();if(destination==='workouts')workouts.render();scrollElement(destination).scrollTop=scrollPositions.get(scrollKey())||0;if(refresh){if(destination!=='calendar'&&destination!=='workouts')loadHome();sync();}
+  if(destination!=='media'){render();if(destination==='workouts')workouts.render();}
+  scrollElement(destination).scrollTop=scrollPositions.get(scrollKey())||0;
+  if(refresh&&destination!=='media'){if(destination!=='calendar'&&destination!=='workouts')loadHome();sync();}
  }
  $$('[data-app]').forEach(b=>b.onclick=()=>navigate(b.dataset.app));
 

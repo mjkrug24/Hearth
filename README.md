@@ -19,7 +19,7 @@ Tests:
 - `npm test`: calendar math, timezone normalization, pagination, event writes, cookie encryption, request-origin checks, and PocketBase client integration.
 - `npx playwright install chromium`, then `npm run test:browser`: desktop/mobile browser workflows, login card, and timeline geometry using mocked Google and PocketBase responses. No test changes a real calendar.
 - `npm run icons`: render the SVG master into favicon, Apple touch, regular, and maskable app icons.
-- `npm run screenshots`: start an isolated local preview on port 3108 and capture all six destinations plus meal and pantry sections at desktop, tablet, and phone sizes in both themes under `test-results/screenshots/`. All API calls and household data in these screenshots are fixtures.
+- `npm run screenshots`: start an isolated local preview on port 3108 and capture all seven destinations plus meal and pantry sections at desktop, tablet, and phone sizes in both themes under `test-results/screenshots/`. All API calls and household data in these screenshots are fixtures.
 
 On Windows PowerShell with script execution disabled, use `npm.cmd` and `npx.cmd`.
 
