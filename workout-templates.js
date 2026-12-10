@@ -66,12 +66,19 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
   renderEntries();dialog.showModal();$('#workoutTemplateName').focus();
  }
  panel.querySelector('#workoutTemplateAdd').onclick=()=>{if(normalizeTemplates(getData().templates).length>=TEMPLATE_LIMITS.workouts){toast('Your library can hold 100 workouts. Delete one before adding another.');return;}open();};
+ function start(id){
+  const data=getData(),template=data.templates.find(item=>item.id===id);
+  if(!template)throw Error('This saved workout is no longer available.');
+  const [issue]=templateIssues(template,data.profile);
+  if(issue)throw Error(issue);
+  startWorkout(clone(template));
+ }
  panel.addEventListener('click',async event=>{
   const button=event.target.closest('[data-template-action]');if(!button)return;
   const id=button.closest('[data-template-id]').dataset.templateId,data=getData(),templates=normalizeTemplates(data.templates),template=templates.find(item=>item.id===id);if(!template)return;
   const action=button.dataset.templateAction;
   if(action==='edit'){open(template);return;}
-  if(action==='start'){const issues=templateIssues(template,data.profile);if(issues.length){toast(issues[0]);render();return;}startWorkout(clone(template));return;}
+  if(action==='start'){try{start(id);}catch(error){toast(error.message);render();}return;}
   if(action==='delete'&&!confirm('Delete "'+template.name+'" from your workouts? Completed logs will be kept.'))return;
   if(action==='duplicate'&&templates.length>=TEMPLATE_LIMITS.workouts){toast('Your library can hold 100 workouts. Delete one before adding another.');return;}
   try{
@@ -119,5 +126,5 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
   try{await saveData({...data,templates});if(token!==revision)return;dialog.close();render();toast('Workout saved.');}catch(caught){if(token===revision)error.textContent=caught.message||'Could not save this workout.';}finally{submit?.removeAttribute('disabled');}
  };
  function reset(){revision++;returnFocus=null;if(dialog.open)dialog.close();draft=[];editingId=null;$('#workoutTemplateForm').reset();$('#workoutTemplateEntries').innerHTML='';$('#workoutTemplateError').textContent='';}
- return {render,reset};
+ return {render,reset,start};
 }

@@ -16,7 +16,7 @@ const setSummary=session=>{const sets=sessionSets(session);return `${sets.length
 export function installWorkouts(ctx){
  const {state,read,write,toast}=ctx;
  const workspace=$('#workoutWorkspace');
- if(!workspace)return {render:()=>{}};
+ if(!workspace)return {render:()=>{},quickAddActions:()=>[]};
  const key=()=>`hearth-workouts-${state.homeAccount||'device'}`;
  const current=()=>{const stored=read(key(),{});return {profile:normalizeProfile(stored?.profile),sessions:normalizeSessions(stored?.sessions),templates:normalizeTemplates(stored?.templates)};};
  const persist=(next,part)=>{
@@ -376,7 +376,17 @@ export function installWorkouts(ctx){
  $('#workoutDelete').onclick=()=>{if(!editingId||editorAccount!==key()||!confirm('Delete this workout log?'))return;try{const data=current();checkSessionOriginal(data);data.sessions=data.sessions.filter(session=>session.id!==editingId);persist(data,'sessions');dialog.close();toast('Workout log deleted. Your schedule has changed.');}catch(error){$('#workoutSessionError').textContent=error.message;}};
 
  function openNext(){render();showSection('plan');if(!savedProfile()){profileCard.querySelector('h2').focus();return;}const data=current(),today=dayKey(new Date()),next=recommendSchedule(data.profile,data.sessions,today).find(day=>day.type==='planned');openSession(next?.date||today,null,!!next);}
+ function quickAddActions(){
+  const account=key();
+  return current().templates.map(({id,name,entries})=>({
+   type:'workout',title:name,detail:entries.length+(entries.length===1?' exercise':' exercises'),
+   select:()=>{
+    if(account!==key())throw Error('Your account changed. Open Quick Add again.');
+    templateLibrary.start(id);
+   }
+  }));
+ }
  templateLibrary=installWorkoutTemplates({workspace,getData:current,saveData:data=>persist(data,'templates'),startWorkout:template=>openSession(dayKey(new Date()),null,false,template),toast});
  $('#workoutLibraryPanel').setAttribute('role','tabpanel');$('#workoutLibraryPanel').setAttribute('aria-labelledby','workoutLibraryTab');
- return {render,openNext,selectView:view=>showSection(['history','library'].includes(view)?view:'plan')};
+ return {render,openNext,quickAddActions,selectView:view=>showSection(['history','library'].includes(view)?view:'plan')};
 }

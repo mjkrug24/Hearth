@@ -23,12 +23,47 @@ export function shoppingPreview(meals,recipes,pantry,groceries){
  });
 }
 // Pool demand across uncooked plans so pantry stock is only counted once.
+const uncookedPlans=(meals,recipes)=>meals.filter(meal=>!meal.done&&recipeFor(meal,recipes));
+export function plannedGroceryAmount(item){
+ const amount=Number(item.planAmount),total=Number(item.amount);
+ return Number.isFinite(amount)&&amount>0&&amount<=total?quantity(amount):0;
+}
 export function plannedShoppingChanges(meals,recipes,pantry,groceries){
- const planned=meals.filter(meal=>!meal.done&&recipeFor(meal,recipes));
+ const planned=uncookedPlans(meals,recipes);
  return shoppingPreview(planned,recipes,pantry,groceries).filter(row=>row.amount>0).map(row=>{
   const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row));
-  return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,unit:row.unit,amount:quantity((existing?.amount||0)+row.amount),done:false,aisle:existing?.aisle||aisleFor(row.name)}};
+  return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,unit:row.unit,
+   amount:quantity((Number(existing?.amount)||0)+row.amount),planAmount:quantity((existing?plannedGroceryAmount(existing):0)+row.amount),
+   done:false,aisle:existing?.aisle||aisleFor(row.name)}};
  });
+}
+export function plannedGrocerySources(meals,recipes){
+ const sources=new Map();
+ for(const meal of uncookedPlans(meals,recipes)){
+  for(const portion of recipeFor(meal,recipes).portions){
+   const key=foodKey(portion);
+   if(!sources.has(key))sources.set(key,new Set());
+   sources.get(key).add(meal.name);
+  }
+ }
+ return sources;
+}
+export function shoppingReductions(meals,recipes,pantry,groceries){
+ const needed=new Map(shoppingPreview(uncookedPlans(meals,recipes),recipes,pantry,[]).map(row=>[foodKey(row),row.amount]));
+ const surplus=new Map();
+ for(const item of groceries){
+  const key=foodKey(item);
+  surplus.set(key,(surplus.get(key)??-(needed.get(key)||0))+(Number(item.amount)||0));
+ }
+ const reductions=[];
+ for(const item of groceries){
+  if(item.done)continue;
+  const key=foodKey(item),amount=Math.min(plannedGroceryAmount(item),quantity(surplus.get(key)||0));
+  if(amount<=0)continue;
+  reductions.push({item,amount});
+  surplus.set(key,surplus.get(key)-amount);
+ }
+ return reductions;
 }
 export function cookingPreview(meal,recipes,pantry){
  const r=recipeFor(meal,recipes);if(!r)throw Error('Choose a replacement recipe before cooking this meal.');

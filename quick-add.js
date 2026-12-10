@@ -1,4 +1,11 @@
 import {dateKey,addDays,escapeHTML as esc} from './calendar-model.js';
+
+const savedTypes={recipe:'Open recipe',food:'Log food again',workout:'Start workout'};
+const placeholder={
+ groceries:'Milk, 2 cartons',tasks:'Take out recycling tomorrow',event:'Dinner Friday at 19:00',
+ recipe:'Search recipes',food:'Search recently logged foods',workout:'Search saved workouts'
+};
+
 export function parseQuickAdd(text,type,now=new Date()){
  let name=text.trim(),due='',time='';
  if(type==='groceries'){const m=name.match(/^(.+?),\s*(\d+(?:\.\d+)?)\s*(.*)$/);return {name:m?m[1].trim():name,amount:m?Number(m[2]):1,unit:m?.[3]||'each'};}
@@ -7,13 +14,152 @@ export function parseQuickAdd(text,type,now=new Date()){
  if(type==='event')name=name.replace(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i,(whole,h,m,period)=>{h=Number(h);if(h>23||Number(m||0)>59||period&&(h<1||h>12))return whole;if(period)h=h%12+(period.toLowerCase()==='pm'?12:0);time=String(h).padStart(2,'0')+':'+(m||'00');return '';});
  return {name:name.replace(/\s+/g,' ').trim(),due,time};
 }
-export function installQuickAdd({homeChange,homeItems,openEvent,toast}){
- document.body.insertAdjacentHTML('beforeend',`<dialog id="quickDialog" aria-labelledby="quickTitle"><form id="quickForm"><div class="dialog-heading"><h2 id="quickTitle">Quick Add</h2><button type="button" class="icon" data-close aria-label="Close Quick Add">×</button></div><label>Add to<select id="quickType"><option value="groceries">Shopping</option><option value="tasks">Tasks</option><option value="event">Calendar</option></select></label><label>What do you need?<input id="quickText" maxlength="500" placeholder="Milk, 2 cartons" list="quickRecent" required></label><datalist id="quickRecent"></datalist><button type="button" class="button" id="quickReview">Review details</button><section id="quickFields" class="hidden"><h3>Check before saving</h3><label>Name<input id="quickName" maxlength="200"></label><div id="quickQuantity" class="form-grid"><label>Quantity<input id="quickAmount" type="number" min="0.01" max="100000" step="any"></label><label>Unit<input id="quickUnit" maxlength="40"></label></div><label id="quickDueLabel">Date<input id="quickDue" type="date"></label><label id="quickTimeLabel">Time (24-hour)<input id="quickTime" type="time"></label><p id="quickHint" class="muted"></p><button class="primary" id="quickSave">Save</button></section><p id="quickError" class="error" role="alert"></p></form></dialog>`);
- const $=s=>document.querySelector(s);let reviewed=false;
+
+export function installQuickAdd({homeChange,homeItems,openEvent,toast,getActions=()=>[],getScope=()=>null}){
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="quickDialog" aria-labelledby="quickTitle">
+  <form id="quickForm">
+   <div class="dialog-heading"><h2 id="quickTitle">Quick Add</h2><button type="button" class="icon" data-close aria-label="Close Quick Add">&times;</button></div>
+   <label>Add or find<select id="quickType"><option value="groceries">Shopping</option><option value="tasks">Tasks</option><option value="event">Calendar</option><option value="recipe">Recipe</option><option value="food">Recent food</option><option value="workout">Saved workout</option></select></label>
+   <label>What do you need?<input id="quickText" maxlength="500" placeholder="Milk, 2 cartons" list="quickRecent" required></label>
+   <datalist id="quickRecent"></datalist>
+   <button type="button" class="button" id="quickReview">Review details</button>
+   <section id="quickFields" class="hidden" aria-labelledby="quickFieldsTitle">
+    <h3 id="quickFieldsTitle">Check before saving</h3><label>Name<input id="quickName" maxlength="200"></label>
+    <div id="quickQuantity" class="form-grid"><label>Quantity<input id="quickAmount" type="number" min="0.01" max="100000" step="any"></label><label>Unit<input id="quickUnit" maxlength="40"></label></div>
+    <label id="quickDueLabel">Date<input id="quickDue" type="date"></label><label id="quickTimeLabel">Time (24-hour)<input id="quickTime" type="time"></label>
+    <p id="quickHint" class="muted"></p><button class="primary" id="quickSave">Save</button>
+   </section>
+   <section id="quickMatches" class="hidden" aria-labelledby="quickMatchesTitle">
+    <h3 id="quickMatchesTitle">Saved results</h3><p id="quickMatchStatus" class="muted" role="status"></p><ul id="quickResultList"></ul>
+   </section>
+   <p id="quickError" class="error" role="alert"></p>
+  </form>
+ </dialog>`);
+ const $=selector=>document.querySelector(selector);
+ const dialog=$('#quickDialog'),form=$('#quickForm'),type=$('#quickType'),text=$('#quickText'),fields=$('#quickFields');
+ const review=$('#quickReview'),save=$('#quickSave'),recent=$('#quickRecent'),error=$('#quickError');
+ const matches=$('#quickMatches'),resultList=$('#quickResultList'),matchStatus=$('#quickMatchStatus');
+ let reviewed=false,scope=null,results=[];
+
+ function scopeIsCurrent(){
+  if(dialog.open&&scope===getScope())return true;
+  if(dialog.open){dialog.close();toast('Your account changed. Open Quick Add again.');}
+  return false;
+ }
+
+ function clearResults(){
+  results=[];
+  resultList.replaceChildren();
+  matchStatus.textContent='';
+  matches.classList.add('hidden');
+ }
+
+ function renderResults(){
+  const query=text.value.trim().toLowerCase(),saved=savedTypes[type.value];
+  if(!dialog.open||scope!==getScope()||(!saved&&!query)){clearResults();return;}
+  const words=query.split(/\s+/);
+  results=getActions().flatMap(action=>{
+   if(!savedTypes[action.type]||(saved&&action.type!==type.value))return [];
+   const title=action.title.toLowerCase();
+   const haystack=`${title} ${action.detail||''} ${savedTypes[action.type]}`.toLowerCase();
+   if(query&&!words.every(word=>haystack.includes(word)))return [];
+   return [{action,rank:title===query?0:title.startsWith(query)?1:2}];
+  }).sort((a,b)=>a.rank-b.rank).slice(0,8).map(({action})=>action);
+  resultList.innerHTML=results.map((action,index)=>`<li><button type="button" class="button quick-result" data-quick-result="${index}">
+   <strong>${esc(action.title)}</strong><small>${esc(savedTypes[action.type])}${action.detail?' &middot; '+esc(action.detail):''}</small></button></li>`).join('');
+  matchStatus.textContent=results.length?'':query?'No matching saved items.':'Nothing saved in this category yet.';
+  matches.classList.toggle('hidden',!results.length&&!saved);
+ }
+
+ function resetView(){
+  reviewed=false;
+  fields.classList.add('hidden');
+  error.textContent='';
+  text.placeholder=placeholder[type.value];
+  text.required=!savedTypes[type.value];
+  if(type.value==='groceries')text.setAttribute('list','quickRecent');else text.removeAttribute('list');
+  review.classList.toggle('hidden',!!savedTypes[type.value]);
+  renderResults();
+ }
+
  $('#pbAccountBtn').insertAdjacentHTML('beforebegin','<button class="button" id="quickAddBtn" aria-label="Quick Add">+ Add</button>');
- $('#quickAddBtn').onclick=()=>{$('#quickRecent').innerHTML=[...new Set(homeItems('groceries').map(i=>i.name))].slice(-20).map(n=>`<option value="${esc(n)}"></option>`).join('');$('#quickDialog').showModal();$('#quickText').focus();};
- const reset=()=>{reviewed=false;$('#quickFields').classList.add('hidden');$('#quickError').textContent='';$('#quickText').placeholder=({groceries:'Milk, 2 cartons',tasks:'Take out recycling tomorrow',event:'Dinner Friday at 19:00'})[$('#quickType').value];};
- $('#quickText').oninput=reset;$('#quickType').onchange=reset;
- $('#quickReview').onclick=()=>{const type=$('#quickType').value,p=parseQuickAdd($('#quickText').value,type);if(!p.name)return $('#quickError').textContent='Enter a name first.';reviewed=true;$('#quickFields').classList.remove('hidden');$('#quickName').value=p.name;$('#quickAmount').value=p.amount||1;$('#quickUnit').value=p.unit||'each';$('#quickDue').value=p.due||'';$('#quickTime').value=p.time||'';$('#quickQuantity').classList.toggle('hidden',type!=='groceries');$('#quickDueLabel').classList.toggle('hidden',type==='groceries');$('#quickTimeLabel').classList.toggle('hidden',type!=='event');$('#quickHint').textContent=type==='event'?'Check the date and 24-hour time. Next, choose the calendar and end time.':'';$('#quickSave').textContent=type==='event'?'Continue to event':'Save';$('#quickName').focus();};
- $('#quickForm').onsubmit=async e=>{e.preventDefault();if(!reviewed){$('#quickReview').click();return;}const type=$('#quickType').value,name=$('#quickName').value.trim(),due=$('#quickDue').value;$('#quickSave').disabled=true;try{if(!name)throw Error('Enter a name.');if(type==='event'){if(!due||!$('#quickTime').value)throw Error('Choose a date and time.');$('#quickDialog').close();openEvent(null,due,$('#quickTime').value);$('#eventTitle').value=name;return;}const item={id:crypto.randomUUID(),name,done:false};if(type==='groceries'){item.amount=Number($('#quickAmount').value);item.unit=$('#quickUnit').value.trim();if(!(item.amount>0)||!item.unit)throw Error('Check the quantity and unit.');}else Object.assign(item,{due,repeat:'none',priority:'normal'});await homeChange(type,item);$('#quickDialog').close();$('#quickForm').reset();reset();toast('Added to '+(type==='groceries'?'shopping':'tasks'));}catch(err){$('#quickError').textContent=err.message;}finally{$('#quickSave').disabled=false;}};
+ const trigger=$('#quickAddBtn');
+ trigger.onclick=()=>{
+  scope=getScope();
+  recent.innerHTML=[...new Set(homeItems('groceries').map(item=>item.name))].slice(-20).map(name=>`<option value="${esc(name)}"></option>`).join('');
+  dialog.showModal();
+  resetView();
+  text.focus();
+ };
+ dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  scope=null;
+  form.reset();
+  recent.replaceChildren();
+  resetView();
+ });
+ text.oninput=resetView;
+ type.onchange=resetView;
+ resultList.onclick=event=>{
+  const button=event.target.closest('[data-quick-result]');
+  if(!button||!scopeIsCurrent())return;
+  const action=results[Number(button.dataset.quickResult)];
+  if(!action)return;
+  dialog.close();
+  trigger.focus();
+  try{action.select();}
+  catch(caught){
+   if(scope!==getScope()){toast('Your account changed. Open Quick Add again.');return;}
+   dialog.showModal();
+   renderResults();
+   error.textContent=caught.message;
+   text.focus();
+  }
+ };
+
+ review.onclick=()=>{
+  if(!scopeIsCurrent())return;
+  const mode=type.value,parsed=parseQuickAdd(text.value,mode);
+  if(!parsed.name){error.textContent='Enter a name first.';return;}
+  reviewed=true;
+  fields.classList.remove('hidden');
+  clearResults();
+  $('#quickName').value=parsed.name;
+  $('#quickAmount').value=parsed.amount||1;
+  $('#quickUnit').value=parsed.unit||'each';
+  $('#quickDue').value=parsed.due||'';
+  $('#quickTime').value=parsed.time||'';
+  $('#quickQuantity').classList.toggle('hidden',mode!=='groceries');
+  $('#quickDueLabel').classList.toggle('hidden',mode==='groceries');
+  $('#quickTimeLabel').classList.toggle('hidden',mode!=='event');
+  $('#quickHint').textContent=mode==='event'?'Check the date and 24-hour time. Next, choose the calendar and end time.':'';
+  save.textContent=mode==='event'?'Continue to event':'Save';
+  $('#quickName').focus();
+ };
+
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  if(!scopeIsCurrent())return;
+  const mode=type.value;
+  if(savedTypes[mode]){resultList.querySelector('button')?.focus();return;}
+  if(!reviewed){review.click();return;}
+  const name=$('#quickName').value.trim(),due=$('#quickDue').value;
+  save.disabled=true;
+  try{
+   if(!name)throw Error('Enter a name.');
+   if(mode==='event'){
+    if(!due||!$('#quickTime').value)throw Error('Choose a date and time.');
+    dialog.close();openEvent(null,due,$('#quickTime').value);$('#eventTitle').value=name;return;
+   }
+   const item={id:crypto.randomUUID(),name,done:false};
+   if(mode==='groceries'){
+    item.amount=Number($('#quickAmount').value);
+    item.unit=$('#quickUnit').value.trim();
+    if(!(item.amount>0)||!item.unit)throw Error('Check the quantity and unit.');
+   }else Object.assign(item,{due,repeat:'none',priority:'normal'});
+   await homeChange(mode,item);
+   if(scope===getScope()&&dialog.open){dialog.close();toast('Added to '+(mode==='groceries'?'shopping':'tasks'));}
+  }catch(caught){if(dialog.open&&scope===getScope())error.textContent=caught.message;}
+  finally{save.disabled=false;}
+ };
 }
