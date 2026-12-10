@@ -1,6 +1,6 @@
 # Hearth
 
-Calendar and household workspace with a warm cream/forest-green theme and coordinated dark mode. Uses Google Calendar directly and PocketBase for real-time cross-device sync of tasks, chores, groceries, pantry, meals, recipes, and user settings. No AI service is used.
+Calendar and household workspace with a warm cream/forest-green theme and coordinated dark mode. Uses Google Calendar directly and supports hosted Supabase or PocketBase for cross-device sync. See [Move Hearth to hosted Supabase](supabase/SETUP.md) for the preview, import, and cutover steps. No AI service is used.
 
 ## Run and verify
 
@@ -57,16 +57,16 @@ Google API references: [event pagination](https://developers.google.com/workspac
 
 ## Hearth accounts and household storage
 
-Hearth uses PocketBase 0.40.4 for household data and personal preferences. Google Calendar is an independent connected service: changing Google accounts does not change your household. Navigation stays local to each device.
+Hearth can use hosted Supabase or PocketBase 0.40.4 for household data and personal preferences. Google Calendar connects separately from the Hearth account. Navigation stays local to each device.
 
 - Sign in from the Hearth account button. In Settings, the owner can create a one-use invitation code valid for 24 hours. No invitation email is sent. Joining brings your personal lists into the destination household; moving from an already shared household requires an administrator.
-- Password recovery uses PocketBase's email flow. Configure SMTP and its password-reset template before offering recovery.
+- Hosted Hearth defaults to Google sign-in for the Hearth account. Enable email authentication after configuring email delivery. PocketBase accounts use the PocketBase sign-in and password recovery flows.
 - Reads require household membership. Direct collection writes are locked; authenticated hooks validate and transact changes. Personal events and settings remain owner-only.
 - Persistent operation IDs and database receipts make lost responses safe to retry. Concurrent changes reject the entire operation with a refresh-and-review message.
 - Queues and caches are separated by server URL and user ID. Sign-out retains pending edits and restores separate device lists. Changing server URLs clears authentication.
 - **Sync details** shows pending household operations and personal settings separately. Retry the first pending operation or retry personal settings. You can undo an unsent operation or discard a rejected conflict along with changes to the same collection that depend on it. Unconfirmed operations keep their original ID so a retry can recover the result without applying the change twice.
 - Personal sync merges independent food logs, workout sessions, routines, and preferences across devices. If two devices change the same entry or setting, **Sync details** shows both versions. The choice applies to the listed conflicts, and separate edits are merged. Unconfirmed saves retain their original operation ID through a reload.
-- Update the PocketBase hooks and reload Hearth on each device to enable these version checks. Existing PocketBase records work with the updated hooks. Clients or servers using the older settings protocol still allow a later full settings save to overwrite earlier changes.
+- The hosted Supabase schema includes these version checks. For PocketBase, install the updated hooks and reload Hearth on each device. Clients or servers using the older settings protocol still allow a later full settings save to overwrite earlier changes.
 - Device lists stay local until **Import device lists** is selected. Matching IDs are skipped. Meals offers a recipe-only import. Local calendar events are not included in list import.
 - Empty remote lists replace cached lists. Real-time notifications trigger snapshot refreshes, with foreground polling as a fallback.
 

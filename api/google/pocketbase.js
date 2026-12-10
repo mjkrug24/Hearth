@@ -11,6 +11,7 @@ export function derivePocketBasePassword(email, secret){
 export default async function handler(req, res){
   try{
     guard(req, res);
+    if(process.env.HEARTH_BACKEND==='supabase')return json(res,410,{error:'Sign in through the Hearth account screen.'});
     if(req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
     const token = tokens(req);
     if(!token && !req.googleAccess) throw failure('Please sign in with Google.', 401);

@@ -1,4 +1,10 @@
 .env
+.env.local
+.env.*.local
+.vercel/
+.hearth-migration/
+supabase/.temp/
+supabase/.branches/
 .hearth-calendar-data.json
 node_modules/
 public/

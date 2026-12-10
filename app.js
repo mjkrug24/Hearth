@@ -8,7 +8,12 @@ import {recipes,mealGroups,normalizeCustomRecipe} from './recipes.js';
 import {ingredientUnits,macroNames,normalizeIngredientNutrition,normalizeMacros,nutritionDescription,recipeIngredientNutrition} from './nutrition.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
-import {pb} from './pocketbase.js';
+import {pb as pocketbase} from './pocketbase.js';
+import {loadAccountBackend} from './account-backend.js';
+const {provider,client:pb,emailAuth=false}=await loadAccountBackend(pocketbase);
+const hosted=provider!=='pocketbase';
+const guestMode=()=>!!(localStorage.getItem('hearth-guest')||sessionStorage.getItem('hearth-guest'));
+let hostedRecovery=false;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
 const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{toast('Device storage is full or unavailable.');return false;}};
@@ -155,7 +160,7 @@ async function loadPocketBaseData(){
    if(store.data.queue[0]?.status!=='failed')await householdUI.migrateShared();
   }catch(error){
    if(store!==householdStore||!store.current)return;
-   state.homeSyncError=error.status===404?'Install the Hearth household migration and hooks on your server.':error.message;
+   state.homeSyncError=error.status===404?(hosted?'Apply the Hearth database migrations to your Supabase project.':'Install the Hearth household migration and hooks on your server.'):error.message;
    renderHome();
   }
   renderSyncDetails();
@@ -177,7 +182,7 @@ const householdBatch=(label,changes,expected=null)=>saveHouseholdChange('items',
 async function uploadDeviceDataToPocketBase(){if(!householdStore)throw Error('Sign in first.');await loadPocketBaseData();const local=read('hearth-home',{}),existing=householdStore.view('items');const changes=kinds.flatMap(k=>(local[k]||[]).filter(i=>!existing.some(x=>x.id===i.id)).map(i=>({item:{...i,kind:k,assignedTo:state.members.includes(i.assignedTo)?i.assignedTo:'',rotation:(i.rotation||[]).filter(m=>state.members.includes(m))}})));for(let i=0;i<changes.length;i+=200)await householdBatch('Import device data',changes.slice(i,i+200));toast(changes.length?'Device lists imported; matching IDs were kept.':'These device lists are already imported.');}
 
 function updatePocketBaseUI(){
- const isAuth=pb.isAuthenticated();
+ const isAuth=pb.isAuthenticated()&&!hostedRecovery;
  if(!isAuth&&$('#inviteCodePanel'))resetInvitation();
  if($('#householdMembers')){$('#householdName').textContent=householdStore?.data.household?.name||'Connecting to your household…';$('#householdMembers').innerHTML=(householdStore?.data.members||[]).map(m=>'<li>'+esc(m.email)+'</li>').join('');$('#createInvite').classList.toggle('hidden',householdStore?.data.household?.owner!==pb.user()?.id);}
  const accountText=$('#pbAccountText'),accountBtn=$('#pbAccountBtn');
@@ -194,7 +199,7 @@ function updatePocketBaseUI(){
  if(accountBtn){
   const hasAccount=isAuth||(state.connected&&state.account&&state.account!=='device');
   accountBtn.classList.toggle('connected',hasAccount);
-  accountBtn.title=isAuth?`Signed in as ${pb.user()?.email||'PocketBase'}`:state.connected?`Signed in with Google as ${state.account}`:'Sign in to Hearth';
+  accountBtn.title=isAuth?`Signed in as ${pb.user()?.email||'Hearth user'}`:state.connected?`Google Calendar connected as ${state.account}`:'Sign in to Hearth';
  }
  const disconnected=$('#pbDisconnectedState'),connected=$('#pbConnectedState');
  if(!disconnected||!connected)return;
@@ -202,8 +207,8 @@ function updatePocketBaseUI(){
  connected.classList.toggle('hidden',!isAuth);
  if(isAuth){
   const user=pb.user();
-  $('#pbUserEmail').textContent=user?.email||'Connected to PocketBase';
-  $('#pbServerUrl').textContent=pb.getUrl();
+  $('#pbUserEmail').textContent=user?.email||'Signed in to Hearth';
+  $('#pbServerUrl').textContent=hosted?'Hosted Hearth sync':pb.getUrl();
  }else{
   $('#pbUrlInput').value=pb.getUrl();
  }
@@ -226,7 +231,21 @@ async function sync(){
   finally{if(sequence===syncSequence){state.loading=false;$('#connectBtn').disabled=false;}}
 }
 async function initConnection(){
-  try{const s=await api('/api/google/status');if(state.account!==(s.account||'device')){$$('dialog[open]').forEach(d=>d.close());}state.connected=s.connected;state.configured=s.configured;state.verified=!!s.connected;state.account=s.account||'device';state.partner=s.partner||null;state.householdConfigured=s.householdConfigured;$('#connectBtn').textContent=s.connected?'Sync now':'Connect Google';$('#syncStatus').textContent=s.connected?'Connected':s.configured?'Sign in to see your calendars':'Google connection needs setup';if(s.connected){localStorage.setItem('hearth-google-authed','1');hideAuthOverlay();state.events=[];await sync();await flushQueue();}else{localStorage.removeItem('hearth-google-authed');if(!pb.isAuthenticated()&&!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')){showAuthOverlay();}}}
+  try{
+   const s=await api('/api/google/status');
+   if(state.account!==(s.account||'device'))$$('dialog[open]:not(#hostedRecoveryDialog)').forEach(dialog=>dialog.close());
+   state.connected=s.connected;state.configured=s.configured;state.verified=!!s.connected;state.account=s.account||'device';state.partner=s.partner||null;state.householdConfigured=s.householdConfigured;
+   $('#connectBtn').textContent=s.connected?'Sync now':'Connect Google';
+   $('#syncStatus').textContent=s.connected?'Connected':s.configured?'Sign in to see your calendars':'Google connection needs setup';
+   if(s.connected){
+    localStorage.setItem('hearth-google-authed','1');
+    if(!hosted||pb.isAuthenticated()||guestMode())hideAuthOverlay();
+    state.events=[];await sync();await flushQueue();
+   }else{
+    localStorage.removeItem('hearth-google-authed');
+    if(!pb.isAuthenticated()&&!guestMode()&&$('#authOverlay').classList.contains('hidden'))showAuthOverlay();
+   }
+  }
   catch{const cached=read('hearth-account-cache',null);if(cached){Object.assign(state,{account:cached.account,calendars:colorizeCalendars(cached.calendars),events:[...cached.events.filter(e=>e.googleCalendarId),...state.localEvents],connected:true,partner:cached.partner,verified:false});$('#syncStatus').textContent='Offline · cached calendars';$('#connectBtn').textContent='Retry sync';}else $('#syncStatus').textContent='Offline · local calendar';}
   updatePocketBaseUI();await loadHome();render();
 }
@@ -316,7 +335,7 @@ function openAccount(){
  $('#accountDialog').showModal();
 }
 function restoreDeviceHome(){state.home=read('hearth-home',{tasks:[],groceries:[],pantry:[],meals:[]});for(const kind of kinds)state.home[kind]=(state.home[kind]||[]).map(item=>({...item,id:item.id||crypto.randomUUID(),kind}));}
-async function loadHome(){if(pb.isAuthenticated())await loadPocketBaseData();else{state.homeReady=true;renderHome();}}
+async function loadHome(){if(pb.isAuthenticated()&&!hostedRecovery)await loadPocketBaseData();else{state.homeReady=true;renderHome();}}
 function homeItems(kind){let home=state.home;if(!state.shared)for(const op of outbox.forAccount('device')){if(op.status==='failed')break;if(op.type==='batch')home=applyChanges(home,op.changes);if(op.type==='home')home=applyChanges(home,[{item:{...op.item,pending:true},remove:op.action==='delete'}]);}return home[kind]||[];}
 function renderHome(){householdUI.render();}
 async function homeChange(kind,item,remove=false){
@@ -370,7 +389,7 @@ $('#accountBtn').onclick=openAccount;
 $('#menuBtn').onclick=()=>document.body.classList.toggle(matchMedia('(max-width:700px)').matches?'sidebar-open':'sidebar-closed');
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='t')$('#todayBtn').click();if(e.key.toLowerCase()==='c')openEvent();});
 setInterval(()=>{if(!document.hidden&&state.connected&&!state.loading&&!state.mutating&&!$('dialog[open]'))sync();},60000);
-setInterval(()=>{if(!document.hidden&&state.app!=='calendar'&&state.shared)loadHome();},15000);
+setInterval(()=>{if(!document.hidden&&(hosted||state.app!=='calendar')&&state.shared)loadHome();},15000);
 $('#itemForm').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('.primary');button.disabled=true;try{const item={...editingItem,name:$('#itemName').value.trim(),due:$('#itemDue').value,quantity:$('#itemQuantity').value,assignedTo:$('#itemAssignee').value,priority:$('#itemPriority').value,repeat:$('#itemRepeat').value,amount:Number($('#itemAmount').value)||0,unit:$('#itemUnit').value,...householdUI.itemFields()};if(item.kind==='tasks'&&item.repeat!=='none'&&!item.due)throw Error('Add a due date for a recurring chore.');if(item.kind==='tasks'&&item.due!==editingItem.due)item.scheduledDue=editingItem.scheduledDue||editingItem.due;if(item.repeat!==editingItem.repeat){item.scheduledDue=item.due;item.seriesAnchor=item.due;}await homeChange(item.kind,item);$('#itemDialog').close();}catch(error){$('#itemError').textContent=error.message;}finally{button.disabled=false;}};
 
 const oauthResult=new URLSearchParams(location.search).get('sync');if(oauthResult){history.replaceState({},'',location.pathname);if(oauthResult==='connected'){localStorage.setItem('hearth-google-authed','1');hideAuthOverlay();toast('Connected Google account and calendar');}else toast('Google connection: '+oauthResult.replaceAll('-',' '));}
@@ -733,27 +752,32 @@ async function loadSharing(){
  }catch(error){$('#shareError').textContent=error.message;houseList.innerHTML='<p class="error">Could not load sharing status.</p>';}
 }
 
+async function finishHearthSignIn(){
+ localStorage.removeItem('hearth-guest');sessionStorage.removeItem('hearth-guest');
+ hideAuthOverlay();updatePocketBaseUI();setupPocketBaseSubscriptions();await loadPocketBaseData();
+}
+function loginError(error){
+ const message=error?.message||'';
+ if(!/Failed to fetch|NetworkError/.test(message))return message||'Authentication failed. Try again.';
+ return hosted?'Could not reach hosted Hearth. Check your connection and try again.':'Could not reach server. Verify your PocketBase URL (e.g. https://ebook.krugcloud.com).';
+}
+
 $('#pbSignInBtn').onclick=async()=>{
  const url=$('#pbUrlInput').value.trim();
  const email=$('#pbEmailInput').value.trim();
  const password=$('#pbPasswordInput').value;
  $('#pbError').textContent='';
- if(!url)return $('#pbError').textContent='Please enter your PocketBase server URL.';
+ if(!hosted&&!url)return $('#pbError').textContent='Please enter your PocketBase server URL.';
  if(!email||!password)return $('#pbError').textContent='Please enter your email and password.';
  $('#pbSignInBtn').disabled=true;
  try{
-  pb.setUrl(url);
+  if(!hosted)pb.setUrl(url);
   await pb.login(email,password);
   $('#pbPasswordInput').value='';
-  updatePocketBaseUI();
-  setupPocketBaseSubscriptions();
-  await loadPocketBaseData();
+  await finishHearthSignIn();
   toast('Signed in to Hearth');
  }catch(err){
-  const msg=err?.message||'';
-  $('#pbError').textContent=(msg.includes('Failed to fetch')||msg.includes('NetworkError'))
-    ?'Could not reach server. Verify your PocketBase URL (e.g. https://ebook.krugcloud.com).'
-    :(msg||'Failed to sign in to PocketBase.');
+  $('#pbError').textContent=loginError(err);
  }finally{$('#pbSignInBtn').disabled=false;}
 };
 
@@ -762,23 +786,19 @@ $('#pbSignUpBtn').onclick=async()=>{
  const email=$('#pbEmailInput').value.trim();
  const password=$('#pbPasswordInput').value;
  $('#pbError').textContent='';
- if(!url)return $('#pbError').textContent='Please enter your PocketBase server URL.';
+ if(!hosted&&!url)return $('#pbError').textContent='Please enter your PocketBase server URL.';
  if(!email||!password)return $('#pbError').textContent='Please enter an email and password to create an account.';
  if(password.length<8)return $('#pbError').textContent='Password must be at least 8 characters.';
  $('#pbSignUpBtn').disabled=true;
  try{
-  pb.setUrl(url);
-  await pb.register(email,password);
+  if(!hosted)pb.setUrl(url);
+  const result=await pb.register(email,password);
   $('#pbPasswordInput').value='';
-  updatePocketBaseUI();
-  setupPocketBaseSubscriptions();
-  await loadPocketBaseData();
+  if(result?.confirmationRequired){$('#pbError').textContent='Check your email and open the confirmation link in this browser.';return;}
+  await finishHearthSignIn();
   toast('Hearth account created');
  }catch(err){
-  const msg=err?.message||'';
-  $('#pbError').textContent=(msg.includes('Failed to fetch')||msg.includes('NetworkError'))
-    ?'Could not reach server. Verify your PocketBase URL (e.g. https://ebook.krugcloud.com).'
-    :(msg||'Failed to register with PocketBase.');
+  $('#pbError').textContent=loginError(err);
  }finally{$('#pbSignUpBtn').disabled=false;}
 };
 
@@ -794,7 +814,7 @@ $('#pbDisconnectBtn').onclick=()=>{
 $('#pbUploadDataBtn').onclick=async()=>{
  $('#pbUploadDataBtn').disabled=true;
  try{
-  toast('Uploading device data to PocketBase…');
+  toast('Importing device lists…');
   await uploadDeviceDataToPocketBase();
   toast('Device lists imported or queued for sync');
  }catch(err){
@@ -814,7 +834,10 @@ function showAuthOverlay(){
  if(errorText)errorText.textContent='';
  if(urlInput)urlInput.value=pb.getUrl();
  setAuthMode('signin');
- requestAnimationFrame(()=>emailInput?.focus());
+ requestAnimationFrame(()=>{
+  const input=hosted&&!emailAuth?$('#authGoogleBtn:not(.hidden)')||$('#authGuestBtn'):emailInput;
+  input?.focus();
+ });
 }
 
 function hideAuthOverlay(){
@@ -832,7 +855,7 @@ function setAuthMode(mode){
   if(toggle)toggle.textContent='Already have an account? Sign in';
  }else{
   if(title)title.textContent='Sign in to continue';
-  if(sub)sub.textContent='Use your account to sync your calendar, meals, recipes, and lists across all your devices.';
+  if(sub)sub.textContent=hosted?'Sign in to sync your Hearth data across devices.':'Use your account to sync your calendar, meals, recipes, and lists across all your devices.';
   if(submit)submit.textContent='Sign In';
   if(toggle)toggle.textContent='Need an account? Create one';
  }
@@ -853,7 +876,29 @@ if(authGuestBtn)authGuestBtn.onclick=()=>{
 };
 
 const authGoogleBtn=$('#authGoogleBtn');
-if(authGoogleBtn)authGoogleBtn.onclick=()=>location.assign('/auth/google');
+async function signInWithHostedGoogle(button,errorField){
+ button.disabled=true;errorField.textContent='';
+ try{await pb.startGoogle();}catch(error){errorField.textContent=loginError(error);button.disabled=false;}
+}
+if(authGoogleBtn)authGoogleBtn.onclick=()=>{
+ if(hosted)return signInWithHostedGoogle(authGoogleBtn,$('#authError'));
+ location.assign('/auth/google');
+};
+if(hosted){
+ $('.auth-advanced').classList.add('hidden');$('#pbDisconnectedState details').classList.add('hidden');
+ $('#pbDisconnectedState > p.muted').textContent='Sign in to sync with your household. Connect Google Calendar separately below.';
+ if(provider==='supabase'){
+  $('#pbDisconnectedState').insertAdjacentHTML('afterbegin','<button type="button" class="button" id="hostedGoogleBtn">Sign in to Hearth with Google</button>');
+  $('#hostedGoogleBtn').onclick=()=>signInWithHostedGoogle($('#hostedGoogleBtn'),$('#pbError'));
+ }else{
+  authGoogleBtn.classList.add('hidden');
+  $('#pbDisconnectedState > p.muted').textContent='Hosted sign-in is unavailable. Device lists are still accessible.';
+ }
+ if(!emailAuth){
+  $$('.auth-divider,.auth-fields,#authSubmitBtn,#authToggleBtn,#resetPassword,#pbDisconnectedState .form-grid,#pbDisconnectedState .dialog-actions').forEach(element=>element.classList.add('hidden'));
+  for(const id of ['authEmail','authPassword'])$('#'+id).disabled=true;
+ }
+}
 
 const authCard=$('#authCard');
 if(authCard)authCard.onsubmit=async(e)=>{
@@ -877,27 +922,18 @@ if(authCard)authCard.onsubmit=async(e)=>{
   submitBtn.textContent=authMode==='signup'?'Creating account…':'Signing in…';
  }
  try{
-  pb.setUrl(serverUrl);
+  if(!hosted)pb.setUrl(serverUrl);
   if(authMode==='signup'){
-   await pb.register(email,password);
+   const result=await pb.register(email,password);
+   if(result?.confirmationRequired){$('#authPassword').value='';errEl.textContent='Check your email and open the confirmation link in this browser.';return;}
    toast('Account created & connected!');
   }else{
    await pb.login(email,password);
    toast('Signed in to Hearth');
   }
-  localStorage.removeItem('hearth-guest');
-  sessionStorage.removeItem('hearth-guest');
-  hideAuthOverlay();
-  updatePocketBaseUI();
-  setupPocketBaseSubscriptions();
-  await loadPocketBaseData();
+  await finishHearthSignIn();
  }catch(err){
-  const msg=err?.message||'';
-  if(errEl){
-   errEl.textContent=(msg.includes('Failed to fetch')||msg.includes('NetworkError'))
-     ?'Could not reach server. Verify your PocketBase URL (e.g. https://ebook.krugcloud.com).'
-     :(msg||'Authentication failed. Check your credentials.');
-  }
+  if(errEl)errEl.textContent=loginError(err);
  }finally{
   if(submitBtn){
    submitBtn.disabled=false;
@@ -924,7 +960,29 @@ $('#copyInviteCode').onclick=async()=>{
  finally{button.disabled=false;}
 };
 $('#joinHousehold').onclick=async()=>{const b=$('#joinHousehold');b.disabled=true;try{if(householdStore?.data.queue.length)throw Error('Sync or resolve pending edits before joining.');await pb.join($('#joinCode').value.trim());await loadPocketBaseData();$('#joinCode').value='';toast('Joined your household');}catch(e){$('#householdError').textContent=e.message;}finally{b.disabled=false;}};
-$('#resetPassword').onclick=async()=>{const email=$('#authEmail').value.trim();if(!email||!$('#authEmail').validity.valid){$('#authError').textContent='Enter your account email first.';return;}$('#resetPassword').disabled=true;try{pb.setUrl($('#authServerUrl').value);await pb.resetPassword(email);$('#authError').textContent='If this address has an account, password reset instructions will arrive by email.';}catch(e){$('#authError').textContent=e.message;}finally{$('#resetPassword').disabled=false;}};
+$('#resetPassword').onclick=async()=>{const email=$('#authEmail').value.trim();if(!email||!$('#authEmail').validity.valid){$('#authError').textContent='Enter your account email first.';return;}$('#resetPassword').disabled=true;try{if(!hosted)pb.setUrl($('#authServerUrl').value);await pb.resetPassword(email);$('#authError').textContent='If this address has an account, password reset instructions will arrive by email.';}catch(e){$('#authError').textContent=e.message;}finally{$('#resetPassword').disabled=false;}};
+
+function finishHostedPasswordRecovery(){
+ hideAuthOverlay();
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="hostedRecoveryDialog" aria-labelledby="hostedRecoveryTitle">
+  <form><h2 id="hostedRecoveryTitle">Choose a new Hearth password</h2>
+  <label>New password<input type="password" autocomplete="new-password" minlength="8" required autofocus></label>
+  <p class="error" role="alert"></p><div class="dialog-actions"><button class="button" type="button">Cancel</button>
+  <button class="primary" type="submit">Save password</button></div></form></dialog>`);
+ const dialog=$('#hostedRecoveryDialog'),form=dialog.querySelector('form'),password=form.querySelector('input'),errorField=form.querySelector('[role=alert]');
+ const cancel=()=>{pb.logout();hostedRecovery=false;dialog.close();dialog.remove();showAuthOverlay();};
+ dialog.addEventListener('cancel',event=>{event.preventDefault();cancel();});
+ form.querySelector('[type=button]').onclick=cancel;
+ form.onsubmit=async event=>{
+  event.preventDefault();const submit=event.submitter;submit.disabled=true;errorField.textContent='';
+  try{
+   await pb.updatePassword(password.value);
+   hostedRecovery=false;dialog.close();dialog.remove();await finishHearthSignIn();toast('Hearth password updated');
+  }catch(error){errorField.textContent=loginError(error);}
+  finally{submit.disabled=false;}
+ };
+ dialog.showModal();
+}
 let householdUI=installHousehold({
  state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,
  householdScope:()=>householdStore?.data.household?.id,
@@ -934,12 +992,24 @@ let householdUI=installHousehold({
 });
 await householdUI.migrateLocal();
 installQuickAdd({homeChange,homeItems,openEvent,toast});
-householdUI.navigate(state.app,false);theme();render();renderHome();initConnection();
-updatePocketBaseUI();
-const isGoogleAuthed=localStorage.getItem('hearth-google-authed')==='1'||new URLSearchParams(location.search).get('sync')==='connected';
-if(pb.isAuthenticated()){
+householdUI.navigate(state.app,false);theme();render();renderHome();
+let callbackError='';
+if(provider==='supabase'){
+ try{
+  const callback=await pb.completeAuthCallback();
+  hostedRecovery=callback?.recovery===true;
+  if(callback&&!hostedRecovery){localStorage.removeItem('hearth-guest');sessionStorage.removeItem('hearth-guest');}
+ }catch(error){callbackError=loginError(error);}
+}
+const isGoogleAuthed=!hosted&&(localStorage.getItem('hearth-google-authed')==='1'||new URLSearchParams(location.search).get('sync')==='connected');
+if(hostedRecovery){
+ finishHostedPasswordRecovery();
+}else if(pb.isAuthenticated()){
+ hideAuthOverlay();
  setupPocketBaseSubscriptions();
  loadPocketBaseData();
-}else if(!localStorage.getItem('hearth-guest')&&!sessionStorage.getItem('hearth-guest')&&!isGoogleAuthed){
+}else if(!guestMode()&&!isGoogleAuthed||callbackError){
  showAuthOverlay();
+ if(callbackError||provider==='unavailable')$('#authError').textContent=callbackError||'Hosted sign-in is unavailable. You can keep using Hearth on this device.';
 }
+updatePocketBaseUI();initConnection();

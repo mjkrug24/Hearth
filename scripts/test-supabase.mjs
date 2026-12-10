@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+import {recipes} from '../recipes.js';
+
+// Run against disposable PostgreSQL in-process. Only the Supabase Auth interface is simulated.
+const {PGlite}=await import(process.env.HEARTH_PGLITE_MODULE
+ ? pathToFileURL(process.env.HEARTH_PGLITE_MODULE).href : '@electric-sql/pglite');
+const db=new PGlite();
+const migration=await readFile(new URL('../supabase/migrations/20261204000000_hearth.sql',import.meta.url),'utf8');
+const importMigration=await readFile(new URL('../supabase/migrations/20261204000001_import.sql',import.meta.url),'utf8');
+const importTest=await readFile(new URL('../tests/supabase-import.sql',import.meta.url),'utf8');
+const users=['owner','partner','stranger','unverified'].map((name,index)=>({name,id:`00000000-0000-4000-8000-00000000000${index+1}`}));
+const [owner,partner,stranger,unverified]=users;
+
+try{
+ await db.exec(`
+  create role anon;
+  create role authenticated;
+  create role service_role;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, banned_until timestamptz);
+  create function auth.uid() returns uuid language sql as
+    $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+ `);
+ for(const {name,id} of users)await db.query('insert into auth.users values ($1,$2,$3,null)',[
+  id,`${name}@example.com`,name==='unverified'?null:'2026-12-01T00:00:00Z',
+ ]);
+ await db.exec(migration);
+ await db.exec(importMigration);
+ await db.exec(importTest);
+
+ const actingAs=(user,statement,values=[])=>db.transaction(async tx=>{
+  await tx.exec(user?'set local role authenticated':'set local role anon');
+  await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[user?.id||'']);
+  return tx.query(statement,values);
+ });
+ const rpc=async (user,statement,values)=> (await actingAs(user,`select public.${statement} as data`,values)).rows[0].data;
+ const snapshot=user=>rpc(user,'hearth_snapshot()');
+ const apply=(user,operation)=>rpc(user,'hearth_apply($1::jsonb)',[JSON.stringify(operation)]);
+ const save=(user,expectedVersion,settings,operationId=crypto.randomUUID())=>rpc(user,'hearth_save_settings($1::jsonb)',[
+  JSON.stringify({protocol:1,operationId,expectedVersion,settings}),
+ ]);
+ const invite=user=>rpc(user,'hearth_invite()');
+ const join=(user,code)=>rpc(user,'hearth_join($1)',[code]);
+ const op=(home,collection,changes,expected=[])=>({household:home.id,collection,changes,expected,operationId:crypto.randomUUID()});
+ const pantry=(id,amount)=>({id,kind:'pantry',name:id,unit:'cup',amount});
+
+ await assert.rejects(snapshot(null),{code:'42501'});
+ await assert.rejects(snapshot(unverified),{code:'PT403'});
+ await assert.rejects(actingAs(owner,'select data from hearth_private.settings'),{code:'42501'});
+ await assert.rejects(actingAs(owner,'select hearth_private.home_for($1)',[stranger.id]),{code:'42501'});
+
+ const ownerHome=(await snapshot(owner)).household;
+ const partnerHome=(await snapshot(partner)).household;
+ assert.equal(ownerHome.owner,owner.id);
+ assert.equal((await snapshot(owner)).household.id,ownerHome.id);
+ assert.equal((await snapshot(owner)).settingsVersion,null);
+ const rice=op(ownerHome,'items',[{item:pantry('rice',3)}]);
+ const result=await apply(owner,rice);
+ assert.equal(result.items[0].amount,3);
+ assert.deepEqual(await apply(owner,rice),result);
+ assert.deepEqual((await snapshot(owner)).items,result.items);
+ await assert.rejects(apply(stranger,rice),{code:'PT400'});
+ assert.deepEqual((await snapshot(stranger)).items,[]);
+ await assert.rejects(apply(owner,op(ownerHome,'items',[{item:pantry('beans',2)}])),{code:'PT409'});
+ const version=result.items.map(({id,updated_at})=>({id,updated_at}));
+ await assert.rejects(apply(owner,op(ownerHome,'items',[
+  {item:pantry('beans',2)},{item:pantry('bread',-1)},
+ ],version)),{code:'PT400'});
+ assert.deepEqual((await snapshot(owner)).items,result.items);
+ const meal={id:'meal',kind:'meals',name:recipes[0].name,due:'2026-12-04',servings:2,recipeSnapshot:recipes[0]};
+ const invalidMeal={...meal,recipeSnapshot:{...meal.recipeSnapshot,minutes:'unknown'}};
+ await assert.rejects(apply(owner,op(ownerHome,'items',[{item:invalidMeal}],version)),{code:'PT400'});
+ const mealResult=await apply(owner,op(ownerHome,'items',[{item:meal}],version));
+ assert.deepEqual(mealResult.items[0].recipeSnapshot,recipes[0]);
+ const tomato=await apply(partner,op(partnerHome,'items',[{item:pantry('tomato',1)}]));
+ const event={id:'private-event',title:'Private',date:'2026-12-02',endDate:'2026-12-02',time:'09:00',end:'10:00',allDay:false};
+ await assert.rejects(apply(owner,op(ownerHome,'events',[{item:{...event,end:'08:30'}}])),{code:'PT400'});
+ const eventResult=await apply(owner,op(ownerHome,'events',[{item:event}]));
+ const initialSettings=await save(owner,null,{theme:'dark',destination:'home'});
+ assert.deepEqual(initialSettings.settings,{theme:'dark'});
+ assert.equal(typeof initialSettings.settingsVersion,'string');
+ await assert.rejects(save(owner,null,{theme:'light'}),{code:'PT409'});
+ const personalOpId=crypto.randomUUID();
+ const savedWorkout=await save(owner,initialSettings.settingsVersion,{workouts:{sessions:[{id:'session-one'}]}},personalOpId);
+ const newer=await save(owner,savedWorkout.settingsVersion,{workouts:{sessions:[]}});
+ assert.deepEqual(await save(owner,initialSettings.settingsVersion,{workouts:{sessions:[{id:'session-one'}]}},personalOpId),newer);
+
+ const {code,expiresInHours}=await invite(owner);
+ assert.equal(code.length,32);assert.equal(expiresInHours,24);
+ assert.deepEqual(await join(partner,code),{joined:true});
+ await assert.rejects(join(stranger,code),{code:'PT400'});
+ await assert.rejects(invite(partner),{code:'PT403'});
+ await assert.rejects(apply(partner,op(partnerHome,'items',[{item:pantry('oats',3)}])),{code:'PT400'});
+ const partnerSnapshot=await snapshot(partner);
+ assert.equal(partnerSnapshot.household.id,ownerHome.id);
+ assert.deepEqual(partnerSnapshot.members.map(user=>user.id),[owner.id,partner.id]);
+ assert.deepEqual(partnerSnapshot.items.map(item=>item.id),['meal','rice','tomato']);
+ assert.notEqual(partnerSnapshot.items[2].updated_at,tomato.items[0].updated_at);
+ assert.deepEqual(partnerSnapshot.events,[]);
+ assert.deepEqual(partnerSnapshot.settings,{});
+ assert.deepEqual((await snapshot(owner)).events,eventResult.items);
+ assert.deepEqual((await snapshot(owner)).settings,newer.settings);
+ await assert.rejects(save(partner,newer.settingsVersion,{theme:'dark'}),{code:'PT409'});
+ assert.deepEqual((await snapshot(stranger)).items,[]);
+ const strangerInvite=await invite(stranger);
+ await assert.rejects(join(owner,strangerInvite.code),{code:'PT409'});
+ const expiry=await invite(owner);
+ await db.query("update hearth_private.invites set expires_at=now()-interval '1 hour' where code=$1",[expiry.code]);
+ await assert.rejects(join(stranger,expiry.code),{code:'PT400'});
+ console.log('PASS: Supabase PostgreSQL schema, membership, private records, atomic rollback, revision conflicts, save receipts, and PocketBase import.');
+}finally{
+ await db.close();
+}

@@ -1,0 +1,9 @@
+.env
+.env.*
+.hearth-calendar-data.json
+.hearth-migration/
+supabase/.temp/
+supabase/.branches/
+test-results/
+playwright-report/
+*.log

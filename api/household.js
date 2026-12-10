@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 const flatten=row=>({...row,...row.details,id:row.id,name:row.name,createdBy:row.created_by,updatedBy:row.updated_by,completedBy:row.completed_by});
 export default async function handler(req,res){
  try{guard(req,res);
+  if(process.env.HEARTH_BACKEND==='supabase')return json(res,410,{error:'This operation belongs to Hearth’s older household backend.'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY||!process.env.HOUSEHOLD_MEMBERS){if(req.method==='GET')return json(res,200,{shared:false,configured:false,items:[]});throw failure('Household storage is not configured.',503);}
   const primary=await google(req,res,'/calendars/primary'),email=primary.id.toLowerCase();
   if(req.body?.account&&req.body.account.toLowerCase()!==email)throw failure('This change belongs to a different Google account.',403);
