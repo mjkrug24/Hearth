@@ -125,7 +125,7 @@ test('Calendar-enabled Google sign-in exchanges the code on Hearth and sends the
  await client.completeAuthCallback();
  assert.equal(client.user().id,account.id);
  assert.doesNotMatch([...memory.values()].join(' '),/discard-google-token/);
- await client.calendarRequest('/api/google/status',{headers:{}});
+ await client.hearthRequest('/api/google/status',{headers:{}});
  assert.deepEqual(calls,['/api/oauth/hosted','/api/google/status']);
 });
 

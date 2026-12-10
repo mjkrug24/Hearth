@@ -10,6 +10,7 @@ import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
 import {pb as pocketbase} from './pocketbase.js';
 import {loadAccountBackend} from './account-backend.js';
+import {installMedia} from './media-ui.js';
 const {provider,client:pb,emailAuth=false}=await loadAccountBackend(pocketbase);
 const hosted=provider!=='pocketbase';
 const hostedCalendar=provider==='supabase'&&pb.googleCalendar;
@@ -83,13 +84,14 @@ document.addEventListener('invalid',event=>{for(let details=event.target.closest
 function toast(message){$('#toast').textContent=message;$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),6000);}
 async function api(url,options={}){
  const request={cache:'no-store',credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}};
- const calendarRequest=hostedCalendar&&url.startsWith('/api/google/')&&pb.isAuthenticated()&&!hostedRecovery;
- const response=await (calendarRequest?pb.calendarRequest(url,request):fetch(url,request));
+ const requiresAccount=url==='/api/media'||hostedCalendar&&url.startsWith('/api/google/');
+ const response=await (requiresAccount&&hostedAccountId()?pb.hearthRequest(url,request):fetch(url,request));
  const data=response.status===204?null:await response.json().catch(()=>({error:'The service returned an unexpected response.'}));
  if(!response.ok){const error=new Error(data?.error||'Request failed');error.status=response.status;throw error;}
  return data;
 }
 const post=(url,body,method='POST')=>api(url,{method,body:JSON.stringify(body)});
+const media=installMedia({account:hostedAccountId,request:signal=>api('/api/media',{signal})});
 function notice(message=''){$('#calendarNotice').textContent=message;$('#calendarNotice').classList.toggle('hidden',!message);}
 // Household identity is independent of the connected Google calendar.
 let householdStore=null,unsubscribeHousehold=null,lastSettingsStore=null,lastSettingsView=null;
@@ -227,11 +229,15 @@ let listCache={source:null,key:'',value:null};
 function displayEvents(){const from=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth(),1),-7)),to=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth()+1,1),190)),key=state.date.getTime()+'|'+state.account+'|'+outbox.revision;if(listCache.source===state.events&&listCache.key===key)return listCache.value;const value=mergePending(expandLocal(state.events,from,to),outbox.forAccount(state.account));listCache={source:state.events,key,value};return value;}
 function events(){const q=$('#searchInput').value.trim().toLowerCase();return displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')&&(!q||[e.title,e.notes,e.location].some(s=>(s||'').toLowerCase().includes(q))));}
 function saveLocal(){state.localEvents=state.events.filter(e=>!e.googleEventId);write('hearth-events',state.localEvents);}
+function hostedAccountId(){
+ if(provider!=='supabase'||hostedRecovery)return null;
+ const id=pb.user()?.id;
+ return id&&(!pb.persisted||read(pb.storageKey,null)?.record?.id===id)?id:null;
+}
 function calendarCacheKey(){
  if(!hosted)return 'hearth-account-cache';
- const id=pb.user()?.id;
- if(!id||hostedRecovery||pb.persisted&&read(pb.storageKey,null)?.record?.id!==id)return null;
- return 'hearth-account-cache:'+id;
+ const id=hostedAccountId();
+ return id?'hearth-account-cache:'+id:null;
 }
 function resetCalendar(){
  ++syncSequence;
@@ -794,10 +800,10 @@ document.addEventListener('pointerdown',e=>{
  const cancel=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',cancel);render();};
  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',cancel);
 });
-window.addEventListener('online',async()=>{await initConnection();await flushQueue();});
+window.addEventListener('online',async()=>{if(state.app==='media')media.load();await initConnection();await flushQueue();});
 if(provider==='supabase')window.addEventListener('storage',event=>{
  if((event.key===pb.storageKey||event.key===null)&&pb.isAuthenticated()&&!calendarCacheKey()){
-  resetCalendar();$('#shareDialog').close();$('#eventDialog').close();updateCalendarActions();render();renderDashboard();
+  media.clear();resetCalendar();$('#shareDialog').close();$('#eventDialog').close();updateCalendarActions();render();renderDashboard();
  }
 });
 window.addEventListener('offline',()=>{state.verified=false;renderSyncDetails();toast('Offline · your changes will wait to sync');});
@@ -817,6 +823,7 @@ async function loadSharing(){
 
 async function finishHearthSignIn(){
  localStorage.removeItem('hearth-guest');sessionStorage.removeItem('hearth-guest');
+ if(state.app==='media')media.load();
  hideAuthOverlay();updatePocketBaseUI();setupPocketBaseSubscriptions();await loadPocketBaseData();
  if(hostedCalendar)await initConnection();
 }
@@ -874,6 +881,7 @@ $('#pbDisconnectBtn').onclick=()=>{
   $('#syncStatus').textContent='Sign in to see your calendars';
  }
  pb.logout();leaveHousehold();$('#settingsDialog').close();$('#accountDialog').close();
+ media.clear();
  if(hosted)updateCalendarActions();
  if(hostedCalendar)post('/api/google/status',{},'DELETE').catch(()=>{});
  localStorage.removeItem('hearth-guest');
@@ -1058,6 +1066,7 @@ function finishHostedPasswordRecovery(){
 }
 let householdUI=installHousehold({
  state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,
+ loadMedia:media.load,
  householdScope:()=>householdStore?.data.household?.id,
  householdOperationPending:id=>householdStore?.data.queue.some(op=>op.operationId===id),
  householdOperationResult:id=>householdStore?.acknowledged.get(id),
@@ -1085,4 +1094,4 @@ if(hostedRecovery){
  showAuthOverlay();
  if(callbackError||provider==='unavailable')$('#authError').textContent=callbackError||'Hosted sign-in is unavailable. You can keep using Hearth on this device.';
 }
-updatePocketBaseUI();initConnection();
+updatePocketBaseUI();initConnection();if(state.app==='media')media.load();

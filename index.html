@@ -83,6 +83,17 @@
         <span class="media-label"><strong>Sonarr</strong> <span>Manage your TV library.</span></span><span class="media-open" aria-hidden="true">↗</span>
       </a>
     </nav>
+    <div class="media-activity">
+      <div class="media-activity-heading"><p id="mediaStatus" role="status"></p><button type="button" class="button hidden" id="mediaRefresh">Refresh media</button></div>
+      <div class="media-feeds hidden" id="mediaFeeds">
+        <section class="card media-feed" aria-labelledby="mediaRequestTitle">
+          <h2 id="mediaRequestTitle">Request status</h2><ul id="mediaRequests"></ul>
+        </section>
+        <section class="card media-feed" aria-labelledby="mediaWatchingTitle">
+          <h2 id="mediaWatchingTitle">Continue Watching</h2><ul id="mediaWatching"></ul>
+        </section>
+      </div>
+    </div>
   </section>
 </main>
 <dialog id="eventDialog" aria-labelledby="eventHeading"><form id="eventForm">

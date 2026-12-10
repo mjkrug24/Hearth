@@ -8,7 +8,7 @@ if(fs.existsSync(path.join(root,'.env')))process.loadEnvFile(path.join(root,'.en
 const port=process.env.PORT||3000;
 process.env.APP_BASE_URL ||= 'http://localhost:'+port;
 const routes={
- '/api/backend-config':'./api/backend-config.js','/api/oauth/hosted':'./api/oauth/hosted.js',
+ '/api/backend-config':'./api/backend-config.js','/api/oauth/hosted':'./api/oauth/hosted.js','/api/media':'./api/media.js',
  '/auth/google':'./api/oauth/start.js','/auth/google/callback':'./api/oauth/callback.js',
  '/api/google/status':'./api/google/status.js','/api/google/events':'./api/google/events/index.js',
  '/api/google/share':'./api/google/share.js','/api/google/pocketbase':'./api/google/pocketbase.js','/api/household':'./api/household.js','/api/household/batch':'./api/household/batch.js'

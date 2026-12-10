@@ -137,7 +137,8 @@ export function installHousehold(ctx){
   const heading=headings[destination];if(heading){$('.home-heading h1').innerHTML=`<span class="desktop-heading">${esc(heading[0])}</span><span class="mobile-heading">${esc(destination==='home'?heading[0]:destination[0].toUpperCase()+destination.slice(1))}</span>`;$('.home-heading p:last-child').textContent=heading[1];$('.eyebrow').textContent=destination==='home'?'WELCOME HOME':destination.toUpperCase();}
   if(destination!=='media'){render();if(destination==='workouts')workouts.render();}
   scrollElement(destination).scrollTop=scrollPositions.get(scrollKey())||0;
-  if(refresh&&destination!=='media'){if(destination!=='calendar'&&destination!=='workouts')loadHome();sync();}
+  if(refresh&&destination==='media')ctx.loadMedia();
+  else if(refresh){if(destination!=='calendar'&&destination!=='workouts')loadHome();sync();}
  }
  $$('[data-app]').forEach(b=>b.onclick=()=>navigate(b.dataset.app));
 

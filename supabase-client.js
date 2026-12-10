@@ -279,7 +279,7 @@ export class SupabaseClient{
   return result;
  }
 
- async calendarRequest(path,options){
+ async hearthRequest(path,options){
   const generation=this.generation,auth=await this.session(null,generation);
   const response=await fetch(path,{...options,redirect:'error',headers:{...options.headers,Authorization:'Bearer '+auth.token}});
   this.assertAccount(generation,auth.record.id);

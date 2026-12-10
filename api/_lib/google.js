@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
-import {backendConfig,googleConfigured} from '../backend-config.js';
+import {googleConfigured} from '../backend-config.js';
+import {verifiedHearthUser} from './hosted-auth.js';
 const cookieName=()=>hostedMode()?'hearth_hosted_calendar':'hearth_google_token';
 const base=()=>process.env.APP_BASE_URL?.replace(/\/$/,'');
 const key=()=>{const secret=process.env.TOKEN_ENCRYPTION_KEY;if(!secret)throw new Error('TOKEN_ENCRYPTION_KEY is required to encrypt Google tokens.');return crypto.createHash('sha256').update(secret).digest();};
@@ -22,16 +23,9 @@ export function guard(req,res){
 async function boundCalendarTokens(req){
  const token=tokens(req);
  if(!hostedMode())return token?.hearthAccountId?null:token;
- const authorization=req.headers.authorization;
- if(!token?.hearthAccountId||typeof authorization!=='string'||!/^Bearer [A-Za-z0-9._-]+$/i.test(authorization))return null;
+ if(!token?.hearthAccountId)return null;
  try{
-  const config=backendConfig(process.env);
-  const response=await fetch(config.url+'/auth/v1/user',{
-   headers:{apikey:config.publicKey,Authorization:authorization},redirect:'error',signal:AbortSignal.timeout(8000)
-  });
-  if(response.status===401||response.status===403)return null;
-  if(!response.ok)throw Error('Could not verify the Hearth session.');
-  const user=await response.json();
+  const user=await verifiedHearthUser(req);
   return user?.id===token.hearthAccountId?token:null;
  }catch{throw failure('Could not verify your Hearth sign-in. Retry Calendar sync.',503);}
 }

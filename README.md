@@ -42,6 +42,21 @@ Enable the Google Calendar API and configure the Google consent screen in Google
 
 Tokens are encrypted in HttpOnly cookies (Secure on HTTPS). The server refreshes Google access tokens as needed. A hosted Calendar cookie is scoped to the signed-in Hearth account. The cookie lasts up to 180 days. If Google revokes access or the grant expires, sign in with Google again to restore it.
 
+## Media activity
+
+Media shortcuts are available immediately. Request status and Continue Watching use server-side service credentials and are visible to the verified Hearth account selected by `MEDIA_OWNER_EMAIL`. In Vercel, set these variables for Production and redeploy. Locally, use `.env`.
+
+| Key | Value |
+| --- | --- |
+| `MEDIA_OWNER_EMAIL` | The email used to sign in to Hearth |
+| `MEDIA_REQUESTS_API_KEY` | The Overseerr or Seerr API key from Settings → General |
+| `MEDIA_REQUESTS_URL` | Optional request server origin. Defaults to `https://request.krugcloud.com` |
+| `MEDIA_REQUESTS_USER_ID` | Optional Overseerr or Seerr user ID to limit the feed to that person's requests. Without this value the configured Hearth account sees recent server requests |
+| `MEDIA_PLEX_URL` | Reachable HTTPS Plex Media Server address, with no `/web` suffix |
+| `MEDIA_PLEX_TOKEN` | Authentication token for the Plex account whose viewing progress should appear |
+
+Store both tokens as server secrets. Requests open their media pages, and Continue Watching opens the corresponding Plex detail page. Each feed handles service outages independently. [Requests API](https://docs.seerr.dev/api/get-all-requests/) · [Plex API](https://developer.plex.tv/pms/) · [Finding a Plex token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)
+
 ## Calendars
 
 - All accessible Google calendars are listed, grouped by ownership and colored using Google calendar metadata. Visibility persists on the device; hiding all calendars shows no events. Each calendar's color control appears on row hover or keyboard focus; it stays visible on touch devices.
