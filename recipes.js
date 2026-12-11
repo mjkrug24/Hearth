@@ -30,6 +30,13 @@ export function hasIngredient(items,ingredient){
  return items.some(item=>patterns.some(pattern=>pattern.test(item.name)));
 }
 export function matches(items, list = recipes){return list.map((r,id)=>({...r,id:r.id??id,missing:r.ingredients.filter(i=>!hasIngredient(items,i))})).sort((a,b)=>(a.missing.length/a.ingredients.length)-(b.missing.length/b.ingredients.length));}
+export function recipeSourceUrl(value){
+ if(typeof value!=='string'||value.length>2048)return '';
+ try{
+  const url=new URL(value);
+  return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password?url.href:'';
+ }catch{return '';}
+}
 export function normalizeCustomRecipe(recipe){
  if(!recipe||typeof recipe!=='object')throw new Error('Invalid recipe data.');
  const name=String(recipe.name||'').trim();
@@ -51,6 +58,7 @@ export function normalizeCustomRecipe(recipe){
  const rawSteps=Array.isArray(recipe.steps)?recipe.steps:String(recipe.steps||'').split('\n');
  const steps=rawSteps.map(s=>String(s).trim()).filter(Boolean);
  if(!steps.length)throw new Error('Recipe must have at least one instruction step.');
+ const sourceUrl=recipeSourceUrl(recipe.sourceUrl);
  const entered=recipe.macroSource==='ingredients'?null:normalizeMacros(recipe.macros,{optional:true});
  let macros=entered,macroSource=null,calorieSource;
  if(entered){
@@ -67,6 +75,7 @@ export function normalizeCustomRecipe(recipe){
   image:recipe.image||'',imageCredit:String(recipe.imageCredit||'').slice(0,300),imagePage:String(recipe.imagePage||'').startsWith('https://commons.wikimedia.org/wiki/')?recipe.imagePage:'',
   minutes,
   servings,
+  ...(sourceUrl?{sourceUrl}:{}),
   ingredients,
   portions,
   steps,

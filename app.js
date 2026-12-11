@@ -150,7 +150,7 @@ function renderHouseholdStore(){
 function closeAccountEditors(){
  dialogFocusEpoch++;
  lastOutsideFocus=null;
- for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','workoutDialog','workoutTemplateDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog','mealDraftDialog','leftoversDialog'])$('#'+id)?.close();
+ for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','recipeImportDialog','workoutDialog','workoutTemplateDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog','mealDraftDialog','leftoversDialog'])$('#'+id)?.close();
  $('#undoDelete').removeAttribute('data-id');
  $('#undoBar').classList.add('hidden');
 }
@@ -664,7 +664,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('change',async e=>{const select=e.target.closest('[data-member-email]');if(!select)return;select.disabled=true;$('#shareError').textContent='';try{await post('/api/google/share',{calendar:shareCalendar.id,email:select.dataset.memberEmail,role:select.value});await loadSharing();}catch(error){$('#shareError').textContent=error.message;select.disabled=false;}});
 $('#mealWeekPrev').onclick=()=>{state.mealWeek=addDays(state.mealWeek,-7);renderMealWeek();};$('#mealWeekNext').onclick=()=>{state.mealWeek=addDays(state.mealWeek,7);renderMealWeek();};
 
-let editingCustomRecipeId=null;
+let editingCustomRecipeId=null,customRecipeSourceUrl='';
 const ingredientUnitOptions=unit=>[...new Set([...ingredientUnits,unit])].map(value=>`<option value="${esc(value)}" ${value===unit?'selected':''}>${esc(value)}</option>`).join('');
 function addIngredientRow(amount='',unit='each',name='',nutrition=null){
  const div=document.createElement('div');div.className='ingredient-row';
@@ -736,13 +736,17 @@ function renderIngredientNutrition(){
 $('#customRecipeForm').addEventListener('input',event=>{
  if(event.target.closest('.ingredient-row,.recipe-macros-form')||event.target.id==='customRecipeServings')renderIngredientNutrition();
 });
-function openCustomRecipeModal(recipe=null){
+function openCustomRecipeModal(recipe=null,imported=null){
  editingCustomRecipeId=recipe?.id||null;
- $('#customRecipeHeading').textContent=recipe?'Edit recipe':'Add your own recipe';
+ customRecipeSourceUrl=imported?.sourceUrl||recipe?.sourceUrl||'';
+ $('#customRecipeHeading').textContent=imported?'Review imported recipe':recipe?'Edit recipe':'Add your own recipe';
+ const review=$('#customRecipeImportReview');
+ review.classList.toggle('hidden',!imported);
+ review.textContent=imported?['Check the ingredients and directions before saving.',...imported.warnings].join(' '):'';
  const entered=recipe?.macroSource==='ingredients'?null:recipe?.macros;
  $('#customRecipeName').value=recipe?.name||'';recipePictures.reset(recipe);$('#customRecipeCalories').value=entered?.calories??'';
- $('#customRecipeMinutes').value=recipe?.minutes||30;
- $('#customRecipeServings').value=recipe?.servings||2;
+ $('#customRecipeMinutes').value=recipe?.minutes??30;
+ $('#customRecipeServings').value=recipe?.servings??2;
  for(const name of ['Protein','Carbs','Fat'])$('#customRecipe'+name).value=entered?.[name.toLowerCase()]??'';
  $('#customRecipeMacroSource').value=['label','reference','estimate'].includes(recipe?.macroSource)?recipe.macroSource:'entered';
  $('#customRecipeSteps').value=recipe?.steps?recipe.steps.join('\n'):'';
@@ -758,6 +762,41 @@ function openCustomRecipeModal(recipe=null){
  $('#customRecipeDialog').showModal();
 }
 $('#addRecipeBtn').onclick=()=>openCustomRecipeModal();
+const recipeImportDialog=$('#recipeImportDialog'),recipeImportForm=$('#recipeImportForm'),recipeImportButton=$('#importRecipeBtn');
+let recipeImportRequest=null;
+recipeImportButton.onclick=()=>{
+ recipeImportRequest?.abort();
+ recipeImportRequest=null;
+ $('#previewRecipeImport').disabled=false;
+ recipeImportForm.reset();
+ $('#recipeImportError').textContent='';
+ recipeImportDialog.showModal();
+ $('#recipeImportUrl').focus();
+};
+recipeImportDialog.addEventListener('close',()=>{
+ if(recipeImportDialog.open)return;
+ recipeImportRequest?.abort();
+ recipeImportRequest=null;
+ $('#previewRecipeImport').disabled=false;
+});
+recipeImportForm.onsubmit=async event=>{
+ event.preventDefault();
+ if(recipeImportRequest)return;
+ const account=state.homeAccount,request=new AbortController(),button=$('#previewRecipeImport'),error=$('#recipeImportError');
+ recipeImportRequest=request;
+ button.disabled=true;
+ error.textContent='';
+ const current=()=>recipeImportRequest===request&&recipeImportDialog.open&&account===state.homeAccount;
+ try{
+  const result=await api('/api/recipe-import',{method:'POST',body:JSON.stringify({url:$('#recipeImportUrl').value.trim()}),signal:request.signal});
+  if(!current())return;
+  recipeImportDialog.close();
+  recipeImportButton.focus();
+  openCustomRecipeModal(result.recipe,{sourceUrl:result.sourceUrl,warnings:result.warnings||[]});
+ }catch(caught){
+  if(current())error.textContent=caught instanceof TypeError?'Could not reach Hearth. Check your connection and try again.':caught.message;
+ }finally{if(recipeImportRequest===request){recipeImportRequest=null;button.disabled=false;}}
+};
 $('#addIngredientRowBtn').onclick=()=>{addIngredientRow(1,'each','');renderIngredientNutrition();};
 $('#customRecipeForm').onsubmit=async e=>{
  e.preventDefault();$('#customRecipeError').textContent='';
@@ -770,7 +809,8 @@ $('#customRecipeForm').onsubmit=async e=>{
    portions:readRecipeIngredients({revealInvalid:true}),
    steps:$('#customRecipeSteps').value,
    macros:readRecipeMacros(),
-   macroSource:$('#customRecipeMacroSource').value
+   macroSource:$('#customRecipeMacroSource').value,
+   sourceUrl:customRecipeSourceUrl
   };
   const normalized=normalizeCustomRecipe(recipeData);$('#saveCustomRecipeBtn').disabled=true;
   await homeChange('recipes',normalized);

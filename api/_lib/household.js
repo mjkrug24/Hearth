@@ -1,4 +1,5 @@
 import {normalizeCustomRecipe} from '../../recipes.js';
+import {mealSlots} from '../../household-model.js';
 import {failure} from './google.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const date=s=>!s||/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
@@ -9,12 +10,13 @@ export function validateItem(e,members){
  for(const key of ['due','expires','scheduledDue','seriesAnchor'])if(!date(e[key]))throw failure('Invalid '+key+' date.');
  for(const key of ['amount','servings'])if(e[key]!=null&&(!Number.isFinite(Number(e[key]))||Number(e[key])<0||Number(e[key])>(key==='servings'?20:100000)))throw failure('Invalid '+key+'.');
  if(e.kind==='meals'&&!(Number(e.servings)>=1))throw failure('Choose at least one serving.');
+ if(e.kind==='meals'&&e.mealSlot!=null&&!mealSlots.includes(e.mealSlot))throw failure('Choose a valid meal slot.');
  if(e.kind==='groceries'&&e.planAmount!=null&&(!Number.isFinite(e.planAmount)||!Number.isFinite(Number(e.amount))||e.planAmount<0||e.planAmount>Number(e.amount)))throw failure('Invalid planned grocery quantity.');
  if(e.kind==='meals'&&e.leftoverServings!=null&&(!e.done||!Number.isFinite(e.leftoverServings)||!Number.isInteger(e.leftoverServings*4)||e.leftoverServings<0||e.leftoverServings>20))throw failure('Invalid leftover servings.');
  if(e.kind==='meals'&&e.leftoverSourceId!=null&&(!e.done||typeof e.leftoverSourceId!=='string'||!e.leftoverSourceId||e.leftoverSourceId.length>200))throw failure('Invalid leftover batch.');
  if(e.kind==='tasks'&&e.repeat&&e.repeat!=='none'&&!e.due)throw failure('A recurring chore needs a due date.');
  if(e.rotation&&(!Array.isArray(e.rotation)||e.rotation.some(m=>!members.includes(m))||new Set(e.rotation).size!==e.rotation.length))throw failure('Invalid chore rotation.');
- const details={};for(const key of ['assignedTo','priority','repeat','recipeId','recipeSnapshot','servings','amount','unit','nextId','expires','aisle','scheduledDue','seriesAnchor','rotation','skipped','planAmount','leftoverServings','leftoverSourceId'])if(e[key]!==undefined)details[key]=e[key];
+ const details={};for(const key of ['assignedTo','priority','repeat','recipeId','recipeSnapshot','servings','amount','unit','nextId','expires','aisle','scheduledDue','seriesAnchor','rotation','skipped','planAmount','leftoverServings','leftoverSourceId','mealSlot'])if(e[key]!==undefined)details[key]=e[key];
  for(const key of ['amount','servings'])if(details[key]!=null)details[key]=Number(details[key]);
  if(details.priority&&!['normal','high','low'].includes(details.priority))throw failure('Invalid task priority.');
  if(details.unit&&String(details.unit).length>20)throw failure('Unit is too long.');

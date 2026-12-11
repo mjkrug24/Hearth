@@ -1,6 +1,6 @@
 import {installCookingMode} from './cooking-mode.js';
 import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,occursOn} from './calendar-model.js';
-import {recipes,hasIngredient} from './recipes.js';
+import {recipes,hasIngredient,recipeSourceUrl} from './recipes.js';
 import {installWorkouts} from './workout-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
 import {remainingLeftovers} from './leftovers.js';
@@ -8,7 +8,7 @@ import {settingsEqual} from './settings-merge.js';
 import {macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
 import {stableUUID,normalizedFood} from './planning.js';
-import {kinds,recipeFor,migrateMeals,plannedShoppingChanges,plannedGroceryAmount,plannedGrocerySources,shoppingReductions,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,foodKey,quantity} from './household-model.js';
+import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,plannedGroceryAmount,plannedGrocerySources,shoppingReductions,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,foodKey,ingredientKey,quantity} from './household-model.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const paths={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
@@ -108,6 +108,7 @@ export function installHousehold(ctx){
  function collapseMacros(container,id,summaryId){const fields=container.querySelector('.macro-target-grid'),details=document.createElement('details');details.id=id;details.className='macro-edit-details';details.innerHTML='<summary>Adjust macro values</summary>';fields.before(Object.assign(document.createElement('p'),{id:summaryId,className:'muted macro-value-summary'}));fields.before(details);details.append(fields);}
  collapseMacros($('#macroEntryForm'),'macroEntryDetails','macroEntrySummary');collapseMacros($('#recipeLogFields'),'recipeMacroDetails','recipeMacroSummary');
  $('#recipeDialog .form-grid').id='recipePlanFields';
+ $('#recipeDate').closest('label').insertAdjacentHTML('afterend','<label>Meal slot<select id="recipeSlot">'+mealSlots.map(slot=>`<option value="${slot}">${slot[0].toUpperCase()+slot.slice(1)}</option>`).join('')+'</select></label>');
  $('#recipeTitle').parentElement.after(Object.assign(document.createElement('nav'),{id:'recipeIntent',className:'section-tabs'}));$('#recipeIntent').setAttribute('aria-label','Recipe action');
  $('#recipeIntent').innerHTML=[['plan','Plan'],['cook','Cook'],['log','Log eaten']].map(([intent,label])=>button(label,`data-recipe-intent="${intent}" aria-pressed="false"`)).join('');
  $('#recipeLogServings').value='1';$('#recipeLogServings').required=true;$('#recipeLogDate').required=true;
@@ -168,7 +169,7 @@ export function installHousehold(ctx){
   const mealSources=plannedGrocerySources(meals,recipes);
   const groceryNote=item=>{
    if(!plannedGroceryAmount(item))return '';
-   const sources=[...(mealSources.get(foodKey(item))||[])];
+   const sources=[...(mealSources.get(ingredientKey(item))||[])];
    return sources.length?'For '+sources.join(', '):'Added for meal plans';
   };
   $('#shoppingProgress').textContent=`${done.length} of ${groceries.length} picked up · ${active.length} remaining`;
@@ -223,7 +224,7 @@ export function installHousehold(ctx){
   const targets=macroTargets(),consumed=dayMacros(macroLogs(),picking?pickerDay:macroDate()),remaining=targets?remainingMacros(targets,consumed):null,hasNeed=remaining&&macroNames.some(name=>remaining[name]>0);
   const list=allRecipes().map(recipe=>{
    const r={...recipe,macros:safeRecipeMacros(recipe)};
-   const stock=Array.isArray(r.portions)?shoppingPreview([{recipeSnapshot:r,servings:r.servings}],[],pantry,groceries):[];
+   const stock=Array.isArray(r.portions)?shoppingPreview([{recipeSnapshot:r,servings:r.servings,due:picking?pickerDay:macroDate()}],[],pantry,groceries):[];
    return {...r,needed:stock.length||r.ingredients.length,owned:stock.filter(row=>row.owned>=row.required).length,
     listed:stock.filter(row=>row.owned<row.required&&!row.amount).length,fit:targets?mealFit(r,targets,consumed):null};
   }).filter(r=>(!q||(r.name+' '+r.ingredients.join(' ')).toLowerCase().includes(q))&&(!max||r.minutes<=max)&&(!$('#'+prefix+'Favorites').checked||fav.includes(r.id))&&(!$('#'+prefix+'Pantry').checked||r.owned===r.needed)&&(!$('#'+prefix+'UseSoon').checked||r.ingredients.some(i=>hasIngredient(soon,i)))).sort((a,b)=>{
@@ -234,6 +235,9 @@ export function installHousehold(ctx){
  }
  const locksCookedRecipe=meal=>!!meal?.leftoverSourceId||remainingLeftovers(meal)!==null;
  const countText=count=>count+' '+(count===1?'serving':'servings');
+ const mealSlot=meal=>mealSlots.includes(meal.mealSlot)?meal.mealSlot:'dinner';
+ const slotLabel=meal=>mealSlot(meal).replace(/^./,letter=>letter.toUpperCase());
+ const bySlot=(a,b)=>mealSlots.indexOf(mealSlot(a))-mealSlots.indexOf(mealSlot(b));
  function mealActions(meal){
   const eaten=macroLogs().filter(entry=>entry.mealId===meal.id),count=eaten.reduce((total,entry)=>total+(Number(entry.servings)||1),0);
   const primary=meal.done?button(count?'Log another portion':'Log eaten',`data-eaten-meal="${meal.id}"`,'primary'):button('Start cooking',`data-start-meal="${meal.id}"`,'primary');
@@ -245,7 +249,7 @@ export function installHousehold(ctx){
   const leftovers=meal.done&&!meal.leftoverSourceId?button('Count leftovers',`data-count-leftovers="${esc(meal.id)}"`,'text-button')+
    (remaining>=1?button('Plan leftovers',`data-plan-leftovers="${esc(meal.id)}"`,'text-button'):''):'';
   const remove=meal.leftoverSourceId?`data-remove-leftovers="${esc(meal.id)}"`:`data-delete-item="${esc(meal.id)}" data-kind="meals"`;
-  return '<div class="meal-flow"><small class="meal-stage">'+stage+portionStatus+logged+'</small>'+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
+  return '<div class="meal-flow"><small class="meal-stage">'+slotLabel(meal)+' &middot; '+stage+portionStatus+logged+'</small>'+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
  }
  async function moveMealLater(button){
   const meal=homeItems('meals').find(item=>item.id===button.dataset.moveMeal);if(!meal)return;
@@ -257,15 +261,15 @@ export function installHousehold(ctx){
  function plannedMealCard(meal){return '<div class="planned-meal">'+button(esc(meal.name),`data-planned-meal="${meal.id}"`,'text-button')+'<small>'+meal.servings+' servings</small>'+mealActions(meal)+'</div>';}
  function cookingQueue(start){
   const end=dateKey(addDays(parseDay(start),2));
-  return homeItems('meals').filter(meal=>!meal.done&&meal.due>=start&&meal.due<=end).sort((a,b)=>a.due.localeCompare(b.due));
+  return homeItems('meals').filter(meal=>!meal.done&&meal.due>=start&&meal.due<=end).sort((a,b)=>a.due.localeCompare(b.due)||bySlot(a,b));
  }
  function cookingRows(start){
   return cookingQueue(start).map(meal=>{
    const day=meal.due===today()?'Today':parseDay(meal.due).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
-   return '<div class="upcoming-meal"><small>'+esc(day)+'</small>'+button(esc(meal.name),`data-start-meal="${esc(meal.id)}" aria-label="Start cooking ${esc(meal.name)}"`,'text-button')+'</div>';
+   return '<div class="upcoming-meal"><small>'+esc(day)+' &middot; '+slotLabel(meal)+'</small>'+button(esc(meal.name),`data-start-meal="${esc(meal.id)}" aria-label="Start cooking ${esc(meal.name)}"`,'text-button')+'</div>';
   }).join('')||'<p class="muted">Nothing left to cook for these three days.</p>';
  }
- function renderToday(){$('#upcomingCookingList').innerHTML=cookingRows(macroDate());const date=macroDate(),meals=homeItems('meals').filter(meal=>meal.due===date);$('#todayMealHeading').textContent=date===today()?"Today's meals":parseDay(date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});$('#todayMealList').innerHTML=meals.map(plannedMealCard).join('')||'<div class="today-empty"><p class="muted">No meals planned for this day.</p>'+button('Log a food','id="jumpToFoodLog"','text-button')+'</div>';renderLeftoverBatches();}
+ function renderToday(){$('#upcomingCookingList').innerHTML=cookingRows(macroDate());const date=macroDate(),meals=homeItems('meals').filter(meal=>meal.due===date).sort(bySlot);$('#todayMealHeading').textContent=date===today()?"Today's meals":parseDay(date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});$('#todayMealList').innerHTML=meals.map(plannedMealCard).join('')||'<div class="today-empty"><p class="muted">No meals planned for this day.</p>'+button('Log a food','id="jumpToFoodLog"','text-button')+'</div>';renderLeftoverBatches();}
  function renderLeftoverBatches(){
   const batches=homeItems('meals').filter(meal=>remainingLeftovers(meal)>0).sort((a,b)=>String(b.due).localeCompare(String(a.due)));
   $('#leftoversPanel').classList.toggle('hidden',!batches.length);
@@ -294,7 +298,7 @@ export function installHousehold(ctx){
  $('#cookingDialog').addEventListener('close',()=>{if(cookingMeal){cookingMeal=null;renderWeek();dashboard();}});
  function renderWeek(){const first=state.mealWeek,dates=Array.from({length:7},(_,i)=>addDays(first,i));if(!dates.some(date=>dateKey(date)===weekDay))weekDay=dates.some(date=>dateKey(date)===today())?today():dateKey(first);$('#mealWeekTitle').textContent=first.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' - '+addDays(first,6).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   $('#mealWeekDays').innerHTML=dates.map(date=>button('<span>'+esc(date.toLocaleDateString(undefined,{weekday:'short'}))+'</span><strong>'+date.getDate()+'</strong>',`data-week-day="${dateKey(date)}" aria-pressed="${dateKey(date)===weekDay}" aria-label="${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}"`)).join('');
-  $('#mealWeekGrid').innerHTML=dates.map(date=>{const key=dateKey(date);return `<section class="meal-day ${key===today()?'is-today':''} ${key===weekDay?'selected-day':''}"><strong>${esc(date.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</strong>${homeItems('meals').filter(meal=>meal.due===key).map(plannedMealCard).join('')}${button(icon('plus')+' Plan',`data-plan-day="${key}"`)}</section>`;}).join('');renderToday();
+  $('#mealWeekGrid').innerHTML=dates.map(date=>{const key=dateKey(date);return `<section class="meal-day ${key===today()?'is-today':''} ${key===weekDay?'selected-day':''}"><strong>${esc(date.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</strong>${homeItems('meals').filter(meal=>meal.due===key).sort(bySlot).map(plannedMealCard).join('')}${button(icon('plus')+' Plan',`data-plan-day="${key}"`)}</section>`;}).join('');renderToday();
  }
  function dailyProgress(){
   const date=today(),logs=macroLogs().filter(entry=>entry.date===date),totals=dayMacros(logs,date),targets=macroTargets(),stored=read('hearth-workouts-'+state.homeAccount,{}),sessions=normalizeSessions(stored?.sessions),profile=normalizeProfile(stored?.profile),schedule=recommendSchedule(profile,sessions,date),next=schedule.find(day=>day.type==='planned');
@@ -310,7 +314,7 @@ export function installHousehold(ctx){
   const day=today();
   const events=displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')&&occursOn(e,day));
   const tasks=homeItems('tasks').filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).slice(0,3);
-  const meals=homeItems('meals').filter(meal=>meal.due===day);
+  const meals=homeItems('meals').filter(meal=>meal.due===day).sort(bySlot);
   const planned=meals.map(meal=>{
    const recipe=recipeFor(meal,allRecipes());
    return `<div class="dinner-preview">${recipe?.image?`<img src="${esc(recipe.image)}" alt="" class="dinner-thumb">`:''}
@@ -334,6 +338,7 @@ export function installHousehold(ctx){
  function openRecipe(id,day=today(),meal=null,intent='plan'){
   const recipe=meal?.recipeSnapshot||allRecipes().find(row=>row.id===id)||recipeFor(meal||{recipeId:id},allRecipes());if(!recipe){openPicker(day,meal);toast('Choose a replacement recipe for this meal.');return;}
   selectedRecipe=recipe;selectedMeal=meal;recipeIntent=intent;$('#recipeTitle').textContent=recipe.name;$('#recipeServings').value=meal?.servings||recipe.servings;$('#recipeDate').value=day;
+  $('#recipeSlot').value=meal?mealSlot(meal):'dinner';
   recipePlanBefore=meal?itemSignature(homeItems('meals').find(row=>row.id===meal.id)):null;
   const macros=safeRecipeMacros(recipe);$('#recipeLogCalories').value=macros?.calories??'';$('#recipeLogDate').value=today();$('#recipeLogServings').value='1';$('#recipeLogError').textContent='';for(const name of macroNames)$('#recipeLog'+name[0].toUpperCase()+name.slice(1)).value=macros?.[name]??'';
   $('#recipeMacroDetails').open=!macros;$('#recipeMacroSummary').textContent=macros?nutritionSummary(macros,recipe):'Enter the macros for this food before logging.';$('#recipeOptions').open=false;renderRecipe();$('#recipeDialog').showModal();
@@ -343,22 +348,25 @@ export function installHousehold(ctx){
  function renderRecipe(){
   if(!selectedRecipe)return;const recipe=selectedRecipe,count=Math.max(1,Math.min(20,Number($('#recipeServings').value)||recipe.servings)),values=safeRecipeMacros(recipe),expanded=$('#recipeMethod')?.open;
   const macros=values?'<p class="recipe-macro-summary">'+esc(nutritionSummary(values,recipe))+'</p>':'<p class="muted">'+esc(nutritionDescription(recipe))+'. Enter values when you log a portion.</p>';
-  $('#recipeDetails').innerHTML=macros+'<details id="recipeMethod" '+(recipeIntent==='cook'||expanded?'open':'')+'><summary>Ingredients & method ('+count+' servings)</summary>'+(recipe.image?'<div class="recipe-hero"><img src="'+esc(recipe.image)+'" alt=""></div>':'')+(recipe.imagePage?'<p class="recipe-image-credit"><a href="'+esc(recipe.imagePage)+'" target="_blank" rel="noopener noreferrer">Photo: '+esc(recipe.imageCredit||'Wikimedia Commons')+'</a></p>':'')+'<h3>Ingredients for '+count+'</h3><ul>'+recipe.portions.map(portion=>'<li>'+quantity(portion.amount*count/recipe.servings)+' '+esc(portion.unit+' '+portion.name)+'</li>').join('')+'</ul><h3>Method</h3><p class="muted">Directions describe the original '+recipe.servings+' servings.</p><ol>'+recipe.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol></details>';
+  const source=recipeSourceUrl(recipe.sourceUrl);
+  const sourceLink=source?`<p><a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Original recipe</a></p>`:'';
+  $('#recipeDetails').innerHTML=macros+sourceLink+'<details id="recipeMethod" '+(recipeIntent==='cook'||expanded?'open':'')+'><summary>Ingredients & method ('+count+' servings)</summary>'+(recipe.image?'<div class="recipe-hero"><img src="'+esc(recipe.image)+'" alt=""></div>':'')+(recipe.imagePage?'<p class="recipe-image-credit"><a href="'+esc(recipe.imagePage)+'" target="_blank" rel="noopener noreferrer">Photo: '+esc(recipe.imageCredit||'Wikimedia Commons')+'</a></p>':'')+'<h3>Ingredients for '+count+'</h3><ul>'+recipe.portions.map(portion=>'<li>'+quantity(portion.amount*count/recipe.servings)+' '+esc(portion.unit+' '+portion.name)+'</li>').join('')+'</ul><h3>Method</h3><p class="muted">Directions describe the original '+recipe.servings+' servings.</p><ol>'+recipe.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol></details>';
   if(recipeIntent==='plan'&&!selectedMeal?.done){
-   const stock=shoppingPreview([{recipeSnapshot:recipe,servings:count}],[],homeItems('pantry'),homeItems('groceries'));
+   const stock=shoppingPreview([{recipeSnapshot:recipe,servings:count,due:$('#recipeDate').value}],[],homeItems('pantry'),homeItems('groceries'));
    const missing=stock.filter(row=>row.amount>0);
    const different=stock.filter(row=>row.warning);
    $('#recipeDetails').insertAdjacentHTML('afterbegin',`<p class="muted">${missing.length?`${missing.length} ingredients to add to shopping if these quantities are still missing.`:'Pantry and shopping list cover these servings.'}${different.length?' Check the units for '+esc(different.map(row=>row.name).join(', '))+'.':''}</p>`);
   }
   const editable=recipe.custom&&allRecipes().some(row=>row.id===recipe.id);$('#deleteRecipeBtn').classList.toggle('hidden',!editable);$('#editRecipeBtn').classList.toggle('hidden',!editable);$('#favoriteRecipe').setAttribute('aria-pressed',String(favorites().includes(recipe.id)));$('#planRecipe').textContent=selectedMeal?'Save meal':'Plan this meal';
   $('#recipePlanFields').classList.toggle('hidden',recipeIntent==='log');$('#recipeDate').closest('label').classList.toggle('hidden',recipeIntent!=='plan');$('#recipeServings').disabled=locksCookedRecipe(selectedMeal)||recipeIntent==='cook'&&!!selectedMeal;
+  $('#recipeSlot').closest('label').classList.toggle('hidden',recipeIntent!=='plan');
   $('#recipeLogFields').classList.toggle('hidden',recipeIntent!=='log');$('#recipeDetails').classList.toggle('hidden',recipeIntent==='log');$('#planRecipe').classList.toggle('hidden',recipeIntent!=='plan');$('#startCooking').classList.toggle('hidden',recipeIntent!=='cook'||!!selectedMeal?.done);$('#cookMeal').classList.toggle('hidden',recipeIntent!=='cook'||!selectedMeal||selectedMeal.done);
   for(const tab of $$('[data-recipe-intent]'))tab.setAttribute('aria-pressed',String(tab.dataset.recipeIntent===recipeIntent));
  }
 
  async function syncPlannedShopping(){
   if(autoShoppingBusy||!state.homeReady||$('#previewDialog').open||state.shared&&state.householdSyncBlocked)return;
-  const signature=state.homeAccount+JSON.stringify(['meals','pantry','groceries','recipes'].map(homeItems));
+  const signature=state.homeAccount+today()+JSON.stringify(['meals','pantry','groceries','recipes'].map(homeItems));
   if(signature===autoShoppingSignature)return;autoShoppingSignature=signature;
   const changes=plannedShoppingChanges(homeItems('meals'),allRecipes(),homeItems('pantry'),homeItems('groceries'));
   if(!changes.length)return;autoShoppingBusy=true;
@@ -439,8 +447,8 @@ export function installHousehold(ctx){
    if(!after||entry.operationId&&ctx.householdOperationPending?.(entry.operationId))throw Error('Wait for this change to sync before undoing it.');
    const home=currentHome(),changes=reverseFoodChanges(entry.before,after,home);
    if(!changes.some(({item})=>item.kind!=='groceries')){
-    const revised=applyChanges(home,changes),keys=new Set(changes.map(({item})=>foodKey(item)));
-    if(plannedShoppingChanges(revised.meals,allRecipes(),revised.pantry,revised.groceries).some(({item})=>keys.has(foodKey(item)))){
+    const revised=applyChanges(home,changes),keys=new Set(changes.map(({item})=>ingredientKey(item)));
+    if(plannedShoppingChanges(revised.meals,allRecipes(),revised.pantry,revised.groceries).some(({item})=>keys.has(ingredientKey(item)))){
      throw Error('Planned meals still need these ingredients. Edit those plans to change what you need.');
     }
    }
@@ -491,7 +499,7 @@ export function installHousehold(ctx){
   }catch(error){if(preview===draft&&dialog.open)$('#previewError').textContent=error.message;}
   finally{if(preview===draft)confirm.disabled=false;}
  };
- async function shopping(meals){const rows=shoppingPreview(meals,allRecipes(),homeItems('pantry'),homeItems('groceries'));if(!rows.length)return toast('Plan a meal first.');showPreview('Review your shopping list','Adjust what to add. Quantities in different units stay separate.',rows.map(r=>({...r,note:`Needs ${r.required} · At home ${r.owned} · Already listed ${r.listed}`})),adjusted=>adjusted.filter(r=>r.amount>0).map(r=>{const existing=homeItems('groceries').find(i=>!i.done&&foodKey(i)===foodKey(r));return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:r.name,amount:quantity((existing?.amount||0)+r.amount),unit:r.unit,done:false,aisle:existing?.aisle||aisleFor(r.name)}};}),rows.map(r=>r.warning).filter(Boolean));}
+ async function shopping(meals){const rows=shoppingPreview(meals,allRecipes(),homeItems('pantry'),homeItems('groceries'));if(!rows.length)return toast('Plan a meal first.');showPreview('Review your shopping list','Adjust what to add. Compatible units are counted together.',rows.map(r=>({...r,note:`Needs ${r.required} · At home ${r.owned} · Already listed ${r.listed}`})),adjusted=>adjusted.filter(r=>r.amount>0).map(r=>{const existing=homeItems('groceries').find(i=>!i.done&&foodKey(i)===foodKey(r));return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:r.name,amount:quantity((existing?.amount||0)+r.amount),unit:r.unit,done:false,aisle:existing?.aisle||aisleFor(r.name)}};}),rows.map(r=>r.warning).filter(Boolean));}
  function transfer(items){items=items.filter(Boolean);if(!items.length)return toast('Check purchased items first.');showPreview('Put groceries away','Confirm the quantities you brought home. Items leave the shopping list after transfer.',items.map(i=>({...i,amount:i.amount||0,note:i.quantity||'Enter the amount purchased'})),rows=>{const next=new Map(homeItems('pantry').map(i=>[i.id,{...i}])),changes=[];for(const r of rows){if(r.amount<=0)continue;let stock=[...next.values()].find(p=>foodKey(p)===foodKey(r)&&(p.expires||'')===(r.expires||''));stock={...stock,id:stock?.id||crypto.randomUUID(),kind:'pantry',name:r.name,unit:r.unit,expires:r.expires||'',amount:quantity((stock?.amount||0)+r.amount),done:false};next.set(stock.id,stock);changes.push({item:homeItems('groceries').find(i=>i.id===r.id),remove:true});}const changed=rows.filter(r=>r.amount>0);return [...changes,...[...next.values()].filter(p=>changed.some(r=>foodKey(r)===foodKey(p)&&(r.expires||'')===(p.expires||''))).map(item=>({item}))];});}
  function cook(meal,startedRecipe=null){
   if(!meal)return;
@@ -599,10 +607,11 @@ export function installHousehold(ctx){
   if(event.target.closest('#jumpToFoodLog')){$('.macro-manual').open=true;$('#macroManualName').focus();}
  });
  $('#recipeServings').oninput=renderRecipe;
+ $('#recipeDate').onchange=renderRecipe;
  $('#favoriteRecipe').onclick=()=>{const list=favorites(),id=selectedRecipe.id,next=list.includes(id)?list.filter(x=>x!==id):[...list,id];if(write('hearth-favorites-'+state.homeAccount,next)===false)return toast('Could not save the favorite.');ctx.syncSettingsToPocketBase?.({favorites:next});renderRecipe();recipeCards();};
  $('#planRecipe').onclick=async()=>{
-  const servings=Number($('#recipeServings').value),due=$('#recipeDate').value;
-  if(!isDateKey(due)||!Number.isFinite(servings)||servings<1||servings>20)return toast('Choose a date and between 1 and 20 servings.');
+  const servings=Number($('#recipeServings').value),due=$('#recipeDate').value,mealSlot=$('#recipeSlot').value;
+  if(!isDateKey(due)||!Number.isFinite(servings)||servings<1||servings>20||!mealSlots.includes(mealSlot))return toast('Choose a date, meal slot, and between 1 and 20 servings.');
   const recipe=selectedRecipe,original=selectedMeal,scope=activityKey();$('#planRecipe').disabled=true;
   try{
    const allMeals=homeItems('meals');
@@ -610,7 +619,7 @@ export function installHousehold(ctx){
    if(locksCookedRecipe(original)&&(servings!==original.servings||itemSignature(recipe)!==itemSignature(recipeFor(original,allRecipes())))){
     throw Error('Move this meal to a new date or update its leftover count.');
    }
-   const meal={...original,id:original?.id||crypto.randomUUID(),kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:structuredClone(recipe),servings,due,done:original?.done||false};
+   const meal={...original,id:original?.id||crypto.randomUUID(),kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:structuredClone(recipe),servings,due,mealSlot,done:original?.done||false};
    const shopping=plannedShoppingChanges([...allMeals.filter(item=>item.id!==meal.id),meal],allRecipes(),homeItems('pantry'),homeItems('groceries'));
    const result=await saveFoodChange((original?'Updated ':'Planned ')+meal.name,[{item:meal},...shopping]);
    if(!result||!sameScope(scope))return;
@@ -618,7 +627,7 @@ export function installHousehold(ctx){
    toast(`${original?'Meal updated.':'Meal planned.'} ${shopping.length?`Updated ${shopping.length} shopping ${shopping.length===1?'item':'items'}.`:'Ingredients are covered.'}${result.pending?' Waiting to sync.':''}`);
   }catch(error){if(sameScope(scope))toast(error.message);}finally{$('#planRecipe').disabled=false;}
  };
- $('#addIngredients').onclick=async()=>{try{await shopping([{recipeId:selectedRecipe.id,recipeSnapshot:selectedRecipe,servings:Number($('#recipeServings').value)||selectedRecipe.servings}]);$('#recipeDialog').close();}catch(e){toast(e.message);}};
+ $('#addIngredients').onclick=async()=>{try{await shopping([{recipeId:selectedRecipe.id,recipeSnapshot:selectedRecipe,servings:Number($('#recipeServings').value)||selectedRecipe.servings,due:$('#recipeDate').value}]);$('#recipeDialog').close();}catch(e){toast(e.message);}};
  $('#buildShopping').onclick=async()=>{try{await shopping(homeItems('meals').filter(m=>!m.done&&m.due>=dateKey(state.mealWeek)&&m.due<dateKey(addDays(state.mealWeek,7))));}catch(e){toast(e.message);}};
  $('#recipeDialog .dialog-actions').insertAdjacentHTML('afterbegin','<button type="button" class="primary" id="startCooking">Start cooking</button>');
  $('#startCooking').onclick=()=>{

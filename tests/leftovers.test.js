@@ -43,6 +43,17 @@ test('Leftover planning rejects unknown stock, impossible allocations and missin
  assert.throws(()=>planLeftovers(setLeftoverServings(batch,1),values),/saved recipe/);
 });
 
+test('A cooked batch can be saved for a different meal slot on the same date',()=>{
+ const counted=setLeftoverServings({...batch,mealSlot:'breakfast'},2,[recipe]);
+ const values={date:batch.due,servings:1,id:'lunch-plan'};
+ const [{item:source},{item:plan}]=planLeftovers(counted,{...values,mealSlot:'lunch'});
+ assert.equal(source.leftoverServings,1);
+ assert.equal(plan.mealSlot,'lunch');
+ assert.equal(plan.due,batch.due);
+ assert.throws(()=>planLeftovers(counted,{...values,mealSlot:'breakfast'}),/different meal date or slot/);
+ assert.throws(()=>planLeftovers(counted,{...values,mealSlot:'snacks'}),/Choose a meal slot/);
+});
+
 test('Removed leftover plans return portions only on request to the original batch',()=>{
  const counted=setLeftoverServings(batch,2,[recipe]);
  const [{item:source},{item:plan}]=planLeftovers(counted,{date:'2026-12-12',servings:1,id:'another-day'});

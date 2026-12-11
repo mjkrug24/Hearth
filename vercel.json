@@ -3,7 +3,8 @@
   "outputDirectory": "public",
   "rewrites": [
     { "source": "/auth/google", "destination": "/api/oauth/start" },
-    { "source": "/auth/google/callback", "destination": "/api/oauth/callback" }
+    { "source": "/auth/google/callback", "destination": "/api/oauth/callback" },
+    { "source": "/api/household/batch", "destination": "/api/household?hearthBatch=1" }
   ],
   "headers": [
     {

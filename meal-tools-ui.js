@@ -6,6 +6,7 @@ import {fingerprint,itemSignature,plannedShoppingChanges} from './household-mode
 const $=selector=>document.querySelector(selector);
 const today=()=>dateKey(new Date());
 const dateLabel=date=>parseDay(date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+const slotLabel=slot=>slot.charAt(0).toUpperCase()+slot.slice(1);
 
 export function installMealTools({home,recipes,targets,logs,favorites,scope,save,toast}){
  const draftDialog=$('#mealDraftDialog'),leftoversDialog=$('#leftoversDialog');
@@ -18,21 +19,36 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
    $('#mealDraftRows').replaceChildren();$('#saveMealDraft').disabled=true;return;
   }
   const current=home();
+  const slots=new FormData(draftForm).getAll('mealSlots');
   draft.rows=draftMeals({startDate,servings:servingField.valueAsNumber,maxMinutes:Number($('#mealDraftMinutes').value)||Infinity,
-   recipes:recipes(),meals:current.meals,pantry:current.pantry,targets:targets(),logs:logs(),favorites:favorites(),selections:draft.selections});
+   recipes:recipes(),meals:current.meals,pantry:current.pantry,targets:targets(),logs:logs(),favorites:favorites(),
+   selections:draft.selections,slots,asOf:today()});
   draft.fingerprint=fingerprint(current);
   $('#mealDraftError').textContent='';
-  $('#mealDraftRows').innerHTML=draft.rows.map(row=>{
-   const day=esc(dateLabel(row.date));
-   if(!row.options.length){
-    return `<div class="meal-draft-row"><strong>${day}</strong><p class="muted">${row.status==='planned'?'Already planned':'No recipes fit this cook time.'}</p></div>`;
-   }
-   return `<div class="meal-draft-row"><label><strong>${day}</strong><select data-draft-day="${row.date}">
-    ${row.options.map(recipe=>`<option value="recipe:${esc(recipe.id)}" ${recipe===row.recipe?'selected':''}>${esc(recipe.name)}${recipe.minutes?' · '+esc(recipe.minutes)+' min':''}</option>`).join('')}
-    <option value="skip" ${row.status==='skipped'?'selected':''}>Skip this day</option>
-   </select></label><p class="muted">${esc(row.reasons.join(' · '))}</p></div>`;
-  }).join('');
+  const rowsByDate=new Map();
+  for(const row of draft.rows){
+   if(!rowsByDate.has(row.date))rowsByDate.set(row.date,[]);
+   rowsByDate.get(row.date).push(row);
+  }
+  $('#mealDraftRows').innerHTML=[...rowsByDate].map(([date,rows])=>`<section class="meal-draft-day" aria-labelledby="draft-day-${date}">
+   <h3 id="draft-day-${date}">${esc(dateLabel(date))}</h3>${rows.map(renderDraftRow).join('')}
+  </section>`).join('')||'<p class="muted">Choose at least one meal to plan.</p>';
   $('#saveMealDraft').disabled=!draft.rows.some(row=>row.recipe);
+ }
+
+ function renderDraftRow(row){
+  const label=slotLabel(row.mealSlot);
+  if(row.status==='planned'){
+   return `<div class="meal-draft-row"><strong>${label}</strong><p class="muted">Already planned: ${esc(row.existing.map(meal=>meal.name).join(', '))}</p></div>`;
+  }
+  if(!row.options.length&&!row.leftovers.length){
+   return `<div class="meal-draft-row"><strong>${label}</strong><p class="muted">No recipes fit this cook time.</p></div>`;
+  }
+  return `<div class="meal-draft-row"><label><strong>${label}</strong><select data-draft-day="${row.date}" data-draft-key="${row.key}" aria-label="${esc(dateLabel(row.date)+' '+label)}">
+   ${row.leftovers.map(({meal,available})=>`<option value="leftovers:${esc(meal.id)}" ${meal.id===row.leftoverSourceId?'selected':''}>${esc(meal.name)} (leftovers, ${available} available)</option>`).join('')}
+   ${row.options.map(recipe=>`<option value="recipe:${esc(recipe.id)}" ${!row.leftoverSourceId&&recipe===row.recipe?'selected':''}>${esc(recipe.name)} · ${esc(recipe.minutes)} min</option>`).join('')}
+   <option value="skip" ${row.status==='skipped'?'selected':''}>Skip ${label.toLowerCase()}</option>
+  </select></label>${row.reasons.length?`<p class="muted">${esc(row.reasons.join(' · '))}</p>`:''}</div>`;
  }
 
  function openDraft(start=today()){
@@ -46,10 +62,14 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
  draftForm.onchange=event=>{
   if(!draft)return;
   const input=event.target;
-  if(input.dataset.draftDay)draft.selections[input.dataset.draftDay]=input.value==='skip'?null:input.value.slice('recipe:'.length);
-  else draft.selections={};
+  const key=input.dataset.draftKey;
+  if(key){
+   const separator=input.value.indexOf(':');
+   const type=separator<0?input.value:input.value.slice(0,separator),id=input.value.slice(separator+1);
+   draft.selections[key]=type==='skip'?null:type==='leftovers'?{leftoverSourceId:id}:id;
+  }else if(input.id==='mealDraftStart')draft.selections={};
   renderDraft();
-  if(input.dataset.draftDay)$('#mealDraftRows [data-draft-day="'+input.dataset.draftDay+'"]')?.focus({preventScroll:true});
+  if(key)$('#mealDraftRows [data-draft-key="'+key+'"]')?.focus({preventScroll:true});
  };
  $('#refreshMealDraft').onclick=()=>renderDraft();
  draftForm.onsubmit=async event=>{
@@ -61,14 +81,20 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
    $('#mealDraftError').textContent='The plan or pantry changed. Refresh suggestions to review the latest list.';
    return;
   }
-  const meals=reviewed.rows.filter(row=>row.recipe).map(({date,recipe,servings})=>({
-   id:crypto.randomUUID(),kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:structuredClone(recipe),servings,due:date,done:false
-  }));
-  if(!meals.length)return;
+  const selected=reviewed.rows.filter(row=>row.recipe);
+  if(!selected.length)return;
   button.disabled=true;
   try{
-   const additions=plannedShoppingChanges([...current.meals,...meals],recipes(),current.pantry,current.groceries);
-   const result=await save('Planned '+meals.length+' '+(meals.length===1?'meal':'meals'),[...meals.map(item=>({item})),...additions]);
+   const allRecipes=recipes(),meals=new Map(current.meals.map(meal=>[meal.id,meal])),changes=new Map();
+   for(const {date,mealSlot,recipe,servings,leftoverSourceId} of selected){
+    const id=crypto.randomUUID();
+    const updated=leftoverSourceId?planLeftovers(meals.get(leftoverSourceId),{date,servings,id,recipes:allRecipes,mealSlot}).map(change=>change.item):
+     [{id,kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:structuredClone(recipe),servings,due:date,done:false,mealSlot}];
+    for(const item of updated){meals.set(item.id,item);changes.set(item.id,{item});}
+   }
+   const additions=plannedShoppingChanges([...meals.values()],allRecipes,current.pantry,current.groceries);
+   if(changes.size+additions.length>200)throw Error('Choose fewer meals so the plan can save with its shopping list.');
+   const result=await save('Planned '+selected.length+' '+(selected.length===1?'meal':'meals'),[...changes.values(),...additions]);
    if(!result||draft!==reviewed||scope()!==reviewed.account||!draftDialog.open)return;
    draftDialog.close();
    toast(result.pending?'Three-day plan saved. Waiting to sync.':
@@ -90,9 +116,9 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
   $('#leftoversError').textContent='';
   $('#saveLeftovers').textContent=mode==='count'?'Save count':mode==='plan'?'Save plan':'Remove meal';
   $('#saveLeftovers').disabled=false;
-  const amount=$('#leftoverAmount'),date=$('#leftoverDate'),restore=$('#restoreLeftovers');
+  const amount=$('#leftoverAmount'),date=$('#leftoverDate'),slot=$('#leftoverMealSlot'),restore=$('#restoreLeftovers');
   const shouldReturn=mode==='remove'&&remainingLeftovers(source)!==null;
-  for(const [input,visible] of [[amount,mode!=='remove'],[date,mode==='plan'],[restore,shouldReturn]]){
+  for(const [input,visible] of [[amount,mode!=='remove'],[date,mode==='plan'],[slot,mode==='plan'],[restore,shouldReturn]]){
    input.disabled=!visible;input.closest('label').classList.toggle('hidden',!visible);
   }
   amount.min=mode==='plan'?'1':'0';
@@ -123,7 +149,7 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
    const amount=$('#leftoverAmount').valueAsNumber;
    const actions={
     count:()=>['Updated leftover count',[{item:setLeftoverServings(meal,amount,recipes())}]],
-    plan:()=>['Planned leftovers',planLeftovers(meal,{date:$('#leftoverDate').value,servings:amount,id:crypto.randomUUID(),recipes:recipes()})],
+    plan:()=>['Planned leftovers',planLeftovers(meal,{date:$('#leftoverDate').value,servings:amount,id:crypto.randomUUID(),recipes:recipes(),mealSlot:$('#leftoverMealSlot').value})],
     remove:()=>['Removed leftover meal',removeLeftoverPlan(meal,source,{returnPortions})]
    };
    const [title,changes]=actions[reviewed.mode]();

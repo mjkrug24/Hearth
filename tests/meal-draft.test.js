@@ -63,3 +63,39 @@ test('macro suggestions use the selected date and one personal serving',()=>{
  assert.ok(draft[0].reasons.includes('34 g protein toward your remaining 50 g'));
  assert.equal(draft[1].recipe,carbs);
 });
+
+test('Draft fills selected slots and shares counted leftovers across suggestions',()=>{
+ const soup=recipe('Soup',[portion('carrots')]);
+ const omelet=recipe('Omelet',[portion('eggs')]);
+ const batch={id:'cooked-soup',due:startDate,mealSlot:'breakfast',name:soup.name,recipeSnapshot:soup,servings:5,done:true,leftoverServings:4};
+ const meals=[batch,{due:'2026-12-31',recipeId:omelet.id,servings:1}];
+ const draft=draftMeals({startDate,recipes:[soup,omelet],slots:['breakfast','lunch','dinner'],servings:2,meals});
+ assert.deepEqual(draft.slice(0,3).map(row=>[row.mealSlot,row.status,row.leftoverSourceId]),[
+  ['breakfast','planned',undefined],['lunch','suggested',batch.id],['dinner','suggested',batch.id]
+ ]);
+ assert.equal(draft.find(row=>row.key==='2026-12-31:dinner').status,'planned');
+ assert.ok(draft.slice(3).every(row=>!row.leftoverSourceId));
+ assert.equal(batch.leftoverServings,4);
+});
+
+test('An explicitly selected leftover batch stays available for its later slot',()=>{
+ const soup=recipe('Soup',[portion('carrots')]);
+ const rice=recipe('Rice',[portion('rice')]);
+ const batch={id:'cooked-soup',due:startDate,mealSlot:'breakfast',name:soup.name,recipeSnapshot:soup,servings:2,done:true,leftoverServings:2};
+ const draft=draftMeals({startDate,recipes:[soup,rice],slots:['lunch','dinner'],servings:2,meals:[batch],
+  selections:{[startDate+':dinner']:{leftoverSourceId:batch.id}}});
+ assert.equal(draft[0].recipe,rice);
+ assert.equal(draft[1].leftoverSourceId,batch.id);
+});
+
+test('Draft reserves compatible pantry units at full precision and ignores lots past their dates',()=>{
+ const chicken=recipe('Chicken',[portion('chicken',1,'lb')]);
+ const rice=recipe('Rice',[portion('rice',500,'g')]);
+ const draft=draftMeals({startDate,recipes:[chicken,rice],servings:1,slots:['dinner'],
+  pantry:[{...portion('chicken',.454,'kg'),expires:startDate},{...portion('rice',2,'kg'),expires:'2026-12-29'}]});
+ assert.equal(draft[0].recipe,chicken);
+ assert.ok(draft[0].reasons.includes('All ingredients in the pantry'));
+ assert.ok(draft[0].reasons.includes('Uses soon: chicken'));
+ assert.equal(draft[1].recipe,rice);
+ assert.ok(!draft[1].reasons.includes('All ingredients in the pantry'));
+});

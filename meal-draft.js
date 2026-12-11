@@ -1,17 +1,21 @@
 import {addDays,dateKey,isDateKey,parseDay} from './calendar-model.js';
-import {foodKey,quantity,recipeFor} from './household-model.js';
+import {ingredientBaseAmount,ingredientKey,mealSlots,pantryAvailableOn,recipeFor} from './household-model.js';
+import {remainingLeftovers} from './leftovers.js';
 import {dayMacros,mealFit} from './nutrition.js';
 
 const limit=(value,min,max)=>Math.min(max,Math.max(min,value));
+const epsilon=1e-8;
+const effectiveDate=(date,asOf)=>date<asOf?asOf:date;
 
 function requirements(recipe,servings){
  const sizes=new Map();
  const recipeServings=Number(recipe?.servings);
  if(!Number.isFinite(recipeServings)||recipeServings<1||!Array.isArray(recipe.portions))return sizes;
  for(const portion of recipe.portions){
-  const amount=Number(portion?.amount)*servings/recipeServings;
-  if(!portion?.name||!portion.unit||!Number.isFinite(amount)||amount<=0)continue;
-  const key=foodKey(portion);
+  if(!portion?.name||!portion.unit)continue;
+  const amount=ingredientBaseAmount(portion)*servings/recipeServings;
+  if(!Number.isFinite(amount)||amount<=0)continue;
+  const key=ingredientKey(portion);
   sizes.set(key,(sizes.get(key)||0)+amount);
  }
  return sizes;
@@ -20,9 +24,10 @@ function requirements(recipe,servings){
 function stockByIngredient(pantry){
  const stock=new Map();
  for(const item of pantry){
-  const amount=Number(item?.amount);
-  if(!item?.name||!item.unit||!Number.isFinite(amount)||amount<=0)continue;
-  const key=foodKey(item);
+  if(!item?.name||!item.unit)continue;
+  const amount=ingredientBaseAmount(item);
+  if(!Number.isFinite(amount)||amount<=0)continue;
+  const key=ingredientKey(item);
   if(!stock.has(key))stock.set(key,[]);
   stock.get(key).push({name:item.name,amount,expires:isDateKey(item.expires)?item.expires:null});
  }
@@ -30,32 +35,31 @@ function stockByIngredient(pantry){
  return stock;
 }
 
-// Match the cooking flow's units and use the earliest eligible stock first.
 // Each evaluation uses the same stock until a choice is reserved.
 function pantryFit(needed,stock,date,soon){
  const used=[];
  const expiring=new Set();
  let covered=0,coverage=0,soonCoverage=0;
  for(const [key,amount] of needed){
-  let remaining=quantity(amount);
+  let remaining=amount;
   let expiringAmount=0;
   for(const lot of stock.get(key)||[]){
-   if(lot.expires&&lot.expires<date)continue;
+   if(!pantryAvailableOn(lot,date))continue;
    const take=Math.min(remaining,lot.amount);
    if(take<=0)continue;
    used.push({lot,amount:take});
-   remaining=quantity(remaining-take);
+   remaining-=take;
    if(lot.expires&&lot.expires<=soon){expiring.add(lot.name);expiringAmount+=take;}
-   if(!remaining)break;
+   if(remaining<=epsilon)break;
   }
-  if(!remaining)covered++;
+  if(remaining<=epsilon)covered++;
   coverage+=1-limit(remaining/amount,0,1);
   soonCoverage+=limit(expiringAmount/amount,0,1);
  }
  return {used,expiring,covered,coverage:coverage/needed.size||0,soonCoverage:soonCoverage/needed.size||0};
 }
 
-function reserve(used){for(const {lot,amount} of used)lot.amount=quantity(lot.amount-amount);}
+function reserve(used){for(const {lot,amount} of used)lot.amount-=amount;}
 
 function macroFit(recipe,targets,consumed){
  try{return mealFit(recipe,targets,consumed);}catch{return null;}
@@ -73,7 +77,7 @@ function reasonsFor(candidate){
  return reasons.slice(0,3);
 }
 
-export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,logs=[],favorites=[],maxMinutes=Infinity,servings=2,selections={}}){
+export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,logs=[],favorites=[],maxMinutes=Infinity,servings=2,selections={},slots,asOf=startDate}){
  if(!isDateKey(startDate))throw Error('Choose a valid date for the meal plan.');
  const dateList=Array.from({length:3},(_,offset)=>dateKey(addDays(parseDay(startDate),offset)));
  const portions=Number(servings);
@@ -82,6 +86,8 @@ export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,lo
  const stock=stockByIngredient(pantry);
  const usedRecipes=new Set();
  const favoriteRecipes=new Set(favorites.map(String));
+ const selectedSlots=Array.isArray(slots)?mealSlots.filter(slot=>slots.includes(slot)):[null];
+ const rowKeys=dateList.flatMap(date=>selectedSlots.map(mealSlot=>({date,mealSlot,key:mealSlot?`${date}:${mealSlot}`:date})));
  const occupied=new Map(dateList.map(date=>[date,meals.filter(meal=>meal?.due===date)]));
  const candidates=recipes.flatMap(recipe=>{
   const minutes=Number(recipe?.minutes);
@@ -96,17 +102,44 @@ export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,lo
    const recipe=recipeFor(meal,recipes);
    if(!recipe)continue;
    usedRecipes.add(String(recipe.id));
-   if(!meal.done)reserve(pantryFit(requirements(recipe,Number(meal.servings)),stock,date,date).used);
+   const when=effectiveDate(date,asOf);
+   if(!meal.done)reserve(pantryFit(requirements(recipe,Number(meal.servings)),stock,when,when).used);
   }
  }
 
- return dateList.map(date=>{
-  const row={date,recipe:null,servings:portions,reasons:[],options:[]};
-  if(occupied.get(date).length)return {...row,status:'planned'};
-  const soon=dateKey(addDays(parseDay(date),7));
+ const leftovers=new Map(meals.flatMap(meal=>{
+  const available=remainingLeftovers(meal);
+  if(available<portions||!meal.id)return [];
+  const recipe=recipeFor(meal,recipes);
+  return recipe?[[meal.id,{meal,recipe,available}]]:[];
+ }));
+ const openRows=rowKeys.map(row=>({...row,existing:occupied.get(row.date).filter(meal=>!row.mealSlot||(meal.mealSlot||'dinner')===row.mealSlot)}));
+ const leftoverFits=({meal},{date,mealSlot})=>mealSlot&&date>=asOf&&
+  (date!==meal.due||mealSlot!==(meal.mealSlot||'dinner'));
+ const requestedLeftovers=new Map();
+ const explicitLeftoverRows=new Set();
+ for(const row of openRows){
+  const sourceId=selections?.[row.key]?.leftoverSourceId,batch=leftovers.get(sourceId);
+  if(row.existing.length||!batch||!leftoverFits(batch,row))continue;
+  const reserved=requestedLeftovers.get(sourceId)||0;
+  if(reserved+portions<=batch.available){
+   requestedLeftovers.set(sourceId,reserved+portions);
+   explicitLeftoverRows.add(row.key);
+  }
+ }
+
+ return openRows.map(({date,mealSlot,key,existing})=>{
+  const row={date,mealSlot,key,recipe:null,servings:portions,reasons:[],options:[],leftovers:[]};
+  if(existing.length)return {...row,status:'planned',existing};
+  const selection=selections?.[key],sourceId=selection?.leftoverSourceId;
+  const requested=requestedLeftovers.get(sourceId)||0;
+  if(explicitLeftoverRows.has(key))requestedLeftovers.set(sourceId,requested-portions);
+  const when=effectiveDate(date,asOf),soon=dateKey(addDays(parseDay(when),7));
   const consumed=dayMacros(logs,date);
+  row.leftovers=[...leftovers.values()].filter(batch=>leftoverFits(batch,row)&&
+   batch.available-(requestedLeftovers.get(batch.meal.id)||0)>=portions);
   const ranked=candidates.map(({recipe,needed})=>{
-   const fit=pantryFit(needed,stock,date,soon);
+   const fit=pantryFit(needed,stock,when,soon);
    const nutrition=macroFit(recipe,targets,consumed);
    const favorite=favoriteRecipes.has(String(recipe.id));
    const repeated=Number(usedRecipes.has(String(recipe.id)));
@@ -114,8 +147,15 @@ export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,lo
    return {recipe,needed,fit,nutrition,favorite,repeated,score};
   }).sort((a,b)=>a.repeated-b.repeated||b.score-a.score||Number(a.recipe.minutes)-Number(b.recipe.minutes)||a.recipe.name.localeCompare(b.recipe.name));
   row.options=ranked.map(({recipe})=>recipe);
-  if(selections?.[date]===null)return {...row,status:'skipped'};
-  const selected=ranked.find(({recipe})=>String(recipe.id)===String(selections?.[date]))||ranked[0];
+  if(selection===null)return {...row,status:'skipped'};
+  const selectedLeftovers=row.leftovers.find(batch=>batch.meal.id===sourceId)||(!selection?row.leftovers[0]:undefined);
+  if(selectedLeftovers){
+   const {meal,recipe}=selectedLeftovers;
+   leftovers.set(meal.id,{...selectedLeftovers,available:selectedLeftovers.available-portions});
+   usedRecipes.add(String(recipe.id));
+   return {...row,status:'suggested',recipe,leftoverSourceId:meal.id,reasons:['Already cooked']};
+  }
+  const selected=ranked.find(({recipe})=>String(recipe.id)===String(selection))||ranked[0];
   if(!selected)return {...row,status:'unavailable'};
   reserve(selected.fit.used);
   usedRecipes.add(String(selected.recipe.id));

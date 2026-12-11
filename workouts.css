@@ -119,3 +119,31 @@
 #workoutTemplateList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}.workout-template-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}.workout-template-card h3{margin:0;font-size:17px;overflow-wrap:anywhere}.workout-template-card p{margin:6px 0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}.workout-template-note{white-space:pre-wrap}.workout-template-actions{display:flex;align-items:center;gap:10px;margin-top:auto}.workout-template-actions .meal-menu{margin-left:auto}.workout-template-actions .meal-menu>div{display:grid;gap:5px}.workout-template-actions summary{min-width:48px}
 .workout-template-notes{margin:12px 0}.workout-template-dialog form>.muted{margin-top:12px}.workout-template-dialog .workout-custom-fields{grid-template-columns:repeat(3,minmax(0,1fr))}.workout-template-dialog .workout-custom-fields>button{grid-column:1/-1;justify-self:start}.workout-template-move{display:flex;gap:4px;flex-shrink:0}.workout-template-set{display:grid;grid-template-columns:48px minmax(80px,1fr) minmax(95px,1fr) 36px;gap:8px;align-items:center;margin:8px 0}.workout-template-set>span{font-size:12px;font-weight:600}.workout-template-set label,.workout-template-replace{display:grid;gap:5px;font-size:12px;min-width:0}.workout-template-set input,.workout-template-replace select{width:100%;min-width:0}.workout-template-replace{margin-top:10px}.workout-template-set .icon{min-width:36px;width:36px;min-height:36px;height:36px}.workout-template-dialog .workout-entry-head>strong{overflow-wrap:anywhere}
 @media(max-width:700px){.workout-library-card{padding:16px}.workout-library-card>.card-heading{flex-wrap:wrap;margin-bottom:12px}.workout-template-dialog .workout-custom-fields{grid-template-columns:1fr}.workout-template-set{grid-template-columns:35px minmax(65px,1fr) minmax(75px,1fr) 36px;gap:5px}.workout-template-dialog .workout-entry{padding:12px}.workout-template-dialog .workout-entry-head{flex-wrap:wrap}.workout-template-move{margin-left:auto}.workout-toolbar .section-tabs{flex:1;min-width:250px}}
+
+#workoutWorkspace .workout-resume{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:var(--content-width);margin:0 auto 14px;padding:14px 16px}
+.workout-resume h2{font-size:17px;margin:0 0 3px}
+.workout-resume p,.workout-mode p{font-size:13px;margin:0;overflow-wrap:anywhere}
+.workout-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.workout-mode button{font-size:13px}
+.workout-active-label{display:none}
+.workout-skipped{display:block;color:var(--muted);font-size:10px}
+.workout-focused .dialog-heading{margin-bottom:10px}
+.workout-focused :is(.workout-intro,.workout-effort-help,.workout-date-label,.workout-add-row,.workout-custom,.workout-previous,.workout-progression-note,[data-add-set],[data-remove-set],[data-remove-exercise],.workout-set>span,.workout-set label:has(.workout-effort)){display:none}
+.workout-focused .workout-set{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
+.workout-focused .workout-set label{grid-column:auto;grid-row:auto;margin:0}
+.workout-focused .workout-set label input{max-width:none}
+.workout-focused .workout-active-label{display:block;font-weight:600}
+.workout-focused .workout-set-list{margin:10px 0 0}
+.workout-rate-set{display:flex;align-items:end;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.workout-rate-set fieldset{min-width:0;flex:1 1 290px;margin:0;padding:0;border:0}
+.workout-rate-set legend{margin-bottom:6px;font-weight:600}
+.workout-effort-buttons{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-bottom:5px}
+.workout-effort-buttons button{min-width:0;min-height:44px;padding:0}
+#workoutDiscard{color:var(--danger);font-size:13px;padding-inline:3px}
+@media(max-width:590px){
+ .workout-focused{padding:16px}
+ .workout-effort-buttons{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .workout-focused .dialog-actions{margin-top:6px}
+ .workout-focused .dialog-spacer{display:none}
+ .workout-focused .dialog-actions .primary{width:100%}
+}

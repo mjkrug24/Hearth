@@ -3,6 +3,12 @@ export const macroNames=['protein','carbs','fat'];
 export const emptyMacros=()=>({protein:0,carbs:0,fat:0});
 const massUnits=new Map([['g',1],['kg',1000],['oz',28.349523125],['lb',453.59237]]);
 const volumeUnits=new Map([['ml',1],['l',1000],['tsp',4.92892159375],['tbsp',14.78676478125],['cup',236.5882365]]);
+export function ingredientMeasure(unit){
+ const name=String(unit||'each').trim().toLowerCase()||'each';
+ if(massUnits.has(name))return {unit:'g',factor:massUnits.get(name)};
+ if(volumeUnits.has(name))return {unit:'ml',factor:volumeUnits.get(name)};
+ return {unit:name,factor:1};
+}
 export const ingredientUnits=['each','pack','bag','box','bottle','carton','can','lb','oz','g','kg','ml','l','cup','tbsp','tsp','clove','fillet','pinch'];
 const macroSources=new Map([
  ['label','Package label'],['reference','Reference values'],['ingredients','Calculated from ingredient data'],
@@ -45,11 +51,8 @@ export function normalizeIngredientNutrition(value){
 function nutritionFactor(portion,basis){
  const amount=Number(portion.amount);
  if(!Number.isFinite(amount)||amount<=0)return null;
- if(portion.unit===basis.unit)return amount/basis.amount;
- for(const units of [massUnits,volumeUnits]){
-  if(units.has(portion.unit)&&units.has(basis.unit))return amount*units.get(portion.unit)/(basis.amount*units.get(basis.unit));
- }
- return null;
+ const portionMeasure=ingredientMeasure(portion.unit),basisMeasure=ingredientMeasure(basis.unit);
+ return portionMeasure.unit===basisMeasure.unit?amount*portionMeasure.factor/(basis.amount*basisMeasure.factor):null;
 }
 
 const calculatedCalories=macros=>macros.protein*4+macros.carbs*4+macros.fat*9;

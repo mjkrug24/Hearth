@@ -74,3 +74,30 @@ test('Count, reserve, and return shared leftovers while keeping the saved food s
  await expect(page.locator('#leftoversPanel')).toContainText('3 servings left');
  await expect.poll(async()=>{const data=await saved(page);return data.meals.map(row=>row.id);}).toEqual([original.id]);
 });
+
+test('Draft reserves leftovers for open slots and saves uncooked meals with their grocery shortfalls',async({page})=>{
+ const breakfast={...meal(today,true),mealSlot:'breakfast',leftoverServings:4};
+ const omelet=recipes[2];
+ await setup(page,{meals:[breakfast],groceries:[],pantry:[]});
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#draftTodayMeals').click();
+ const dialog=page.locator('#mealDraftDialog');
+ await dialog.getByRole('checkbox',{name:'Breakfast'}).check();
+ await dialog.getByRole('checkbox',{name:'Lunch'}).check();
+ const slot=(date,name)=>dialog.locator(`[data-draft-key="${date}:${name}"]`);
+ await expect(dialog.locator('.meal-draft-day').first()).toContainText('Already planned: '+breakfast.name);
+ await expect(slot(today,'lunch')).toHaveValue('leftovers:'+breakfast.id);
+ await expect(slot(today,'dinner')).toHaveValue('leftovers:'+breakfast.id);
+ await slot(tomorrow,'lunch').selectOption('recipe:'+omelet.id);
+ for(const key of [`${tomorrow}:breakfast`,`${tomorrow}:dinner`,'2026-09-17:breakfast','2026-09-17:lunch','2026-09-17:dinner']){
+  await dialog.locator(`[data-draft-key="${key}"]`).selectOption('skip');
+ }
+ expect(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+ await page.locator('#saveMealDraft').click();
+ await expect(dialog).toBeHidden();
+ const home=await saved(page),leftovers=home.meals.filter(row=>row.leftoverSourceId===breakfast.id);
+ expect(home.meals.find(row=>row.id===breakfast.id).leftoverServings).toBe(0);
+ expect(leftovers.map(row=>[row.mealSlot,row.due,row.done,row.servings])).toEqual([['lunch',today,true,2],['dinner',today,true,2]]);
+ expect(home.meals.find(row=>row.due===tomorrow)).toMatchObject({recipeId:omelet.id,mealSlot:'lunch',done:false});
+ expect(home.groceries.map(row=>row.name).sort()).toEqual(omelet.portions.map(row=>row.name).sort());
+});

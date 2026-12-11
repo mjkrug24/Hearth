@@ -3,6 +3,9 @@ import {validateChanges} from './_lib/household.js';
 import {randomUUID} from 'node:crypto';
 const flatten=row=>({...row,...row.details,id:row.id,name:row.name,createdBy:row.created_by,updatedBy:row.updated_by,completedBy:row.completed_by});
 export default async function handler(req,res){
+ if(req.query?.hearthBatch==='1'&&(req.method!=='POST'||!Array.isArray(req.body?.changes))){
+  return json(res,400,{error:'A batch requires POST with changes.'});
+ }
  try{guard(req,res);
   if(process.env.HEARTH_BACKEND==='supabase')return json(res,410,{error:'This operation belongs to Hearth’s older household backend.'});
   if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY||!process.env.HOUSEHOLD_MEMBERS){if(req.method==='GET')return json(res,200,{shared:false,configured:false,items:[]});throw failure('Household storage is not configured.',503);}

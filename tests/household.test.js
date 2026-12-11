@@ -45,7 +45,34 @@ test('Shopping reductions flag only tracked surplus and respect other plans, pur
  assert.deepEqual(shoppingReductions([],[],[],groceries),[{item:mixed,amount:4}]);
  assert.deepEqual(shoppingReductions(meals,[],[],[manual,bought,other]),[]);
 });
-test('Cooking takes earliest-expiring stock first, reports shortages and never goes negative',()=>{const late=stock('tomato',3,'each',{expires:'2026-10-01'}),early=stock('tomato',1,'each',{expires:'2026-09-16'});const result=cookingPreview({recipeSnapshot:recipe,servings:2},[],[late,early]);assert.equal(result.rows[0].id,early.id);assert.equal(result.rows[0].amount,1);assert.equal(result.rows[1].amount,2);const shortage=cookingPreview({recipeSnapshot:recipe,servings:4},[],[early,stock('tomato',50,'g')]);assert.match(shortage.warnings.join(' '),/5 each/);assert.match(shortage.warnings.join(' '),/other units/);});
+test('Cooking takes earliest-expiring stock first, reports shortages and never goes negative',()=>{const late=stock('tomato',3,'each',{expires:'2026-10-01'}),early=stock('tomato',1,'each',{expires:'2026-09-16'});const result=cookingPreview({recipeSnapshot:recipe,servings:2},[],[late,early],'2026-09-16');assert.equal(result.rows[0].id,early.id);assert.equal(result.rows[0].amount,1);assert.equal(result.rows[1].amount,2);const shortage=cookingPreview({recipeSnapshot:recipe,servings:4},[],[early,stock('tomato',50,'g')],'2026-09-16');assert.match(shortage.warnings.join(' '),/5 each/);assert.match(shortage.warnings.join(' '),/other units/);});
+
+test('Shopping and cooking use compatible quantities in the original pantry units',()=>{
+ const date='2026-09-16',chicken=stock('Chicken',500,'g',{expires:date});
+ const meal={servings:2,due:date,recipeSnapshot:{...recipe,portions:[{name:'chicken',amount:1,unit:'lb'}]}};
+ assert.deepEqual(plannedShoppingChanges([meal],[],[chicken],[],date),[]);
+ const cooking=cookingPreview(meal,[],[chicken],date);
+ assert.deepEqual(cooking.rows,[{...chicken,amount:453.59,maximum:500}]);
+ assert.deepEqual(cooking.warnings,[]);
+ const expired=cookingPreview(meal,[],[chicken],'2026-09-17');
+ assert.deepEqual(expired.rows,[]);
+ assert.match(expired.warnings.join(' '),/dates that have passed/);
+ assert.equal(plannedShoppingChanges([meal],[],[chicken],[],'2026-09-17')[0].item.amount,1);
+});
+
+test('Shopping allocates dated lots once and reviews surplus across compatible units',()=>{
+ const date='2026-09-16',later='2026-09-17';
+ const meal=(due,amount,unit)=>({servings:2,due,recipeSnapshot:{...recipe,portions:[{name:'milk',amount,unit}]}});
+ const early=meal(date,0.5,'l'),late=meal(later,250,'ml');
+ const pantry=[stock('milk',500,'ml',{expires:date}),stock('milk',0.15,'l')];
+ const bought=stock('milk',40,'ml',{kind:'groceries',done:true});
+ const [change]=plannedShoppingChanges([late,early],[],pantry,[bought],date);
+ assert.equal(change.item.amount,0.06);
+ assert.equal(change.item.unit,'l');
+ assert.deepEqual(plannedShoppingChanges([late,early],[],pantry,[bought,change.item],date),[]);
+ assert.deepEqual(shoppingReductions([late,early],[],pantry,[bought,change.item],date),[]);
+ assert.deepEqual(shoppingReductions([early],[],pantry,[bought,change.item],date),[{item:change.item,amount:0.06}]);
+});
 test('Chore postponement keeps monthly anchor, skip rotates, and repeated advancement has one next ID',async()=>{const task={id:crypto.randomUUID(),kind:'tasks',name:'Clean',due:'2026-02-10',scheduledDue:'2026-01-31',repeat:'monthly',rotation:['a','b'],assignedTo:'a'};const changes=await advanceChore(task,true),again=await advanceChore(task,true);assert.equal(changes[1].item.due,'2026-02-28');assert.equal(changes[1].item.assignedTo,'b');assert.equal(changes[1].item.id,again[1].item.id);assert.equal(changes[0].item.skipped,true);const march=await advanceChore(changes[1].item);assert.equal(march[1].item.due,'2026-03-31');assert.equal(march[1].item.assignedTo,'a');});
 test('Compound local changes are immutable and use-soon includes overdue positive stock',()=>{const first=stock('Rice',2),home={pantry:[first],groceries:[]};const next=applyChanges(home,[{item:{...first,amount:1}},{item:stock('Milk',1),remove:true}]);assert.equal(home.pantry[0].amount,2);assert.equal(next.pantry[0].amount,1);assert.equal(useSoon([stock('A',1,'each',{expires:'2026-09-14'}),stock('B',0,'each',{expires:'2026-09-16'}),stock('C',1,'each',{expires:'2026-09-30'})],'2026-09-15').length,1);});
 test('Server rejects invalid inventory, recurrence, rotation, and duplicate operations',()=>{const item=stock('Rice',2);assert.throws(()=>validateChanges([{item:{...item,amount:-1}}],[]),/amount/);assert.throws(()=>validateChanges([{item:{...item,expires:'2026-02-31'}}],[]),/expires/);assert.throws(()=>validateChanges([{item},{item}],[]),/Duplicate/);assert.throws(()=>validateChanges([{item:{...item,rotation:['stranger']}}],['owner']),/rotation/);assert.throws(()=>validateChanges([{item:{...item,kind:'tasks',repeat:'daily'}}],[]),/due date/);});

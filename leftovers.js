@@ -1,5 +1,5 @@
 import {isDateKey} from './calendar-model.js';
-import {recipeFor} from './household-model.js';
+import {mealSlots,recipeFor} from './household-model.js';
 
 function servingCount(value){
  if(typeof value==='string'&&value.trim())value=Number(value);
@@ -23,19 +23,22 @@ export function setLeftoverServings(meal,value,recipes=[]){
 
 // Save these together against the household revision used for the review.
 // The new meal is already cooked, so it does not add grocery or pantry work.
-export function planLeftovers(meal,{date,servings,id,recipes=[]}){
+export function planLeftovers(meal,{date,servings,id,recipes=[],mealSlot}){
  const available=remainingLeftovers(meal);
  if(!available)throw Error('Count the leftovers before planning them.');
  const count=servingCount(servings);
  if(count===null||count<1||count>available)throw Error('Choose at least one serving and no more than the available leftovers.');
- if(!isDateKey(date)||date===meal.due)throw Error('Choose a different meal date.');
+ if(mealSlot&&!mealSlots.includes(mealSlot))throw Error('Choose a meal slot for the leftovers.');
+ if(!isDateKey(date)||date===meal.due&&(!mealSlot||mealSlot===(meal.mealSlot||'dinner'))){
+  throw Error('Choose a different meal date or slot.');
+ }
  if(typeof id!=='string'||!id||id===meal.id||typeof meal.id!=='string'||!meal.id)throw Error('Could not identify the leftover batch.');
  const source=setLeftoverServings(meal,available-count,recipes);
  if(!source.recipeSnapshot)throw Error('This batch needs a saved recipe before it can be planned again.');
  return [{item:source},{item:{
   id,kind:'meals',name:meal.name,recipeId:source.recipeId??source.recipeSnapshot.id,
   recipeSnapshot:structuredClone(source.recipeSnapshot),servings:count,due:date,
-  done:true,leftoverSourceId:meal.id
+  done:true,leftoverSourceId:meal.id,...(mealSlot?{mealSlot}:{})
  }}];
 }
 

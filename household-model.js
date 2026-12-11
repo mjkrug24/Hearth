@@ -1,9 +1,43 @@
-import {dateKey,parseDay,addDays} from './calendar-model.js';
+import {dateKey,parseDay,addDays,isDateKey} from './calendar-model.js';
 import {normalizedFood,nextDue,stableUUID} from './planning.js';
+import {ingredientMeasure} from './nutrition.js';
 
 export const kinds=['tasks','groceries','pantry','meals','recipes'];
+export const mealSlots=['breakfast','lunch','dinner'];
 export const foodKey=i=>normalizedFood(i.name)+'|'+i.unit;
+export const ingredientKey=i=>normalizedFood(i.name)+'|'+ingredientMeasure(i.unit).unit;
+export const ingredientBaseAmount=i=>Number(i.amount)*ingredientMeasure(i.unit).factor;
+export const pantryAvailableOn=(item,date)=>!isDateKey(item.expires)||item.expires>=date;
 export const quantity=n=>Math.round(Number(n)*100)/100;
+const localDay=()=>dateKey(new Date());
+const deadline=item=>isDateKey(item.expires)?item.expires:'9999';
+const byExpiry=(a,b)=>deadline(a).localeCompare(deadline(b));
+const measuredAmount=item=>{
+ const amount=ingredientBaseAmount(item);
+ return Number.isFinite(amount)&&amount>0?amount:0;
+};
+const inUnit=(amount,unit)=>amount/ingredientMeasure(unit).factor;
+function pantryLots(pantry){
+ const lots=new Map();
+ for(const item of pantry){
+  const key=ingredientKey(item);
+  if(!lots.has(key))lots.set(key,[]);
+  lots.get(key).push({item,remaining:measuredAmount(item)});
+ }
+ for(const group of lots.values())group.sort((a,b)=>byExpiry(a.item,b.item));
+ return lots;
+}
+function remainingAfterStock(lots,required,date){
+ let remaining=required;
+ for(const lot of lots){
+  if(!pantryAvailableOn(lot.item,date))continue;
+  const used=Math.min(lot.remaining,remaining);
+  lot.remaining-=used;
+  remaining-=used;
+  if(remaining<1e-8)return 0;
+ }
+ return remaining;
+}
 export function recipeFor(meal,recipes){
  if(meal.recipeSnapshot)return meal.recipeSnapshot;
  const exact=recipes.find(r=>r.id===meal.recipeId);if(exact)return exact;
@@ -12,14 +46,38 @@ export function recipeFor(meal,recipes){
  const named=recipes.filter(r=>r.name===meal.name);return named.length===1?named[0]:undefined;
 }
 export function migrateMeals(meals,recipes){return meals.map(m=>{const r=recipeFor(m,recipes);return r?{...m,recipeId:r.id,recipeSnapshot:structuredClone(r)}:m;});}
-export function shoppingPreview(meals,recipes,pantry,groceries){
- const totals=new Map();
- for(const meal of meals){const r=recipeFor(meal,recipes);if(!r)throw Error('Choose a replacement recipe for '+meal.name+' before building shopping.');
-  for(const p of r.portions){const key=foodKey(p),row=totals.get(key)||{...p,required:0};row.required+=p.amount*meal.servings/r.servings;totals.set(key,row);}}
- return [...totals.values()].map(row=>{
-  const amount=list=>list.filter(i=>foodKey(i)===foodKey(row)).reduce((n,i)=>n+(Number(i.amount)||0),0);
-  const owned=amount(pantry),listed=amount(groceries);
-  return {...row,required:quantity(row.required),owned:quantity(owned),listed:quantity(listed),amount:quantity(Math.max(0,row.required-owned-listed)),warning:[...pantry,...groceries].some(i=>normalizedFood(i.name)===normalizedFood(row.name)&&i.unit!==row.unit)?'Different units also listed; review separately.':''};
+function shoppingRequirements(meals,recipes,pantry,asOf){
+ const totals=new Map(),neededOn=meal=>isDateKey(meal.due)&&meal.due>asOf?meal.due:asOf;
+ const stock=pantryLots(pantry);
+ for(const meal of [...meals].sort((a,b)=>neededOn(a).localeCompare(neededOn(b)))){
+  const recipe=recipeFor(meal,recipes);
+  if(!recipe)throw Error('Choose a replacement recipe for '+meal.name+' before building shopping.');
+  const date=neededOn(meal);
+  for(const portion of recipe.portions){
+   const key=ingredientKey(portion),row=totals.get(key)||{portion,required:0,owned:0};
+   const required=measuredAmount(portion)*meal.servings/recipe.servings,lots=stock.get(key)||[];
+   if(!Number.isFinite(required)||required<=0)continue;
+   const remaining=remainingAfterStock(lots,required,date);
+   row.required+=required;
+   row.owned+=required-remaining;
+   if(remaining>0&&lots.some(lot=>lot.remaining>0&&!pantryAvailableOn(lot.item,date)))row.skippedDatedStock=true;
+   totals.set(key,row);
+  }
+ }
+ return totals;
+}
+export function shoppingPreview(meals,recipes,pantry,groceries,asOf=localDay()){
+ const totals=shoppingRequirements(meals,recipes,pantry,asOf);
+ return [...totals].map(([key,{portion,required,owned,skippedDatedStock}])=>{
+  const listed=groceries.filter(item=>ingredientKey(item)===key).reduce((sum,item)=>sum+measuredAmount(item),0);
+  const display=amount=>quantity(inUnit(amount,portion.unit));
+  const warnings=[];
+  if([...pantry,...groceries].some(item=>normalizedFood(item.name)===normalizedFood(portion.name)&&ingredientKey(item)!==key)){
+   warnings.push('Different units also listed. Review them separately.');
+  }
+  if(skippedDatedStock)warnings.push(`${portion.name}: some pantry dates pass before the meal.`);
+  const warning=warnings.join(' ');
+  return {...portion,required:display(required),owned:display(owned),listed:display(listed),amount:display(Math.max(0,required-owned-listed)),warning};
  });
 }
 // Pool demand across uncooked plans so pantry stock is only counted once.
@@ -28,9 +86,9 @@ export function plannedGroceryAmount(item){
  const amount=Number(item.planAmount),total=Number(item.amount);
  return Number.isFinite(amount)&&Number.isFinite(total)&&amount>0&&amount<=total?quantity(amount):0;
 }
-export function plannedShoppingChanges(meals,recipes,pantry,groceries){
+export function plannedShoppingChanges(meals,recipes,pantry,groceries,asOf=localDay()){
  const planned=uncookedPlans(meals,recipes);
- return shoppingPreview(planned,recipes,pantry,groceries).filter(row=>row.amount>0).map(row=>{
+ return shoppingPreview(planned,recipes,pantry,groceries,asOf).filter(row=>row.amount>0).map(row=>{
   const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row));
   return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,unit:row.unit,
    amount:quantity((Number(existing?.amount)||0)+row.amount),planAmount:quantity((existing?plannedGroceryAmount(existing):0)+row.amount),
@@ -41,43 +99,55 @@ export function plannedGrocerySources(meals,recipes){
  const sources=new Map();
  for(const meal of uncookedPlans(meals,recipes)){
   for(const portion of recipeFor(meal,recipes).portions){
-   const key=foodKey(portion);
+   const key=ingredientKey(portion);
    if(!sources.has(key))sources.set(key,new Set());
    sources.get(key).add(meal.name);
   }
  }
  return sources;
 }
-export function shoppingReductions(meals,recipes,pantry,groceries){
- const needed=new Map(shoppingPreview(uncookedPlans(meals,recipes),recipes,pantry,[]).map(row=>[foodKey(row),row.amount]));
+export function shoppingReductions(meals,recipes,pantry,groceries,asOf=localDay()){
+ const needs=shoppingRequirements(uncookedPlans(meals,recipes),recipes,pantry,asOf);
  const surplus=new Map();
  for(const item of groceries){
-  const key=foodKey(item),amount=Number(item.amount);
-  if(!Number.isFinite(amount)||amount<=0)continue;
-  surplus.set(key,(surplus.get(key)??-(needed.get(key)||0))+amount);
+  const key=ingredientKey(item),need=needs.get(key);
+  surplus.set(key,(surplus.get(key)??(need?need.owned-need.required:0))+measuredAmount(item));
  }
  const reductions=[];
  for(const item of groceries){
   if(item.done)continue;
-  const key=foodKey(item),amount=Math.min(plannedGroceryAmount(item),quantity(surplus.get(key)||0));
+  const key=ingredientKey(item),available=inUnit(surplus.get(key)||0,item.unit);
+  const amount=Math.min(plannedGroceryAmount(item),Math.floor((available+1e-8)*100)/100);
   if(amount<=0)continue;
   reductions.push({item,amount});
-  surplus.set(key,surplus.get(key)-amount);
+  surplus.set(key,surplus.get(key)-ingredientBaseAmount({...item,amount}));
  }
  return reductions;
 }
-export function cookingPreview(meal,recipes,pantry){
+export function cookingPreview(meal,recipes,pantry,date=localDay()){
  const r=recipeFor(meal,recipes);if(!r)throw Error('Choose a replacement recipe before cooking this meal.');
- const available=pantry.map(i=>({...i})).sort((a,b)=>(a.expires||'9999').localeCompare(b.expires||'9999'));
- const rows=[],warnings=[];
- for(const p of r.portions){let needed=quantity(p.amount*meal.servings/r.servings);
-  for(const stock of available.filter(i=>foodKey(i)===foodKey(p))){const amount=Math.min(needed,stock.amount||0);if(amount>0){rows.push({...stock,amount,maximum:stock.amount});stock.amount-=amount;needed=quantity(needed-amount);}}
-  if(needed>0)warnings.push(p.name+': '+needed+' '+p.unit+' not available in pantry.');
-  if(available.some(i=>normalizedFood(i.name)===normalizedFood(p.name)&&i.unit!==p.unit))warnings.push(p.name+': other units need manual review.');
+ const stock=pantryLots(pantry);
+ const warnings=new Set();
+ for(const portion of r.portions){
+  const key=ingredientKey(portion),lots=stock.get(key)||[];
+  const required=measuredAmount(portion)*meal.servings/r.servings;
+  if(!Number.isFinite(required)||required<=0)continue;
+  const remaining=remainingAfterStock(lots,required,date);
+  const shortage=quantity(inUnit(remaining,portion.unit));
+  if(shortage>0)warnings.add(`${portion.name}: ${shortage} ${portion.unit} not available in pantry.`);
+  if(lots.some(({item,remaining})=>remaining>0&&!pantryAvailableOn(item,date))){
+   warnings.add(`${portion.name}: pantry dates that have passed were skipped.`);
+  }
+  if(pantry.some(item=>normalizedFood(item.name)===normalizedFood(portion.name)&&ingredientKey(item)!==key)){
+   warnings.add(`${portion.name}: other units need manual review.`);
+  }
  }
- // A stock row can serve multiple recipe lines. Deduct it once.
- const merged=new Map();for(const row of rows){const prev=merged.get(row.id);if(prev)prev.amount=quantity(prev.amount+row.amount);else merged.set(row.id,{...row,maximum:pantry.find(i=>i.id===row.id).amount});}
- return {rows:[...merged.values()],warnings};
+ const rows=[...stock.values()].flat().sort((a,b)=>byExpiry(a.item,b.item)).flatMap(({item,remaining})=>{
+  const maximum=Number(item.amount),used=measuredAmount(item)-remaining;
+  const amount=Math.min(maximum,quantity(inUnit(used,item.unit)));
+  return amount>0?[{...item,amount,maximum}]:[];
+ });
+ return {rows,warnings:[...warnings]};
 }
 export function applyChanges(home,changes){const next=structuredClone(home);for(const {item,remove} of changes){next[item.kind]=(next[item.kind]||[]).filter(i=>i.id!==item.id);if(!remove)next[item.kind].push(item);}return next;}
 const canonical=(key,value)=>value&&typeof value==='object'&&!Array.isArray(value)

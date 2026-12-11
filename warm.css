@@ -403,8 +403,19 @@ aside{padding-top:14px}
 .meal-draft-row p{margin:4px 0 0;font-size:13px}
 #draftWeekMeals{margin-inline-end:6px}
 #leftoversPanel{grid-column:1/-1;margin-bottom:14px}
+.recipe-heading-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
 .leftover-batch{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line)}
 .leftover-batch small{display:block}
 .leftover-batch>div:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .grocery-source{color:var(--muted)}
 @media(max-width:540px){.meal-draft-fields{grid-template-columns:1fr}.today-meal-heading h2{flex:0 0 100%}}
+#mealDraftDialog{width:min(760px,calc(100% - 24px))}
+.meal-draft-slots{display:flex;flex-wrap:wrap;gap:0 18px;margin:8px 0 14px;padding:0 12px}
+.meal-draft-slots label{margin:0}
+#mealDraftRows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.meal-draft-day{min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px}
+.meal-draft-day h3{font-size:15px;margin:0 0 8px}
+.meal-draft-day .meal-draft-row:last-child{padding-bottom:0}
+.meal-draft-day label{margin:0}
+#mealDraftRows>p{grid-column:1/-1}
+@media(max-width:650px){#mealDraftRows{grid-template-columns:1fr}}
