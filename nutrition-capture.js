@@ -1,5 +1,5 @@
-import {nutritionFromLabelText} from './nutrition-label.js';
-import {createBarcodeReader,frameCanvas,readBarcodePhoto,readBarcodeVideo} from './barcode-scanner.js';
+import {nutritionFromCameraText,nutritionFromLabelText} from './nutrition-label.js';
+import {createBarcodeReader,frameCanvas,readBarcodeVideo} from './barcode-scanner.js';
 
 const libraries=new Map();
 let stopActiveCamera=null;
@@ -25,19 +25,18 @@ async function loadPhoto(file){
  }finally{URL.revokeObjectURL(url);}
 }
 
-async function lookupBarcode(value,signal){
- const code=String(value).replace(/[\s-]/g,'');
- if(!/^(?:\d{8}|\d{12,14})$/.test(code))throw Error('Enter the digits printed below the barcode.');
+async function lookupBarcode(code,signal){
  let response;
  try{response=await fetch('/api/food-lookup?barcode='+code,{signal,cache:'no-store'});}
- catch(error){if(signal.aborted)throw error;throw Error('Barcode lookup needs an internet connection. You can still enter the label values.');}
+ catch(error){if(signal.aborted)throw error;throw Error('Barcode read. Product lookup needs an internet connection.');}
  const result=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(result.error||'Could not look up this barcode.');
+ if(response.status===400)throw Error('Try scanning the retail barcode again, or take a label photo.');
+ if(!response.ok)throw Error('Barcode read. '+(result.error||'Could not look up this product.'));
  return result;
 }
 
-async function recognizeLabel(file,signal){
- const image=await loadPhoto(file),canvas=frameCanvas(image,document.createElement('canvas'),2600);
+async function withLabelWorker(signal,work){
+ if(signal.aborted)throw signal.reason;
  const library=await loadLibrary('Tesseract','/vendor/food/tesseract.min.js');
  if(signal.aborted)throw signal.reason;
  const base=location.origin+'/vendor/food';
@@ -46,27 +45,60 @@ async function recognizeLabel(file,signal){
  let stop;
  const cancelled=new Promise((_,reject)=>{stop=()=>reject(signal.reason);});
  signal.addEventListener('abort',stop,{once:true});
- try{
-  const {data}=await Promise.race([worker.recognize(canvas),cancelled]);
-  return nutritionFromLabelText(data.text);
- }finally{signal.removeEventListener('abort',stop);await worker.terminate();}
+ try{return await Promise.race([work(worker),cancelled]);}
+ finally{signal.removeEventListener('abort',stop);await worker.terminate();}
+}
+
+async function recognizeLabel(file,signal){
+ const image=await loadPhoto(file),canvas=frameCanvas(image,document.createElement('canvas'),2600);
+ return withLabelWorker(signal,async worker=>nutritionFromLabelText((await worker.recognize(canvas)).data.text));
+}
+
+const wait=milliseconds=>new Promise(resolve=>setTimeout(resolve,milliseconds));
+
+async function findLiveLabel(video,signal,current){
+ // Give the fast barcode reader time to finish before loading the OCR engine.
+ await wait(1000);
+ if(signal.aborted||!current())throw Error('Camera closed.');
+ const canvas=document.createElement('canvas');
+ return withLabelWorker(signal,async worker=>{
+  while(!signal.aborted&&current()){
+   if(video.videoWidth&&video.videoHeight){
+    const {data}=await worker.recognize(frameCanvas(video,canvas,1600));
+    const result=nutritionFromCameraText(data.text);
+    if(result)return {label:result};
+   }
+   await wait(1000);
+  }
+  throw Error('Camera closed.');
+ });
+}
+
+async function scanFoodVideo(video,readBarcode,signal,current){
+ const scan=new AbortController(),stop=()=>scan.abort();
+ signal.addEventListener('abort',stop,{once:true});
+ let timer;
+ const timeout=()=>Error('Could not read yet. Move the barcode or full nutrition label closer, or upload a label photo.');
+ const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(timeout()),30000);});
+ const barcode=async()=>{
+  const code=await readBarcodeVideo(video,readBarcode,scan.signal,current);
+  if(!code)throw Error('Camera closed.');
+  return {code};
+ };
+ try{return await Promise.race([Promise.any([barcode(),findLiveLabel(video,scan.signal,current)]).catch(()=>{throw timeout();}),deadline]);}
+ finally{clearTimeout(timer);signal.removeEventListener('abort',stop);scan.abort();}
 }
 
 export function installNutritionCapture(host,{onResult,isCurrent=()=>true}){
  host.innerHTML=`<div class="nutrition-capture-actions">
-  <label class="button nutrition-photo">Photo of nutrition label<input class="sr-only" type="file" accept="image/*" data-label-photo></label>
-  <button class="button" type="button" data-barcode-camera>Scan barcode</button>
-  <label class="button nutrition-photo barcode-photo">Use a barcode photo<input type="file" accept="image/*" aria-label="Use a barcode photo" data-barcode-photo></label>
+  <button class="button" type="button" data-barcode-camera>Use camera</button>
+  <label class="button nutrition-photo">Upload label photo<input type="file" accept="image/*" aria-label="Upload label photo" data-label-photo></label>
+  <input hidden type="file" accept="image/*" capture="environment" data-label-camera>
  </div><div class="barcode-camera" data-barcode-view hidden>
-  <div class="barcode-camera-frame"><video muted autoplay playsinline aria-label="Barcode camera preview"></video><div class="barcode-camera-guide" aria-hidden="true"></div></div>
+  <div class="barcode-camera-frame"><video muted autoplay playsinline aria-label="Nutrition camera preview"></video><div class="barcode-camera-guide" aria-hidden="true"></div></div>
   <button type="button" class="button" data-barcode-stop>Stop camera</button>
- </div><p class="muted nutrition-capture-status" role="status" data-nutrition-status></p>
- <div class="nutrition-barcode">
-  <label>Barcode digits<input type="text" inputmode="numeric" maxlength="20" autocomplete="off" data-barcode-digits></label>
-  <button type="button" class="button" data-barcode-search>Look up</button>
- </div>`;
- const label=host.querySelector('[data-label-photo]'),barcode=host.querySelector('[data-barcode-photo]');
- const digits=host.querySelector('[data-barcode-digits]'),search=host.querySelector('[data-barcode-search]');
+ </div><p class="muted nutrition-capture-status" role="status" data-nutrition-status></p>`;
+ const labelInputs=host.querySelectorAll('[data-label-camera],[data-label-photo]');
  const output=host.querySelector('[data-nutrition-status]');
  const camera=host.querySelector('[data-barcode-camera]'),view=host.querySelector('[data-barcode-view]');
  const video=view.querySelector('video'),stopButton=view.querySelector('[data-barcode-stop]');
@@ -80,7 +112,8 @@ export function installNutritionCapture(host,{onResult,isCurrent=()=>true}){
 
  function reset(){
   abort();
-  label.value=barcode.value=digits.value=output.textContent='';
+  for(const input of labelInputs)input.value='';
+  output.textContent='';
  }
 
  async function run(message,task){
@@ -95,13 +128,6 @@ export function installNutritionCapture(host,{onResult,isCurrent=()=>true}){
    output.textContent=[result.name||'',result.nutrition?'Review the values below.':'',...(result.warnings||[])].filter(Boolean).join(' ');
   }catch(error){if(current())output.textContent=error.message||'Could not read nutrition. Enter the values below.';}
   finally{if(active===request)active=null;}
- }
-
- function lookUpScan(value,signal){
-  if(signal.aborted)throw signal.reason;
-  digits.value=value;
-  output.textContent='Read '+value+'. Looking up the product…';
-  return lookupBarcode(value,signal);
  }
 
  async function scanCamera(signal,current){
@@ -125,18 +151,18 @@ export function installNutritionCapture(host,{onResult,isCurrent=()=>true}){
   view.scrollIntoView({block:'nearest'});
   try{
    try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920}}});}
-   catch{throw Error('Could not open the camera. Check camera permission, or use a barcode photo or the digits below.');}
+   catch{throw Error('Could not open the camera. Allow camera access to scan, or use a label photo.');}
    if(!current())return null;
-   if(document.hidden){output.textContent='Tap Scan barcode to start the camera again.';return null;}
+   if(document.hidden){output.textContent='Tap Use camera to start again.';return null;}
    const track=stream.getVideoTracks()[0];
    const capabilities=track?.getCapabilities?.();
    if(capabilities?.focusMode?.includes('continuous'))track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
    video.srcObject=stream;
    try{await video.play();}
-   catch{throw Error('The camera preview could not start. Try a barcode photo or enter the digits below.');}
+   catch{throw Error('Could not start the scanner preview. Try again or use a label photo.');}
    if(!current())return null;
-   output.textContent='Center all the bars in the frame and hold steady until they look sharp.';
-   return await readBarcodeVideo(video,readBarcode,signal,current);
+   output.textContent='Point at the barcode or fill the view with the Nutrition Facts label. Hold steady.';
+   return await scanFoodVideo(video,readBarcode,signal,current);
   }finally{
    signal.removeEventListener('abort',cleanup);
    document.removeEventListener('visibilitychange',stopIfHidden);
@@ -147,27 +173,26 @@ export function installNutritionCapture(host,{onResult,isCurrent=()=>true}){
 
  camera.onclick=()=>{
   if(!navigator.mediaDevices?.getUserMedia){
-   output.textContent='Live camera is unavailable here. Choose a barcode photo or enter the digits.';
-   barcode.click();return;
+   output.textContent='Take a clear photo of the full Nutrition Facts label.';
+   host.querySelector('[data-label-camera]').click();
+   return;
   }
   stopActiveCamera?.();
   run('Opening the camera…',async(signal,current)=>{
-   const code=await scanCamera(signal,current);
-   if(code&&current())return lookUpScan(code,signal);
+   const match=await scanCamera(signal,current);
+   if(!match||!current())return;
+   if(match.label)return match.label;
+   output.textContent='Barcode read. Looking up the product…';
+   return lookupBarcode(match.code,signal);
   });
  };
  stopButton.onclick=()=>{abort();output.textContent='Camera stopped.';};
- barcode.onclick=label.onclick=()=>{stopActiveCamera?.();};
-
- label.onchange=()=>{
-  const file=label.files[0];label.value='';
-  if(file)run('Reading the nutrition label…',signal=>recognizeLabel(file,signal));
- };
- barcode.onchange=()=>{
-  const file=barcode.files[0];barcode.value='';
-  if(file)run('Reading the barcode photo…',async signal=>lookUpScan(await readBarcodePhoto(await loadPhoto(file),readBarcode,signal),signal));
- };
- search.onclick=()=>run('Looking up the barcode…',signal=>lookupBarcode(digits.value,signal));
- digits.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();search.click();}});
+ for(const input of labelInputs){
+  input.onclick=()=>{stopActiveCamera?.();};
+  input.onchange=()=>{
+   const file=input.files[0];input.value='';
+   if(file)run('Reading the nutrition label…',signal=>recognizeLabel(file,signal));
+  };
+ }
  return {reset,stop:()=>abort(true)};
 }

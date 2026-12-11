@@ -411,12 +411,9 @@ aside{padding-top:14px}
 .pantry-transfer{border-bottom:1px solid var(--line)}
 .pantry-transfer .preview-row{border-bottom:0;padding-bottom:4px}
 .pantry-transfer-unit{width:100px}
-.nutrition-capture-actions,.nutrition-barcode{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
-.nutrition-barcode label{flex:1 1 120px;margin:0}
-.nutrition-barcode button{align-self:flex-end}
+.nutrition-capture-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
 .nutrition-photo{position:relative}
-.nutrition-photo input[type=file]{position:absolute;width:1px;height:1px;left:0;bottom:0}
-.barcode-photo input[type=file]{inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.nutrition-photo input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .nutrition-photo:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .nutrition-capture-status{overflow-wrap:anywhere}
 .barcode-camera{margin-top:10px}

@@ -33,3 +33,13 @@ export function nutritionFromLabelText(value){
   ...(serving?.servingConversion?{servingConversion:serving.servingConversion}:{}),
   ...(Number.isSafeInteger(slices)&&slices>0&&slices<=100000?{packageQuantity:{amount:slices,unit:'slice'}}:{}),warnings};
 }
+
+export function nutritionFromCameraText(text){
+ try{
+  const result=nutritionFromLabelText(text),{amount,unit,macros}=result.nutrition;
+  const minimumFields=/\bnutrition\s+facts\b/i.test(text)?3:4;
+  if(!(amount>0&&amount<=100000)||!unit||macros.calories==null||Object.keys(macros).length<minimumFields)return null;
+  result.nutrition.reference='Nutrition label camera';
+  return result;
+ }catch{return null;}
+}

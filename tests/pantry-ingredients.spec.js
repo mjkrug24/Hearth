@@ -7,7 +7,6 @@ async function startTransfer(page,quantity=1){
  await page.addInitScript(({bread,quantity})=>{
   localStorage.setItem('hearth-guest','1');
   localStorage.setItem('hearth-home',JSON.stringify({groceries:[{id:'bread-purchase',kind:'groceries',name:bread,amount:quantity,unit:'loaf',done:true}]}));
-  Object.defineProperty(window,'BarcodeDetector',{value:undefined,configurable:true});
  },{bread,quantity});
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
@@ -20,36 +19,26 @@ async function startTransfer(page,quantity=1){
  return dialog;
 }
 
-async function barcodePhoto(page){
- return page.evaluate(()=>{
-  const left=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
-  const text='036000291452';
-  const right=[...text.slice(6)].map(digit=>left[Number(digit)].replace(/[01]/g,bit=>bit==='0'?'1':'0')).join('');
-  const bits='101'+[...text.slice(0,6)].map(digit=>left[Number(digit)]).join('')+'01010'+right+'101';
-  const canvas=document.createElement('canvas');canvas.width=580;canvas.height=220;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,580,220);
-  ctx.fillStyle='#000';[...bits].forEach((bit,index)=>{if(bit==='1')ctx.fillRect(52+index*5,20,5,175);});
-  const photo=document.createElement('canvas');photo.width=5200;photo.height=3400;
-  const scene=photo.getContext('2d');scene.fillStyle='#cbc8ba';scene.fillRect(0,0,photo.width,photo.height);
-  scene.translate(3380,2050);scene.rotate(.045);scene.drawImage(canvas,-130,-58,260,116);
-  return photo.toDataURL('image/png').split(',')[1];
+async function labelPhoto(page){
+ const photo=await page.evaluate(()=>{
+  const canvas=document.createElement('canvas');canvas.width=1120;canvas.height=720;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1120,720);ctx.fillStyle='#000';ctx.font='42px Arial';
+  const lines=['Nutrition Facts','16 servings per container','Serving size 1 slice (28 g)','Calories 70','Total Fat 1 g','Total Carbohydrate 13 g','Protein 3 g'];
+  lines.forEach((line,index)=>ctx.fillText(line,40,75+index*82));
+  return canvas.toDataURL('image/png').split(',')[1];
  });
+ return {name:'nutrition-label.png',mimeType:'image/png',buffer:Buffer.from(photo,'base64')};
 }
 
-function upload(image,name){return {name,mimeType:'image/png',buffer:Buffer.from(image,'base64')};}
-
-test('Scan a loaf at put-away, then find it by typing and calculate recipe nutrition from its slices',async({page})=>{
- let barcode;
- await page.route('**/api/food-lookup?*',route=>{
-  barcode=new URL(route.request().url()).searchParams.get('barcode');
-  return route.fulfill({json:{name:bread,nutrition:{amount:100,unit:'g',macros:{calories:250,protein:10,carbs:40,fat:3},source:'reference',reference:'Open Food Facts test'},
-   packageQuantity:{amount:16,unit:'slice'},servingConversion:{amount:1,unit:'slice',quantity:28,quantityUnit:'g'},warnings:[]}});
- });
+test('Upload a nutrition label at put-away and use the saved serving size in a recipe',async({page})=>{
  const dialog=await startTransfer(page,2);
- await dialog.locator('[data-barcode-photo]').setInputFiles(upload(await barcodePhoto(page),'barcode.png'));
+ const upload=dialog.getByLabel('Upload label photo',{exact:true});
+ await expect(upload).not.toHaveAttribute('capture',/./);
+ await expect(upload).toHaveAttribute('accept','image/*');
+ const [chooser]=await Promise.all([page.waitForEvent('filechooser'),dialog.getByText('Upload label photo',{exact:true}).click()]);
+ await chooser.setFiles(await labelPhoto(page));
+ await expect(dialog.locator('[data-label-macro=calories]')).toHaveValue('70',{timeout:20000});
  await expect(dialog.getByLabel(`${bread} quantity`)).toHaveValue('32');
- expect(['036000291452','0036000291452']).toContain(barcode);
- await expect(dialog.locator('[data-label-macro=calories]')).toHaveValue('250');
  await dialog.locator('#confirmPreview').click();
  await expect(dialog).toBeHidden();
  await page.locator('[data-app=meals]').click();
@@ -65,25 +54,21 @@ test('Scan a loaf at put-away, then find it by typing and calculate recipe nutri
  await name.press('ArrowDown');await name.press('Enter');
  await expect(name).toHaveValue(bread);
  await expect(row.getByLabel('Ingredient unit')).toHaveValue('slice');
- await expect(recipe.locator('#ingredientNutritionPreview')).toContainText('70 kcal');
+ await row.getByLabel('Ingredient unit').selectOption('g');
+ await row.getByLabel('Ingredient amount').fill('56');
+ await expect(recipe.locator('#ingredientNutritionPreview')).toContainText('140 kcal');
  await recipe.locator('#customRecipeSteps').fill('Toast the bread.');
  await recipe.locator('#saveCustomRecipeBtn').click();
  await expect(recipe).toBeHidden();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));
- expect(saved.pantry[0]).toMatchObject({amount:32,unit:'slice',nutrition:{amount:100,unit:'g'}});
- expect(saved.recipes[0].macros).toMatchObject({calories:70,protein:2.8,carbs:11.2,fat:0.8});
+ expect(saved.pantry[0]).toMatchObject({amount:32,unit:'slice',nutrition:{amount:1,unit:'slice'}});
+ expect(saved.recipes[0].macros).toMatchObject({calories:140,protein:6,carbs:26,fat:2});
 });
 
-test('A real uploaded label image fills reviewable nutrition and slice counts',async({page})=>{
+test('Uploaded nutrition and slice counts stay editable and are discarded on cancel',async({page})=>{
  const dialog=await startTransfer(page);
- const photo=await page.evaluate(()=>{
-  const canvas=document.createElement('canvas');canvas.width=1120;canvas.height=720;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,1120,720);ctx.fillStyle='#000';ctx.font='42px Arial';
-  const lines=['Nutrition Facts','16 servings per container','Serving size 1 slice (28 g)','Calories 70','Total Fat 1 g','Total Carbohydrate 13 g','Protein 3 g'];
-  lines.forEach((line,index)=>ctx.fillText(line,40,75+index*82));
-  return canvas.toDataURL('image/png').split(',')[1];
- });
- await dialog.locator('[data-label-photo]').setInputFiles(upload(photo,'nutrition-label.png'));
+ const photo=dialog.getByLabel('Upload label photo',{exact:true});
+ await photo.setInputFiles(await labelPhoto(page));
  await expect(dialog.locator('[data-label-macro=protein]')).toHaveValue('3',{timeout:20000});
  await expect(dialog.locator('[data-label-unit]')).toHaveValue('slice');
  await expect(dialog.getByLabel(`${bread} quantity`)).toHaveValue('16');

@@ -1,12 +1,12 @@
 const retailFormats=['ean_13','ean_8','upc_a','upc_e','itf','code_128'];
 const productCode=value=>/^(?:\d{8}|\d{12,14})$/.test(value||'')?value:null;
 
-export function frameCanvas(source,canvas,maximum,{x=.5,y=.5,width=1,height=1}={}){
+export function frameCanvas(source,canvas,maximum,{width=1,height=1}={}){
  const originalWidth=source.videoWidth||source.naturalWidth||source.width;
  const originalHeight=source.videoHeight||source.naturalHeight||source.height;
  const croppedWidth=Math.max(1,Math.round(originalWidth*width));
  const croppedHeight=Math.max(1,Math.round(originalHeight*height));
- const left=Math.round(originalWidth*x-croppedWidth/2),top=Math.round(originalHeight*y-croppedHeight/2);
+ const left=Math.round((originalWidth-croppedWidth)/2),top=Math.round((originalHeight-croppedHeight)/2);
  const scale=Math.min(1,maximum/Math.max(croppedWidth,croppedHeight));
  const targetWidth=Math.max(1,Math.round(croppedWidth*scale)),targetHeight=Math.max(1,Math.round(croppedHeight*scale));
  if(canvas.width!==targetWidth||canvas.height!==targetHeight){canvas.width=targetWidth;canvas.height=targetHeight;}
@@ -20,7 +20,7 @@ export function createBarcodeReader(loadZXing){
  let detector,decoder;
  try{if(globalThis.BarcodeDetector)detector=new BarcodeDetector({formats:retailFormats});}catch{}
 
- async function read(canvas,rotate=false){
+ async function read(canvas){
   if(detector){
    try{
     const result=(await detector.detect(canvas)).map(code=>productCode(code.rawValue)).find(Boolean);
@@ -28,12 +28,7 @@ export function createBarcodeReader(loadZXing){
    }catch{}
   }
   decoder??=await zxingDecoder(loadZXing);
-  const code=decoder(canvas);
-  if(code||!rotate)return code;
-  const turned=document.createElement('canvas');turned.width=canvas.height;turned.height=canvas.width;
-  const context=turned.getContext('2d');
-  context.translate(turned.width,0);context.rotate(Math.PI/2);context.drawImage(canvas,0,0);
-  return decoder(turned);
+  return decoder(canvas);
  }
  return read;
 }
@@ -56,21 +51,9 @@ async function zxingDecoder(loadZXing){
  };
 }
 
-export async function readBarcodePhoto(image,read,signal){
- const canvas=document.createElement('canvas');
- const regions=[{}, {width:.62,height:.62}, {width:.36,height:.36},
-  ...[.3,.7].flatMap(x=>[.3,.7].map(y=>({x,y,width:.58,height:.58})))];
- for(const region of regions){
-  if(signal.aborted)throw signal.reason;
-  const code=await read(frameCanvas(image,canvas,2300,region),true);
-  if(code)return code;
- }
- throw Error('Could not read the bars. Try a sharp photo with the whole barcode close to the camera, or enter the digits.');
-}
-
 export async function readBarcodeVideo(video,read,signal,isCurrent){
- const canvas=document.createElement('canvas'),deadline=performance.now()+30000;
- while(!signal.aborted&&isCurrent()&&performance.now()<deadline){
+ const canvas=document.createElement('canvas');
+ while(!signal.aborted&&isCurrent()){
   if(video.videoWidth&&video.videoHeight){
    const code=await read(frameCanvas(video,canvas,1250,{width:.9,height:.5}));
    if(code)return code;
@@ -78,6 +61,5 @@ export async function readBarcodeVideo(video,read,signal,isCurrent){
   await new Promise(resolve=>setTimeout(resolve,200));
  }
  if(signal.aborted)throw signal.reason;
- if(!isCurrent())return null;
- throw Error('No barcode read yet. Try again with the bars closer and in focus, use a barcode photo, or enter the digits.');
+ return null;
 }

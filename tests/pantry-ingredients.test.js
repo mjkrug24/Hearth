@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {preferredPantryUnit,normalizePantryNutrition,normalizeServingConversion,pantryNutritionForUnit} from '../pantry-model.js';
-import {nutritionFromLabelText} from '../nutrition-label.js';
+import {nutritionFromCameraText,nutritionFromLabelText} from '../nutrition-label.js';
 import {barcodeCandidates,nutritionForProduct} from '../api/_lib/food-lookup.js';
 import {validateChanges} from '../api/_lib/household.js';
 
@@ -31,6 +31,14 @@ test('Label OCR text recognizes a serving and explicit package count without gue
  assert.deepEqual(partial.nutrition.macros,{calories:70,protein:3});
  assert.equal(partial.packageQuantity,undefined);
  assert.ok(partial.warnings.length);
+});
+
+test('Live recognition waits for a readable serving and enough nutrition fields',()=>{
+ assert.equal(nutritionFromCameraText('200 calories\nProtein 10g'),null);
+ assert.equal(nutritionFromCameraText('Nutrition Facts\nServing size 1 slice (28g)\nCalories 70'),null);
+ const result=nutritionFromCameraText('Nutrition Facts\nServing size 1 slice (28g)\nCalories 70\nTotal Fat 1g\nProtein 3g');
+ assert.equal(result.nutrition.reference,'Nutrition label camera');
+ assert.deepEqual(result.nutrition.macros,{calories:70,fat:1,protein:3});
 });
 
 test('Barcode input validates checksums and product metadata keeps nutrition basis and label attribution',()=>{
