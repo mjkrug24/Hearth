@@ -43,7 +43,7 @@ export function installPantryNutrition(host,{stockUnit,onProduct=()=>{},isCurren
  }
 
  const capture=installNutritionCapture(field('nutrition-capture'),{
-  isCurrent:()=>root.isConnected&&isCurrent(),
+  isCurrent:()=>root.open&&root.getClientRects().length>0&&isCurrent(),
   onResult(result){
    onProduct(result);
    const nutrition=result.nutrition;
@@ -57,6 +57,7 @@ export function installPantryNutrition(host,{stockUnit,onProduct=()=>{},isCurren
    if(result.servingConversion)showConversion(result.servingConversion);
   }
  });
+ root.addEventListener('toggle',()=>{if(!root.open)capture.stop();});
 
  function reset(item={}){
   capture.reset();

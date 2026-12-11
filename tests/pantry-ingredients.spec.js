@@ -29,7 +29,10 @@ async function barcodePhoto(page){
   const canvas=document.createElement('canvas');canvas.width=580;canvas.height=220;
   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,580,220);
   ctx.fillStyle='#000';[...bits].forEach((bit,index)=>{if(bit==='1')ctx.fillRect(52+index*5,20,5,175);});
-  return canvas.toDataURL('image/png').split(',')[1];
+  const photo=document.createElement('canvas');photo.width=5200;photo.height=3400;
+  const scene=photo.getContext('2d');scene.fillStyle='#cbc8ba';scene.fillRect(0,0,photo.width,photo.height);
+  scene.translate(3380,2050);scene.rotate(.045);scene.drawImage(canvas,-130,-58,260,116);
+  return photo.toDataURL('image/png').split(',')[1];
  });
 }
 
