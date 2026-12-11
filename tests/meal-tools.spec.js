@@ -1,0 +1,76 @@
+import {test,expect} from '@playwright/test';
+import {recipes} from '../recipes.js';
+
+const today='2026-09-15',tomorrow='2026-09-16';
+const recipe=recipes[0];
+const meal=(date,done=false)=>({id:crypto.randomUUID(),kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:recipe,servings:4,due:date,done});
+const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));
+async function setup(page,home){
+ await page.clock.install({time:new Date(today+'T14:00:00Z')});
+ await page.addInitScript(data=>{
+  localStorage.setItem('hearth-guest','1');
+  if(!localStorage.getItem('meal-tools-seeded')){
+   localStorage.setItem('meal-tools-seeded','1');
+   localStorage.setItem('hearth-home',JSON.stringify(data));
+  }
+ },home);
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').click();
+}
+
+test('Review a three-day draft, then safely remove grocery surplus when a meal is canceled',async({page})=>{
+ const existing=meal(today,true),first=recipe.portions[0];
+ const manual={id:crypto.randomUUID(),kind:'groceries',name:first.name,unit:first.unit,amount:0.25,done:false};
+ await setup(page,{meals:[existing],groceries:[manual]});
+ await page.locator('#draftTodayMeals').click();
+ await expect(page.locator('#mealDraftRows')).toContainText('Already planned');
+ await page.locator('[data-draft-day="'+tomorrow+'"]').selectOption('recipe:'+recipe.id);
+ await page.locator('[data-draft-day="2026-09-17"]').selectOption('skip');
+ await page.locator('#saveMealDraft').click();
+ await expect(page.locator('#mealDraftDialog')).toBeHidden();
+ const planned=await saved(page);
+ expect(planned.meals.map(row=>row.due).sort()).toEqual([today,tomorrow]);
+ expect(planned.groceries.find(row=>row.id===manual.id).planAmount).toBeGreaterThan(0);
+ await page.locator('[data-app=shopping]').click();
+ await expect(page.locator('.grocery-source').first()).toContainText(recipe.name);
+ await page.locator('[data-app=meals]').click();
+ await page.locator('#macroDate').fill(tomorrow);
+ await page.locator('#todayMealList .meal-menu summary').click();
+ await page.getByRole('button',{name:'Remove from plan',exact:true}).click();
+ await page.locator('[data-app=shopping]').click();
+ await page.locator('#reviewGroceryChanges').click();
+ await expect(page.locator('#previewDescription')).toContainText('come off your list');
+ await page.locator('#confirmPreview').click();
+ await expect(page.locator('#previewDialog')).toBeHidden();
+ await expect.poll(async()=>{const {groceries}=await saved(page);return groceries.map(row=>[row.id,row.amount]);}).toEqual([[manual.id,0.25]]);
+});
+
+test('Count, reserve, and return shared leftovers while keeping the saved food snapshot',async({page})=>{
+ const original=meal(today,true);
+ await setup(page,{meals:[original],groceries:[],pantry:[]});
+ await page.locator('#todayMealList .meal-menu summary').click();
+ await page.getByRole('button',{name:'Count leftovers',exact:true}).click();
+ await page.locator('#leftoverAmount').fill('3');
+ await page.locator('#saveLeftovers').click();
+ await expect(page.locator('#leftoversPanel')).toContainText('3 servings left');
+ await page.locator('#leftoversPanel').getByRole('button',{name:'Plan leftovers',exact:true}).click();
+ await expect(page.locator('#leftoverDate')).toHaveValue(tomorrow);
+ await page.locator('#leftoverAmount').fill('2');
+ await page.locator('#saveLeftovers').click();
+ await expect(page.locator('#leftoversPanel')).toContainText('1 serving left');
+ const home=await saved(page),leftover=home.meals.find(row=>row.leftoverSourceId===original.id);
+ expect(leftover).toMatchObject({due:tomorrow,done:true,servings:2,recipeSnapshot:recipe});
+ expect(home.groceries).toEqual([]);
+ await page.locator('#macroDate').fill(tomorrow);
+ await page.locator('#todayMealList').getByRole('button',{name:'Log eaten',exact:true}).click();
+ await expect(page.locator('#macroEntryDialog')).toBeVisible();
+ await expect(page.locator('#macroEntrySummary')).toContainText('per serving');
+ await page.keyboard.press('Escape');
+ await page.locator('#todayMealList .meal-menu summary').click();
+ await page.getByRole('button',{name:'Remove from plan',exact:true}).click();
+ await page.locator('#restoreLeftovers').check();
+ await page.locator('#saveLeftovers').click();
+ await expect(page.locator('#leftoversPanel')).toContainText('3 servings left');
+ await expect.poll(async()=>{const data=await saved(page);return data.meals.map(row=>row.id);}).toEqual([original.id]);
+});

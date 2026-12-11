@@ -2,7 +2,7 @@ import {installRecipeImages} from './recipe-images.js';
 import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
-import {kinds,applyChanges,quantity} from './household-model.js';
+import {kinds,applyChanges,foodKey,quantity} from './household-model.js';
 import {dateKey,parseDay,addDays,clock,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,monthDates} from './calendar-model.js';
 import {recipes,mealGroups,normalizeCustomRecipe} from './recipes.js';
 import {ingredientUnits,macroNames,normalizeIngredientNutrition,normalizeMacros,nutritionDescription,recipeIngredientNutrition} from './nutrition.js';
@@ -150,7 +150,7 @@ function renderHouseholdStore(){
 function closeAccountEditors(){
  dialogFocusEpoch++;
  lastOutsideFocus=null;
- for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','workoutDialog','workoutTemplateDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog'])$('#'+id)?.close();
+ for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','workoutDialog','workoutTemplateDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog','mealDraftDialog','leftoversDialog'])$('#'+id)?.close();
  $('#undoDelete').removeAttribute('data-id');
  $('#undoBar').classList.add('hidden');
 }
@@ -454,7 +454,7 @@ $('#menuBtn').onclick=()=>document.body.classList.toggle(matchMedia('(max-width:
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='t')$('#todayBtn').click();if(e.key.toLowerCase()==='c')openEvent();});
 setInterval(()=>{if(!document.hidden&&state.connected&&!state.loading&&!state.mutating&&!$('dialog[open]'))sync();},60000);
 setInterval(()=>{if(!document.hidden&&(hosted||state.app!=='calendar')&&state.shared)loadHome();},15000);
-$('#itemForm').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('.primary');button.disabled=true;try{const item={...editingItem,name:$('#itemName').value.trim(),due:$('#itemDue').value,quantity:$('#itemQuantity').value,assignedTo:$('#itemAssignee').value,priority:$('#itemPriority').value,repeat:$('#itemRepeat').value,amount:Number($('#itemAmount').value)||0,unit:$('#itemUnit').value,...householdUI.itemFields()};if(item.kind==='tasks'&&item.repeat!=='none'&&!item.due)throw Error('Add a due date for a recurring chore.');if(item.kind==='tasks'&&item.due!==editingItem.due)item.scheduledDue=editingItem.scheduledDue||editingItem.due;if(item.repeat!==editingItem.repeat){item.scheduledDue=item.due;item.seriesAnchor=item.due;}await homeChange(item.kind,item);$('#itemDialog').close();}catch(error){$('#itemError').textContent=error.message;}finally{button.disabled=false;}};
+$('#itemForm').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('.primary');button.disabled=true;try{const item={...editingItem,name:$('#itemName').value.trim(),due:$('#itemDue').value,quantity:$('#itemQuantity').value,assignedTo:$('#itemAssignee').value,priority:$('#itemPriority').value,repeat:$('#itemRepeat').value,amount:Number($('#itemAmount').value)||0,unit:$('#itemUnit').value,...householdUI.itemFields()};if(item.kind==='groceries'&&(foodKey(item)!==foodKey(editingItem)||Number(editingItem.amount||0)!==item.amount))delete item.planAmount;if(item.kind==='tasks'&&item.repeat!=='none'&&!item.due)throw Error('Add a due date for a recurring chore.');if(item.kind==='tasks'&&item.due!==editingItem.due)item.scheduledDue=editingItem.scheduledDue||editingItem.due;if(item.repeat!==editingItem.repeat){item.scheduledDue=item.due;item.seriesAnchor=item.due;}await homeChange(item.kind,item);$('#itemDialog').close();}catch(error){$('#itemError').textContent=error.message;}finally{button.disabled=false;}};
 
 const oauthResult=new URLSearchParams(location.search).get('sync');if(oauthResult){history.replaceState({},'',location.pathname);if(oauthResult==='connected'){localStorage.setItem('hearth-google-authed','1');hideAuthOverlay();toast('Connected Google account and calendar');}else toast('Google connection: '+oauthResult.replaceAll('-',' '));}
 // Planning, account-bound offline writes, and delayed deletion.
@@ -1073,7 +1073,7 @@ let householdUI=installHousehold({
  currentMember:()=>state.shared?pb.user()?.email:'device'
 });
 await householdUI.migrateLocal();
-installQuickAdd({homeChange,homeItems,openEvent,toast});
+installQuickAdd({homeChange,homeItems,openEvent,toast,getActions:householdUI.quickAddActions,getScope:()=>state.homeAccount});
 householdUI.navigate(state.app,false);theme();render();renderHome();
 let callbackError='';
 if(provider==='supabase'){

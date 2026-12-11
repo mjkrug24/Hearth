@@ -9,9 +9,12 @@ export function validateItem(e,members){
  for(const key of ['due','expires','scheduledDue','seriesAnchor'])if(!date(e[key]))throw failure('Invalid '+key+' date.');
  for(const key of ['amount','servings'])if(e[key]!=null&&(!Number.isFinite(Number(e[key]))||Number(e[key])<0||Number(e[key])>(key==='servings'?20:100000)))throw failure('Invalid '+key+'.');
  if(e.kind==='meals'&&!(Number(e.servings)>=1))throw failure('Choose at least one serving.');
+ if(e.kind==='groceries'&&e.planAmount!=null&&(!Number.isFinite(e.planAmount)||!Number.isFinite(Number(e.amount))||e.planAmount<0||e.planAmount>Number(e.amount)))throw failure('Invalid planned grocery quantity.');
+ if(e.kind==='meals'&&e.leftoverServings!=null&&(!e.done||!Number.isFinite(e.leftoverServings)||!Number.isInteger(e.leftoverServings*4)||e.leftoverServings<0||e.leftoverServings>20))throw failure('Invalid leftover servings.');
+ if(e.kind==='meals'&&e.leftoverSourceId!=null&&(!e.done||typeof e.leftoverSourceId!=='string'||!e.leftoverSourceId||e.leftoverSourceId.length>200))throw failure('Invalid leftover batch.');
  if(e.kind==='tasks'&&e.repeat&&e.repeat!=='none'&&!e.due)throw failure('A recurring chore needs a due date.');
  if(e.rotation&&(!Array.isArray(e.rotation)||e.rotation.some(m=>!members.includes(m))||new Set(e.rotation).size!==e.rotation.length))throw failure('Invalid chore rotation.');
- const details={};for(const key of ['assignedTo','priority','repeat','recipeId','recipeSnapshot','servings','amount','unit','nextId','expires','aisle','scheduledDue','seriesAnchor','rotation','skipped'])if(e[key]!==undefined)details[key]=e[key];
+ const details={};for(const key of ['assignedTo','priority','repeat','recipeId','recipeSnapshot','servings','amount','unit','nextId','expires','aisle','scheduledDue','seriesAnchor','rotation','skipped','planAmount','leftoverServings','leftoverSourceId'])if(e[key]!==undefined)details[key]=e[key];
  for(const key of ['amount','servings'])if(details[key]!=null)details[key]=Number(details[key]);
  if(details.priority&&!['normal','high','low'].includes(details.priority))throw failure('Invalid task priority.');
  if(details.unit&&String(details.unit).length>20)throw failure('Unit is too long.');

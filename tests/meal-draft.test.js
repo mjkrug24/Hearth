@@ -10,13 +10,13 @@ test('draft covers three days, preserves occupied dates, and obeys cook time and
  const soup=recipe('Soup',[portion('carrots')]);
  const rice=recipe('Rice',[portion('rice')]);
  const roast=recipe('Roast',[portion('potatoes')],{minutes:90});
- const options={startDate,recipes:[soup,rice,roast],maxMinutes:30,servings:2,
+ const options={startDate,recipes:[soup,rice,roast],maxMinutes:30,servings:2.5,
   meals:[{due:'2026-12-31',recipeId:soup.id,servings:1,done:true}]};
  const draft=draftMeals(options);
  assert.deepEqual(draft.map(row=>[row.date,row.status,row.recipe?.id]),[
   ['2026-12-30','suggested','Rice'],['2026-12-31','planned',undefined],['2027-01-01','suggested','Rice']
  ]);
- assert.ok(draft.every(row=>!row.options.includes(roast)&&row.servings===2));
+ assert.ok(draft.every(row=>!row.options.includes(roast)&&row.servings===2.5));
  const swapped=draftMeals({...options,selections:{[startDate]:'Soup','2027-01-01':null}});
  assert.equal(swapped[0].recipe,soup);
  assert.equal(swapped[2].status,'skipped');

@@ -395,3 +395,16 @@ aside{padding-top:14px}
  :root[data-theme=dark]{--line:#879189;--muted:#d9e0d9}
 }
 @media(prefers-reduced-motion:reduce){.calendar-row .color-swatch{transition:none}}
+
+.meal-draft-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+.meal-draft-fields input,.meal-draft-fields select,.meal-draft-row select{min-width:0;width:100%}
+.meal-draft-row{border-top:1px solid var(--line);padding:10px 0}
+.meal-draft-row select{margin-top:4px}
+.meal-draft-row p{margin:4px 0 0;font-size:13px}
+#draftWeekMeals{margin-inline-end:6px}
+#leftoversPanel{grid-column:1/-1;margin-bottom:14px}
+.leftover-batch{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.leftover-batch small{display:block}
+.leftover-batch>div:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.grocery-source{color:var(--muted)}
+@media(max-width:540px){.meal-draft-fields{grid-template-columns:1fr}.today-meal-heading h2{flex:0 0 100%}}

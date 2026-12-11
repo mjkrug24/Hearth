@@ -96,6 +96,26 @@
     </div>
   </section>
 </main>
+<dialog id="mealDraftDialog" aria-labelledby="mealDraftHeading"><form id="mealDraftForm">
+  <div class="dialog-heading"><h2 id="mealDraftHeading">Plan the next 3 days</h2><button type="button" class="icon" data-close aria-label="Close meal draft">×</button></div>
+  <p class="muted">Review meals for open days before adding them to your plan.</p>
+  <div class="form-grid meal-draft-fields">
+    <label>Start date<input type="date" id="mealDraftStart" required></label>
+    <label>Cooking time<select id="mealDraftMinutes"><option value="0">Any cook time</option><option value="20">Up to 20 min</option><option value="35" selected>Up to 35 min</option><option value="60">Up to 60 min</option></select></label>
+    <label>Servings per meal<input type="number" id="mealDraftServings" min="1" max="20" step="0.25" value="2" required></label>
+  </div>
+  <div id="mealDraftRows"></div><p class="error" id="mealDraftError" role="alert"></p>
+  <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button type="button" class="button" id="refreshMealDraft">Refresh suggestions</button><button type="submit" class="primary" id="saveMealDraft">Confirm plan</button></div>
+</form></dialog>
+<dialog id="leftoversDialog" aria-labelledby="leftoversTitle"><form id="leftoversForm">
+  <div class="dialog-heading"><h2 id="leftoversTitle">Leftovers</h2><button type="button" class="icon" data-close aria-label="Close leftovers">×</button></div>
+  <p><strong id="leftoversName"></strong></p><p class="muted" id="leftoversHelp"></p>
+  <label>Servings<input type="number" id="leftoverAmount" min="0" max="20" step="0.25" required></label>
+  <label>Meal date<input type="date" id="leftoverDate" required></label>
+  <label class="check"><input type="checkbox" id="restoreLeftovers"> Return servings to the original batch</label>
+  <p class="error" id="leftoversError" role="alert"></p>
+  <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="primary" id="saveLeftovers">Save</button></div>
+</form></dialog>
 <dialog id="eventDialog" aria-labelledby="eventHeading"><form id="eventForm">
   <div class="dialog-heading"><h2 id="eventHeading">New event</h2><button type="button" class="icon" data-close aria-label="Close event">×</button></div>
   <label>Title<input id="eventTitle" required maxlength="500" autocomplete="off"></label>

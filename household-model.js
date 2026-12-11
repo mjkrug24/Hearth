@@ -26,7 +26,7 @@ export function shoppingPreview(meals,recipes,pantry,groceries){
 const uncookedPlans=(meals,recipes)=>meals.filter(meal=>!meal.done&&recipeFor(meal,recipes));
 export function plannedGroceryAmount(item){
  const amount=Number(item.planAmount),total=Number(item.amount);
- return Number.isFinite(amount)&&amount>0&&amount<=total?quantity(amount):0;
+ return Number.isFinite(amount)&&Number.isFinite(total)&&amount>0&&amount<=total?quantity(amount):0;
 }
 export function plannedShoppingChanges(meals,recipes,pantry,groceries){
  const planned=uncookedPlans(meals,recipes);
@@ -52,8 +52,9 @@ export function shoppingReductions(meals,recipes,pantry,groceries){
  const needed=new Map(shoppingPreview(uncookedPlans(meals,recipes),recipes,pantry,[]).map(row=>[foodKey(row),row.amount]));
  const surplus=new Map();
  for(const item of groceries){
-  const key=foodKey(item);
-  surplus.set(key,(surplus.get(key)??-(needed.get(key)||0))+(Number(item.amount)||0));
+  const key=foodKey(item),amount=Number(item.amount);
+  if(!Number.isFinite(amount)||amount<=0)continue;
+  surplus.set(key,(surplus.get(key)??-(needed.get(key)||0))+amount);
  }
  const reductions=[];
  for(const item of groceries){

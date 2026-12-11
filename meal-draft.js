@@ -77,7 +77,7 @@ export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,lo
  if(!isDateKey(startDate))throw Error('Choose a valid date for the meal plan.');
  const dateList=Array.from({length:3},(_,offset)=>dateKey(addDays(parseDay(startDate),offset)));
  const portions=Number(servings);
- if(!Number.isInteger(portions)||portions<1||portions>20)throw Error('Choose between 1 and 20 servings.');
+ if(!Number.isInteger(portions*4)||portions<1||portions>20)throw Error('Choose 1 to 20 servings in quarter-serving increments.');
  const duration=Number(maxMinutes)>0?Number(maxMinutes):Infinity;
  const stock=stockByIngredient(pantry);
  const usedRecipes=new Set();
