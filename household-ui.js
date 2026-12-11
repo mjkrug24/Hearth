@@ -2,13 +2,14 @@ import {installCookingMode} from './cooking-mode.js';
 import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,occursOn} from './calendar-model.js';
 import {recipes,hasIngredient,recipeSourceUrl} from './recipes.js';
 import {installWorkouts} from './workout-ui.js';
+import {installShopping} from './shopping-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
 import {remainingLeftovers} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
-import {macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
+import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
 import {stableUUID,normalizedFood} from './planning.js';
-import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,plannedGroceryAmount,plannedGrocerySources,shoppingReductions,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,foodKey,ingredientKey,quantity} from './household-model.js';
+import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity} from './household-model.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const paths={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
@@ -21,7 +22,6 @@ const destinations=['home','calendar','tasks','meals','shopping','workouts','med
 export const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||paths.plus}"/></svg>`;
 const button=(label,attrs='',style='button')=>`<button type="button" class="${style}" ${attrs}>${label}</button>`;
 const today=()=>dateKey(new Date());
-const unitOptions=['each','pack','bag','box','bottle','carton','can','lb','oz','g','kg','ml','l','cup','tbsp','tsp','clove','fillet','pinch'];
 const options=(list,value='')=>list.map(x=>`<option value="${esc(x)}" ${x===value?'selected':''}>${esc(x)}</option>`).join('');
 
 export function installHousehold(ctx){
@@ -84,18 +84,10 @@ export function installHousehold(ctx){
  $('#homeStatus').outerHTML='<button type="button" class="storage-badge" id="homeStatus" aria-label="Household sync details"></button>';
  $('#homeStatus').onclick=()=>{$('#syncDetailsButton').click();};
  $('#taskForm').insertAdjacentHTML('beforeend',`<details class="task-options"><summary>Assignment & repeat</summary><div class="form-grid"><label>Assigned to<select name="assignedTo" id="createAssignee"></select></label><label>Priority<select name="priority">${options(['normal','high','low'])}</select></label><label>Repeat<select name="repeat">${options(['none','daily','weekly','monthly'])}</select></label></div><fieldset id="createRotation"><legend>Alternate between members</legend></fieldset></details><p class="error" id="taskCreateError" role="alert"></p>`);
- $('#pantryForm').insertAdjacentHTML('beforeend','<label class="compact-field">Expiration (optional)<input name="expires" type="date" aria-label="Pantry expiration date"></label>');
- $('#pantryList').insertAdjacentHTML('beforebegin','<div class="pantry-filters"><label>Search pantry<input id="pantrySearch" type="search" placeholder="Find an ingredient" aria-controls="pantryList"></label><label>Sort by<select id="pantrySort" aria-controls="pantryList"><option value="expires">Soonest expiration</option><option value="name">Name</option></select></label></div><p id="pantryCount" class="muted pantry-count" role="status"></p><div id="useSoon" class="notice hidden"></div>');
- $('#pantrySearch').oninput=renderShopping;$('#pantrySort').onchange=renderShopping;
- const groceryOptions=document.createElement('div');groceryOptions.className='grocery-options';groceryOptions.innerHTML=`<div class="grocery-fields"><label class="compact-field">Quantity<input name="amount" type="number" min="0" max="100000" step="0.01" placeholder="e.g. 2" aria-label="Grocery quantity"></label><label class="compact-field">Unit<select name="unit" aria-label="Grocery unit">${options(unitOptions,'each')}</select></label></div>`;
- const groceryNote=document.createElement('label');groceryNote.className='compact-field grocery-note';groceryNote.append('Notes (optional)', $('#groceryForm [name=quantity]'));
- const notes=document.createElement('details');notes.className='grocery-notes';notes.innerHTML='<summary>Notes (optional)</summary>';notes.append(groceryNote);groceryOptions.append(notes);$('#groceryForm').append(groceryOptions);
- $('#pantryForm [name=unit]').innerHTML=options(unitOptions,'each');
- $('#groceryList').insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put purchased items in pantry','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
  $('#recipeList').insertAdjacentHTML('beforebegin',`<div class="recipe-filters"><input id="recipeSearch" type="search" aria-label="Search recipes" placeholder="Find a recipe or ingredient"><select id="recipeTime" aria-label="Preparation time"><option value="0">Any cook time</option><option value="15">15 minutes or less</option><option value="30">30 minutes or less</option><option value="45">45 minutes or less</option></select><label class="check"><input id="recipeFavorites" type="checkbox"> Favorites</label><label class="check"><input id="recipePantry" type="checkbox"> All ingredients at home</label><label class="check"><input id="recipeUseSoon" type="checkbox"> Use soon</label></div><div id="recipeImport"></div>`);
  $('#taskFields').insertAdjacentHTML('beforeend','<fieldset id="editRotation"><legend>Alternate between members</legend></fieldset>');
  $('#inventoryFields').insertAdjacentHTML('beforeend','<label>Expiration date<input id="itemExpires" type="date"></label><label>Aisle<input id="itemAisle" maxlength="60" list="aisles"></label><datalist id="aisles"><option>Produce</option><option>Dairy & eggs</option><option>Meat & seafood</option><option>Frozen</option><option>Pantry & other</option></datalist>');
- $('#itemUnit').innerHTML=options(unitOptions);
+ $('#itemUnit').innerHTML=options(ingredientUnits);
  const more=document.createElement('details');more.id='eventMore';more.innerHTML='<summary>More options</summary>';
  const location=$('#eventLocation').closest('label'),repeat=$('#eventRepeat').closest('.form-grid');location.before(more);more.append(location,$('#eventReminder').closest('label'),repeat,$('#eventNotes').closest('label'));
  $('#eventForm').addEventListener('invalid',e=>{if(more.contains(e.target))more.open=true;},true);
@@ -129,7 +121,7 @@ export function installHousehold(ctx){
  }
  function chooseSection(name,view){if(!(['today','week','recipes'].includes(view)&&name==='meals'||['list','pantry'].includes(view)&&name==='shopping'))return;rememberScroll();sections[name]=view;applySections();renderFoodActivity();scrollElement(state.app).scrollTop=scrollPositions.get(scrollKey())||0;}
  for(const nav of [mealNav,shoppingNav])nav.addEventListener('keydown',event=>{const tabs=[...nav.querySelectorAll('[role=tab]')],index=tabs.indexOf(document.activeElement);if(index<0||!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[next].click();tabs[next].focus();});
- function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';for(const form of ['taskForm','groceryForm','pantryForm','mealForm'])$('#'+form).reset();$('#mealResult').textContent='';$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';$('#pantrySort').value='expires';for(const id of ['recipeSearch','pickerSearch','pantrySearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
+ function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';shoppingUI.resetForms();for(const form of ['taskForm','mealForm'])$('#'+form).reset();$('#mealResult').textContent='';$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';for(const id of ['recipeSearch','pickerSearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
  function navigate(destination,refresh=true){
   rememberScroll();
   if(!destinations.includes(destination))destination='home';
@@ -161,25 +153,6 @@ export function installHousehold(ctx){
  function row(item,kind,note=''){return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:icon('shopping')}<span class="item-copy"><strong>${esc(item.name)}</strong>${item.pending?'<span class="pending-label">Waiting to sync</span>':''}<small>${esc([item.due,item.amount!=null&&(kind!=='groceries'||Number(item.amount)>0)?item.amount+' '+(item.unit||'each'):'',item.quantity,item.assignedTo?person(item.assignedTo):'',item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+item.expires:'',item.skipped?'Skipped':''].filter(Boolean).join(' · '))}</small>${note?'<small class="grocery-source">'+esc(note)+'</small>':''}</span>${kind==='tasks'?'<details class="meal-menu task-menu"><summary data-task-menu="'+esc(item.id)+'" aria-label="More actions for '+esc(item.name)+'">'+icon('menu')+'</summary>':''}<div class="row-actions">${kind==='tasks'&&!item.done?button('Postpone',`data-postpone="${item.id}"`,'text-button')+(item.repeat&&item.repeat!=='none'?button('Skip',`data-skip="${item.id}"`,'text-button'):''):''}${kind==='groceries'?button(icon('stock'),`data-stock="${item.id}" aria-label="Move ${esc(item.name)} to pantry"`,'icon'):''}${kind==='groceries'&&!item.done?`<a href="https://www.walmart.com/search?q=${encodeURIComponent(item.name)}" target="_blank" rel="noopener" class="text-button walmart-link">Walmart</a>`:''}${button(kind==='tasks'?'Edit':icon('edit'),`data-edit-item="${item.id}" data-kind="${kind}" aria-label="Edit ${esc(item.name)}"`,kind==='tasks'?'text-button':'icon')}${button(kind==='tasks'?'Delete':icon('close'),`data-delete-item="${item.id}" data-kind="${kind}" aria-label="Delete ${esc(item.name)}"`,kind==='tasks'?'text-button':'icon')}</div>${kind==='tasks'?'</details>':''}</div>`;}
  function renderTasks(){const filter=$('#taskFilter').value;let tasks=homeItems('tasks').filter(t=>filter==='all'||filter==='done'&&t.done||filter==='mine'&&!t.done&&t.assignedTo===(ctx.currentMember?.()||'device')||filter==='upcoming'&&!t.done);tasks.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||({high:0,normal:1,low:2}[a.priority||'normal']-{high:0,normal:1,low:2}[b.priority||'normal']));
   $('#taskList').innerHTML=['Overdue','Today','Later','Completed'].map(group=>{const list=tasks.filter(t=>(t.done?'Completed':t.due&&t.due<today()?'Overdue':t.due===today()?'Today':'Later')===group);return list.length?`<section class="list-group"><h3>${group}<span>${list.length}</span></h3>${list.map(t=>row(t,'tasks')).join('')}</section>`:'';}).join('')||'<div class="empty empty-illustrated"><img src="/images/empty-tasks.jpg" class="empty-art" alt=""><strong>A little breathing room.</strong><p>Add a task above when something needs doing.</p></div>';
- }
- function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),aisles=[...new Set(active.map(i=>i.aisle||aisleFor(i.name)))].sort();
-  const meals=homeItems('meals'),recipes=allRecipes(),reductions=shoppingReductions(meals,recipes,homeItems('pantry'),groceries);
-  const review=$('#reviewGroceryChanges');review.classList.toggle('hidden',!reductions.length);
-  review.textContent=`Review grocery changes (${reductions.length})`;
-  const mealSources=plannedGrocerySources(meals,recipes);
-  const groceryNote=item=>{
-   if(!plannedGroceryAmount(item))return '';
-   const sources=[...(mealSources.get(ingredientKey(item))||[])];
-   return sources.length?'For '+sources.join(', '):'Added for meal plans';
-  };
-  $('#shoppingProgress').textContent=`${done.length} of ${groceries.length} picked up · ${active.length} remaining`;
-  $('#transferPurchased').disabled=!done.length;$('#transferPurchased').classList.toggle('hidden',!done.length);$('#transferPurchased').textContent='Put away purchased items ('+done.length+')';
-  $('#groceryList').innerHTML=aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${active.filter(i=>(i.aisle||aisleFor(i.name))===a).map(i=>row(i,'groceries',groceryNote(i))).join('')}</section>`).join('')+(done.length?`<details class="purchased"><summary>Purchased (${done.length})</summary>${done.map(i=>row(i,'groceries')).join('')}</details>`:'')||'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><strong>You’re all stocked up.</strong><p>Add an item or build a list from your meals.</p></div>';
-  const pantry=homeItems('pantry'),query=$('#pantrySearch').value.trim().toLowerCase(),sort=$('#pantrySort').value;
-  const filtered=pantry.filter(item=>String(item.name).toLowerCase().includes(query)).sort((a,b)=>(sort==='expires'?(Number(a.amount<=0)-Number(b.amount<=0))||(isDateKey(a.expires)?a.expires:'9999-12-31').localeCompare(isDateKey(b.expires)?b.expires:'9999-12-31'):0)||a.name.localeCompare(b.name));
-  $('#pantryCount').textContent=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+' pantry items':'';
-  $('#pantryList').innerHTML=filtered.map(i=>row(i,'pantry')).join('')||(query?'<p class="muted">No pantry items match this search.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p class="muted">Add what’s in your kitchen to get useful meal matches.</p></div>');
-  const soon=useSoon(pantry);$('#useSoon').classList.toggle('hidden',!soon.length);$('#useSoon').innerHTML='<strong>Use soon</strong><p>'+soon.map(i=>esc(i.name)+' · '+(i.expires<today()?'date passed':esc(i.expires))).join('<br>')+'</p>'+button('Find meals to use these','id="findUseSoon"','text-button');
  }
  function recentFoods(limit){
   const recent=new Map();
@@ -332,7 +305,7 @@ export function installHousehold(ctx){
    <article class="card day-card"><h2>Today&rsquo;s calendar</h2>${events.slice(0,5).map(chip).join('')||'<p class="muted">No events scheduled today.</p>'}${button('Open calendar '+icon('next'),'data-go="calendar"','text-button')}</article>
    <article class="card task-summary"><h2>Tasks</h2>${taskRows||'<p class="muted">No open tasks.</p>'}${button('View tasks '+icon('next'),'data-go="tasks"','text-button')}</article>`;
  }
- function render(){resetPersonalDrafts();queueMicrotask(syncPlannedShopping);updateMembers();$('#homeStatus').textContent=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';renderTasks();renderShopping();renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
+ function render(){resetPersonalDrafts();queueMicrotask(syncPlannedShopping);updateMembers();$('#homeStatus').textContent=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';renderTasks();shoppingUI.render();renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
 
  function openPicker(day,meal=null){pickerDay=day;selectedMeal=meal;$('#pickerDate').textContent='Planning for '+parseDay(day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});recipeCards('picker','#pickerRecipes',true);$('#pickerDialog').showModal();$('#pickerSearch').focus();}
  function openRecipe(id,day=today(),meal=null,intent='plan'){
@@ -472,17 +445,6 @@ export function installHousehold(ctx){
   state.homeGeneration=(state.homeGeneration||0)+1;const op=enqueue({type:'batch',action:'apply',item:{name:label},changes,expected,account:state.homeAccount,shared:true});render();await flushQueue();const pending=outbox.rows.find(o=>o.id===op.id);if(pending?.status==='failed'){outbox.remove(op.id);render();throw Error(pending.error);}if(pending)toast('Saved offline · waiting to sync');
  }
  function showPreview(title,description,rows,build,warnings=[],afterSave=null){preview={title,rows,build,afterSave,scope:activityKey(),fingerprint:fingerprint(currentHome()),warnings};$('#previewTitle').textContent=title;$('#previewDescription').textContent=description;$('#previewError').textContent='';$('#previewWarnings').classList.toggle('hidden',!warnings.length);$('#previewWarnings').textContent=warnings.join(' ');$('#previewRows').innerHTML=rows.map((r,i)=>`<label class="preview-row"><span><strong>${esc(r.name)}</strong><small>${esc(r.note||'')}${r.expires?' · Expires '+esc(r.expires):''}</small></span><span class="quantity-input"><input type="number" aria-label="${esc(r.name)} quantity" data-preview="${i}" min="0" max="${r.maximum??100000}" step="0.01" value="${r.amount}" required><span>${esc(r.unit||'each')}</span></span></label>`).join('')||'<p class="muted">No pantry quantities to deduct. You can still mark this meal cooked.</p>';$('#confirmPreview').disabled=false;$('#previewDialog').showModal();}
- $('#reviewGroceryChanges').onclick=()=>{
-  const rows=shoppingReductions(homeItems('meals'),allRecipes(),homeItems('pantry'),homeItems('groceries'));
-  if(!rows.length)return;
-  showPreview('Review grocery changes','These amounts can come off your list. Set a quantity to zero to keep it.',
-   rows.map(({item,amount})=>({...item,amount,maximum:amount,note:`On your list: ${item.amount} ${item.unit}. Added for meals: ${plannedGroceryAmount(item)} ${item.unit}.`})),
-   adjusted=>adjusted.filter(row=>row.amount>0).map(row=>{
-    const {item}=rows.find(entry=>entry.item.id===row.id);
-    const amount=quantity(item.amount-row.amount),planAmount=quantity(plannedGroceryAmount(item)-row.amount);
-    return amount?{item:{...item,amount,planAmount}}:{item,remove:true};
-   }));
- };
  $('#previewDialog').addEventListener('close',()=>queueMicrotask(syncPlannedShopping));
  $('#previewForm').onsubmit=async event=>{
   event.preventDefault();const draft=preview,confirm=$('#confirmPreview'),dialog=$('#previewDialog');confirm.disabled=true;
@@ -499,8 +461,6 @@ export function installHousehold(ctx){
   }catch(error){if(preview===draft&&dialog.open)$('#previewError').textContent=error.message;}
   finally{if(preview===draft)confirm.disabled=false;}
  };
- async function shopping(meals){const rows=shoppingPreview(meals,allRecipes(),homeItems('pantry'),homeItems('groceries'));if(!rows.length)return toast('Plan a meal first.');showPreview('Review your shopping list','Adjust what to add. Compatible units are counted together.',rows.map(r=>({...r,note:`Needs ${r.required} · At home ${r.owned} · Already listed ${r.listed}`})),adjusted=>adjusted.filter(r=>r.amount>0).map(r=>{const existing=homeItems('groceries').find(i=>!i.done&&foodKey(i)===foodKey(r));return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:r.name,amount:quantity((existing?.amount||0)+r.amount),unit:r.unit,done:false,aisle:existing?.aisle||aisleFor(r.name)}};}),rows.map(r=>r.warning).filter(Boolean));}
- function transfer(items){items=items.filter(Boolean);if(!items.length)return toast('Check purchased items first.');showPreview('Put groceries away','Confirm the quantities you brought home. Items leave the shopping list after transfer.',items.map(i=>({...i,amount:i.amount||0,note:i.quantity||'Enter the amount purchased'})),rows=>{const next=new Map(homeItems('pantry').map(i=>[i.id,{...i}])),changes=[];for(const r of rows){if(r.amount<=0)continue;let stock=[...next.values()].find(p=>foodKey(p)===foodKey(r)&&(p.expires||'')===(r.expires||''));stock={...stock,id:stock?.id||crypto.randomUUID(),kind:'pantry',name:r.name,unit:r.unit,expires:r.expires||'',amount:quantity((stock?.amount||0)+r.amount),done:false};next.set(stock.id,stock);changes.push({item:homeItems('groceries').find(i=>i.id===r.id),remove:true});}const changed=rows.filter(r=>r.amount>0);return [...changes,...[...next.values()].filter(p=>changed.some(r=>foodKey(r)===foodKey(p)&&(r.expires||'')===(p.expires||''))).map(item=>({item}))];});}
  function cook(meal,startedRecipe=null){
   if(!meal)return;
   const current=homeItems('meals').find(row=>row.id===meal.id);
@@ -524,24 +484,8 @@ export function installHousehold(ctx){
  async function importRecipes(){const local=read('hearth-home',{}).recipes||[],existing=homeItems('recipes');const changes=local.filter(r=>!existing.some(e=>e.id===r.id)).map(item=>({item}));try{await batch('Import device recipes',changes);toast(changes.length?'Device recipes imported':'These recipes are already in your household.');}catch(e){toast(e.message);}}
 
  $('#taskForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),rotation=$$('#createRotation input:checked').map(i=>i.value),repeat=f.get('repeat'),due=f.get('due'),name=f.get('name').trim();$('#taskCreateError').textContent='';if(repeat!=='none'&&!due){$('#taskCreateError').textContent='Add a due date for a recurring chore.';return;}const b=e.target.querySelector('button');b.disabled=true;try{await homeChange('tasks',{id:crypto.randomUUID(),name,due,scheduledDue:due,seriesAnchor:due,repeat,priority:f.get('priority'),assignedTo:f.get('assignedTo')||rotation[0]||'',rotation,done:false});e.target.reset();}catch(err){$('#taskCreateError').textContent=err.message;}finally{b.disabled=false;}};
- $('#groceryForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await homeChange('groceries',{id:crypto.randomUUID(),name:f.get('name').trim(),quantity:f.get('quantity'),amount:Number(f.get('amount'))||0,unit:f.get('unit'),done:false});e.target.reset();}catch(err){toast(err.message||'Could not add item');}finally{b.disabled=false;}};
- $('#pantryForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await homeChange('pantry',{id:crypto.randomUUID(),name:f.get('name').trim(),amount:Number(f.get('amount'))||0,unit:f.get('unit'),expires:f.get('expires'),done:false});e.target.reset();}catch(err){toast(err.message||'Could not add item');}finally{b.disabled=false;}};
- $('#taskFilter').onchange=renderTasks;$('#transferPurchased').onclick=()=>transfer(homeItems('groceries').filter(i=>i.done));
- document.body.insertAdjacentHTML('beforeend',`<dialog id="walmartDialog" aria-labelledby="walmartTitle"><div class="dialog-heading"><h2 id="walmartTitle">Shop at Walmart</h2><button type="button" class="icon" data-close aria-label="Close Walmart shopping">×</button></div><p class="muted">Copy your remaining groceries, or search for products below. Choose products and quantities in Walmart before adding them to your cart.</p><label for="walmartList">Your shopping list</label><textarea id="walmartList" rows="8" readonly></textarea><div class="dialog-actions"><button type="button" class="primary" id="copyWalmartList">Copy list</button><a class="button" href="https://www.walmart.com/" target="_blank" rel="noopener noreferrer">Open Walmart ↗</a></div><p id="walmartCopyStatus" role="status" aria-live="polite"></p><h3>Find individual items</h3><div id="walmartItems"></div></dialog>`);
- $('#shopWalmart').onclick=()=>{
-  const items=homeItems('groceries').filter(i=>!i.done);if(!items.length)return toast('Your grocery list is clear!');
-  const clean=value=>String(value??'').replace(/\s+/g,' ').trim();
-  const lines=items.map(i=>{const amount=Number(i.amount),measured=Number.isFinite(amount)&&amount>0;return clean(i.name)+(measured?' — '+amount+' '+clean(i.unit||'each'):'')+(clean(i.quantity)?' ('+clean(i.quantity)+')':'');});
-  $('#walmartList').value=lines.join('\n');$('#walmartCopyStatus').textContent='';
-  $('#walmartItems').innerHTML=items.map((i,n)=>`<a class="walmart-product" href="https://www.walmart.com/search?q=${encodeURIComponent(i.name)}" target="_blank" rel="noopener noreferrer"><span>${esc(lines[n])}</span><span aria-hidden="true">↗</span><span class="sr-only"> (search Walmart in a new tab)</span></a>`).join('');
-  $('#walmartDialog').showModal();$('#copyWalmartList').focus();
- };
- $('#copyWalmartList').onclick=async()=>{
-  const button=$('#copyWalmartList'),text=$('#walmartList').value;button.disabled=true;
-  try{await navigator.clipboard.writeText(text);$('#walmartCopyStatus').textContent='Shopping list copied.';}
-  catch{$('#walmartList').focus();$('#walmartList').select();$('#walmartCopyStatus').textContent='Select and copy the list above. Automatic copying is unavailable in this browser.';}
-  finally{button.disabled=false;}
- };
+ const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,button,toast});
+ $('#taskFilter').onchange=renderTasks;
  for(const prefix of ['recipe','picker'])for(const suffix of ['Search','Time','Favorites','Pantry','UseSoon'])$('#'+prefix+suffix).addEventListener(suffix==='Search'?'input':'change',()=>recipeCards(prefix,prefix==='picker'?'#pickerRecipes':'#recipeList',prefix==='picker'));
  $('#macroDate').onchange=()=>{renderMacros();renderToday();recipeCards();};
  for(const [id,offset] of [['macroDayPrev',-1],['macroDayNext',1],['macroDayToday',0]])$('#'+id).onclick=()=>{$('#macroDate').value=offset?dateKey(addDays(parseDay(macroDate()),offset)):today();renderMacros();renderToday();recipeCards();};
@@ -627,8 +571,8 @@ export function installHousehold(ctx){
    toast(`${original?'Meal updated.':'Meal planned.'} ${shopping.length?`Updated ${shopping.length} shopping ${shopping.length===1?'item':'items'}.`:'Ingredients are covered.'}${result.pending?' Waiting to sync.':''}`);
   }catch(error){if(sameScope(scope))toast(error.message);}finally{$('#planRecipe').disabled=false;}
  };
- $('#addIngredients').onclick=async()=>{try{await shopping([{recipeId:selectedRecipe.id,recipeSnapshot:selectedRecipe,servings:Number($('#recipeServings').value)||selectedRecipe.servings,due:$('#recipeDate').value}]);$('#recipeDialog').close();}catch(e){toast(e.message);}};
- $('#buildShopping').onclick=async()=>{try{await shopping(homeItems('meals').filter(m=>!m.done&&m.due>=dateKey(state.mealWeek)&&m.due<dateKey(addDays(state.mealWeek,7))));}catch(e){toast(e.message);}};
+ $('#addIngredients').onclick=async()=>{try{await shoppingUI.previewNeeds([{recipeId:selectedRecipe.id,recipeSnapshot:selectedRecipe,servings:Number($('#recipeServings').value)||selectedRecipe.servings,due:$('#recipeDate').value}]);$('#recipeDialog').close();}catch(e){toast(e.message);}};
+ $('#buildShopping').onclick=async()=>{try{await shoppingUI.previewNeeds(homeItems('meals').filter(m=>!m.done&&m.due>=dateKey(state.mealWeek)&&m.due<dateKey(addDays(state.mealWeek,7))));}catch(e){toast(e.message);}};
  $('#recipeDialog .dialog-actions').insertAdjacentHTML('afterbegin','<button type="button" class="primary" id="startCooking">Start cooking</button>');
  $('#startCooking').onclick=()=>{
   const recipe=selectedRecipe,meal=selectedMeal;
@@ -674,5 +618,5 @@ export function installHousehold(ctx){
   }}));
   return [...recipes,...foods,...workouts.quickAddActions()];
  }
- return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,openPicker,openMeal,openRecipe,renderRecipe,shopping,transfer,complete,migrateLocal,migrateShared,quickAddActions};
+ return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions};
 }

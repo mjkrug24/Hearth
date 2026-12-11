@@ -1,0 +1,20 @@
+# Hearth
+
+Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js` wires up accounts, Calendar, and workspaces. `household-ui.js` coordinates the household tabs. Start with the relevant files below and follow imports as needed.
+
+| Change | Start here | Browser checks in `tests/` |
+| --- | --- | --- |
+| Recipe editing, nutrition, photos | `recipe-editor.js`, `nutrition.js`, `recipes.js`, `recipe-images.js` | `recipe-nutrition.spec.js`, `meal-workout-options.spec.js` |
+| Recipe link import | `recipe-editor.js`, `api/recipe-import.js`, `api/_lib/recipe-import.js` | `recipe-import.spec.js` |
+| Meal plans, cooking, leftovers | `household-ui.js`, `meal-tools-ui.js`, `meal-draft.js`, `leftovers.js`, `cooking-mode.js` | `meal-tools.spec.js`, `household-ui.spec.js` |
+| Pantry, groceries, ingredient quantities | `shopping-ui.js`, `household-model.js` | `pantry-shortcuts.spec.js`, `household-ui.spec.js` |
+| Personal food logs and targets | `household-ui.js`, `nutrition.js` | `household-ui.spec.js`, `sync-recovery.spec.js` |
+| Workout plan, logging, routines | `workout-model.js`, `workout-ui.js`, `workout-templates.js` | `workout.spec.js`, `workout-active.spec.js`, `workout-library.spec.js` |
+| Home, tasks, Quick Add | `household-ui.js`, `quick-add.js`, `household-model.js` | `household-ui.spec.js`, `new-workflows.spec.js` |
+| Calendar, Google connection | `app.js`, `calendar-model.js`, `planning.js`, `api/google/`, `api/oauth/` | `ui.spec.js`, `supabase-flow.spec.js` |
+| Accounts, storage, sync | `app.js`, `account-backend.js`, `household-store.js`, `offline.js`, `settings-merge.js` | `sync-recovery.spec.js`, `supabase-flow.spec.js` |
+| Media | `media-ui.js`, `api/media.js` | `media.spec.js` |
+
+`styles.css` covers the shell and Calendar. `warm.css` covers household screens and the shared theme. `workouts.css` covers workouts.
+
+Run focused checks with `node --test tests/<area>.test.js` and `npm run test:browser -- tests/<area>.spec.js`. `npm test` runs unit and API tests. `npm run build` generates `public/` from source. Include new browser modules in `scripts/public-assets.mjs` and `sw.js`. See the README for account and deployment setup.
