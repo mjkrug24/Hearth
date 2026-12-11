@@ -1,5 +1,6 @@
 import {normalizeCustomRecipe} from '../../recipes.js';
 import {mealSlots} from '../../household-model.js';
+import {normalizePantryNutrition,normalizeServingConversion} from '../../pantry-model.js';
 import {failure} from './google.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const date=s=>!s||/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
@@ -23,6 +24,10 @@ export function validateItem(e,members){
  if(details.aisle&&String(details.aisle).length>60)throw failure('Aisle is too long.');
  if(details.recipeId!=null&&!(typeof details.recipeId==='string'&&details.recipeId.length<=200||Number.isInteger(details.recipeId)&&details.recipeId>=0))throw failure('Invalid recipe reference.');
  try{
+  if(e.kind==='pantry'){
+   if(e.nutrition!==undefined)details.nutrition=normalizePantryNutrition(e.nutrition);
+   if(e.servingConversion!==undefined)details.servingConversion=normalizeServingConversion(e.servingConversion);
+  }
   if(details.recipeSnapshot)details.recipeSnapshot={...normalizeCustomRecipe(details.recipeSnapshot),custom:!!details.recipeSnapshot.custom};
   if(e.kind==='recipes'){const r=normalizeCustomRecipe(e);delete r.id;delete r.name;Object.assign(details,r);}
  }catch(error){throw failure(error.message);}

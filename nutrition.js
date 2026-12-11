@@ -9,7 +9,7 @@ export function ingredientMeasure(unit){
  if(volumeUnits.has(name))return {unit:'ml',factor:volumeUnits.get(name)};
  return {unit:name,factor:1};
 }
-export const ingredientUnits=['each','pack','bag','box','bottle','carton','can','lb','oz','g','kg','ml','l','cup','tbsp','tsp','clove','fillet','pinch'];
+export const ingredientUnits=['each','slice','loaf','serving','pack','bag','box','bottle','carton','can','lb','oz','g','kg','ml','l','cup','tbsp','tsp','clove','fillet','pinch'];
 const macroSources=new Map([
  ['label','Package label'],['reference','Reference values'],['ingredients','Calculated from ingredient data'],
  ['estimate','Estimated nutrition'],['entered','Entered values']

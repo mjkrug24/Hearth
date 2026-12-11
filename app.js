@@ -663,7 +663,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('change',async e=>{const select=e.target.closest('[data-member-email]');if(!select)return;select.disabled=true;$('#shareError').textContent='';try{await post('/api/google/share',{calendar:shareCalendar.id,email:select.dataset.memberEmail,role:select.value});await loadSharing();}catch(error){$('#shareError').textContent=error.message;select.disabled=false;}});
 $('#mealWeekPrev').onclick=()=>{state.mealWeek=addDays(state.mealWeek,-7);renderMealWeek();};$('#mealWeekNext').onclick=()=>{state.mealWeek=addDays(state.mealWeek,7);renderMealWeek();};
 
-const openCustomRecipeModal=installRecipeEditor({api,getAccount:()=>state.homeAccount,homeChange,renderHome,toast});
+const openCustomRecipeModal=installRecipeEditor({api,getAccount:()=>state.homeAccount,getPantry:()=>homeItems('pantry'),homeChange,renderHome,toast});
 
 // Drag uses the same minute/pixel coordinates as the grid, snapped to 15 minutes.
 document.addEventListener('pointerdown',e=>{

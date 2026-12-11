@@ -4,13 +4,14 @@
   "rewrites": [
     { "source": "/auth/google", "destination": "/api/oauth/start" },
     { "source": "/auth/google/callback", "destination": "/api/oauth/callback" },
-    { "source": "/api/household/batch", "destination": "/api/household?hearthBatch=1" }
+    { "source": "/api/household/batch", "destination": "/api/household?hearthBatch=1" },
+    { "source": "/api/food-lookup", "destination": "/api/recipe-import?hearthFoodLookup=1" }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'self'; img-src 'self' data: https://upload.wikimedia.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' http: https: ws: wss:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; img-src 'self' data: blob: https://upload.wikimedia.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' http: https: ws: wss:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "no-referrer" },
         { "key": "X-Frame-Options", "value": "DENY" },

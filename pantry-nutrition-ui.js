@@ -1,0 +1,91 @@
+import {escapeHTML as esc} from './calendar-model.js';
+import {ingredientMeasure,ingredientUnits} from './nutrition.js';
+import {normalizePantryNutrition,normalizeServingConversion} from './pantry-model.js';
+import {installNutritionCapture} from './nutrition-capture.js';
+
+const measured=unit=>['g','ml'].includes(ingredientMeasure(unit).unit);
+const labels={calories:'Calories (kcal)',protein:'Protein (g)',carbs:'Carbs (g)',fat:'Fat (g)'};
+export const pantryUnitOptions=(units=ingredientUnits)=>units.map(unit=>`<option value="${esc(unit)}">${esc(unit[0].toUpperCase()+unit.slice(1))}</option>`).join('');
+
+export function installPantryNutrition(host,{stockUnit,onProduct=()=>{},isCurrent=()=>true}){
+ const root=document.createElement('details');
+ root.className='pantry-nutrition';
+ root.innerHTML=`<summary>Nutrition label <span class="muted" data-pantry-nutrition-status>(optional)</span></summary>
+  <div data-nutrition-capture></div>
+  <div class="form-grid">
+   <label>Nutrition based on amount<input type="number" min="0.000001" max="100000" step="any" data-label-amount></label>
+   <label>Nutrition unit<select data-label-unit>${pantryUnitOptions()}</select></label>
+   ${Object.entries(labels).map(([key,label])=>`<label>${label}<input type="number" min="0" max="${key==='calories'?9000:1000}" step="any" data-label-macro="${key}"></label>`).join('')}
+  </div>
+  <details class="pantry-serving"><summary>Serving weight or volume (optional)</summary>
+   <p class="muted">Use the equivalence printed on the label, such as 1 slice equals 28 g.</p>
+   <div class="form-grid">
+    <label>Serving count<input type="number" min="0.000001" max="100000" step="any" data-count-amount></label>
+    <label>Serving unit<select data-count-unit>${pantryUnitOptions(ingredientUnits.filter(unit=>!measured(unit)))}</select></label>
+    <label>Equivalent amount<input type="number" min="0.000001" max="100000" step="any" data-measure-amount></label>
+    <label>Equivalent unit<select data-measure-unit>${pantryUnitOptions(ingredientUnits.filter(measured))}</select></label>
+   </div>
+  </details>`;
+ host.append(root);
+
+ const field=name=>root.querySelector(`[data-${name}]`);
+ const macros=[...root.querySelectorAll('[data-label-macro]')];
+ const status=field('pantry-nutrition-status');
+ let source='label',reference='';
+
+ function showConversion(value){
+  const conversion=normalizeServingConversion(value);
+  field('count-amount').value=conversion?.amount??'';
+  field('count-unit').value=conversion?.unit??(measured(stockUnit.value)?'serving':stockUnit.value);
+  if(!field('count-unit').value)field('count-unit').value='serving';
+  field('measure-amount').value=conversion?.quantity??'';
+  field('measure-unit').value=conversion?.quantityUnit??'g';
+ }
+
+ const capture=installNutritionCapture(field('nutrition-capture'),{
+  isCurrent:()=>root.isConnected&&isCurrent(),
+  onResult(result){
+   onProduct(result);
+   const nutrition=result.nutrition;
+   if(nutrition){
+    if(nutrition.amount>0)field('label-amount').value=nutrition.amount;
+    if(ingredientUnits.includes(nutrition.unit))field('label-unit').value=nutrition.unit;
+    for(const input of macros)input.value=nutrition.macros?.[input.dataset.labelMacro]??'';
+    source=nutrition.source||'label';reference=nutrition.reference||'';
+    status.textContent='Review values';
+   }
+   if(result.servingConversion)showConversion(result.servingConversion);
+  }
+ });
+
+ function reset(item={}){
+  capture.reset();
+  const nutrition=item.nutrition;
+  source=nutrition?.source||'label';reference=nutrition?.reference||'';
+  field('label-amount').value=nutrition?.amount??1;
+  field('label-unit').value=nutrition?.unit??stockUnit.value;
+  if(!field('label-unit').value)field('label-unit').value='each';
+  for(const input of macros)input.value=nutrition?.macros?.[input.dataset.labelMacro]??'';
+  try{showConversion(item.servingConversion);}catch{showConversion(null);}
+  root.querySelector('.pantry-serving').open=false;
+  status.textContent=nutrition?'Saved':'(optional)';
+  root.open=false;
+ }
+
+ function updateUnit(){
+  if(macros.some(input=>input.value!==''))return;
+  if(ingredientUnits.includes(stockUnit.value))field('label-unit').value=stockUnit.value;
+  if(!measured(stockUnit.value)&&stockUnit.value)field('count-unit').value=stockUnit.value;
+ }
+
+ function read(){
+  const nutrition=normalizePantryNutrition({amount:field('label-amount').value,unit:field('label-unit').value,
+   macros:Object.fromEntries(macros.map(input=>[input.dataset.labelMacro,input.value])),source,reference});
+  const count=field('count-amount').value,measure=field('measure-amount').value;
+  const servingConversion=count||measure?normalizeServingConversion({amount:count,unit:field('count-unit').value,quantity:measure,quantityUnit:field('measure-unit').value}):null;
+  return {nutrition,servingConversion};
+ }
+
+ reset();
+ return {root,reset,read,updateUnit,cancel:capture.reset};
+}

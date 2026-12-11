@@ -1,20 +1,128 @@
 import {escapeHTML as esc} from './calendar-model.js';
 import {quantity} from './household-model.js';
 import {ingredientUnits,macroNames,normalizeIngredientNutrition,normalizeMacros,nutritionDescription,recipeIngredientNutrition} from './nutrition.js';
+import {pantryNutritionForUnit} from './pantry-model.js';
+import {normalizedFood} from './planning.js';
 import {installRecipeImages} from './recipe-images.js';
 import {normalizeCustomRecipe} from './recipes.js';
 
 const $=selector=>document.querySelector(selector);
 const $$=selector=>Array.from(document.querySelectorAll(selector));
 
-export function installRecipeEditor({api,getAccount,homeChange,renderHome,toast}){
+export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,renderHome,toast}){
  let editingCustomRecipeId=null,customRecipeSourceUrl='';
+ let pantryPickerNumber=0;
  const ingredientUnitOptions=unit=>[...new Set([...ingredientUnits,unit])].map(value=>`<option value="${esc(value)}" ${value===unit?'selected':''}>${esc(value)}</option>`).join('');
+ function setIngredientNutrition(row,nutrition){
+  row.querySelector('[data-ingredient-basis]').value=nutrition?.amount??'';
+  row.querySelector('[data-ingredient-unit]').innerHTML=ingredientUnitOptions(nutrition?.unit||'g');
+  row.querySelector('[data-ingredient-source]').value=nutrition?.source==='reference'?'reference':'label';
+  row.querySelector('[data-ingredient-reference]').value=nutrition?.reference||'';
+  for(const input of row.querySelectorAll('[data-ingredient-macro]')){
+   input.value=nutrition?.macros?.[input.dataset.ingredientMacro]??'';
+  }
+ }
+ function attachPantryPicker(row){
+  const field=row.querySelector('.ingredient-choice');
+  const input=row.querySelector('.ing-name'),unit=row.querySelector('.ing-unit'),amount=row.querySelector('.ing-amount');
+  const browse=field.querySelector('.ingredient-browse'),panel=field.querySelector('.ingredient-pantry');
+  const list=field.querySelector('[role=listbox]'),message=field.querySelector('[role=status]');
+  let items=[],active=-1,selected=null;
+
+  function setActive(index){
+   active=index;
+   for(const [optionIndex,option] of Array.from(list.children).entries()){
+    option.setAttribute('aria-selected',String(index===optionIndex));
+   }
+   if(index<0)input.removeAttribute('aria-activedescendant');
+   else{
+    const option=list.children[index];
+    input.setAttribute('aria-activedescendant',option.id);
+    option.scrollIntoView({block:'nearest'});
+   }
+  }
+  function close(){
+   panel.hidden=true;
+   input.setAttribute('aria-expanded','false');
+   setActive(-1);
+  }
+  function show(query){
+   const terms=normalizedFood(query).split(' ').filter(Boolean);
+   const pantry=getPantry().filter(item=>item?.name&&Number(item.amount)>0);
+   const matches=pantry.filter(item=>terms.every(term=>normalizedFood(item.name).includes(term)));
+   items=matches.slice(0,8);
+   list.innerHTML=items.map((item,index)=>`<li id="${list.id}-${index}" role="option" aria-selected="false" data-pantry-index="${index}"><strong>${esc(item.name)}</strong><small>${esc(item.amount)} ${esc(item.unit||'each')} in pantry${item.nutrition?' · Nutrition saved':''}</small></li>`).join('');
+   message.textContent=matches.length>items.length?'Type to filter more pantry items.':
+    matches.length?'':pantry.length?'No matching pantry items.':'Your pantry is empty.';
+   panel.hidden=false;
+   input.setAttribute('aria-expanded','true');
+   setActive(-1);
+  }
+  function copyNutrition(){
+   setIngredientNutrition(row,selected?pantryNutritionForUnit(selected,unit.value):null);
+  }
+  function choose(item){
+   if(!item)return;
+   selected=structuredClone(item);
+   const nextUnit=String(item.unit||'each').toLowerCase();
+   if(unit.value!==nextUnit||!(amount.valueAsNumber>0))amount.value='1';
+   input.value=item.name.slice(0,input.maxLength);
+   unit.innerHTML=ingredientUnitOptions(nextUnit);
+   copyNutrition();
+   close();
+   input.focus();
+   renderIngredientNutrition();
+  }
+
+  browse.onclick=()=>{input.focus();show('');};
+  input.addEventListener('input',()=>{
+   if(selected&&normalizedFood(input.value)!==normalizedFood(selected.name.slice(0,input.maxLength))){
+    selected=null;
+    copyNutrition();
+   }
+   if(input.value.trim()&&getPantry().some(item=>item?.name&&Number(item.amount)>0))show(input.value);
+   else close();
+  });
+  input.addEventListener('keydown',event=>{
+   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+    if(panel.hidden)show(input.value);
+    if(!items.length)return;
+    event.preventDefault();
+    const offset=event.key==='ArrowDown'?1:-1;
+    setActive(active<0?(offset>0?0:items.length-1):(active+offset+items.length)%items.length);
+   }else if(event.key==='Enter'&&!panel.hidden&&active>=0){
+    event.preventDefault();
+    choose(items[active]);
+   }else if(event.key==='Escape'&&!panel.hidden){
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+   }
+  });
+  field.addEventListener('focusout',event=>{if(!field.contains(event.relatedTarget))close();});
+  list.addEventListener('pointerdown',event=>{if(event.target.closest('[data-pantry-index]'))event.preventDefault();});
+  list.addEventListener('click',event=>{
+   const option=event.target.closest('[data-pantry-index]');
+   if(option)choose(items[Number(option.dataset.pantryIndex)]);
+  });
+  unit.addEventListener('change',()=>{
+   if(selected){copyNutrition();renderIngredientNutrition();}
+  });
+  row.querySelector('.ingredient-nutrition').addEventListener('input',()=>{selected=null;});
+ }
  function addIngredientRow(amount='',unit='each',name='',nutrition=null){
   const div=document.createElement('div');div.className='ingredient-row';
+  const pantryPickerId='pantry-ingredients-'+(++pantryPickerNumber);
   div.innerHTML=`<input type="number" class="ing-amount" aria-label="Ingredient amount" min="0.01" max="10000" step="any" placeholder="Amt" value="${esc(String(amount))}" required>
    <select class="ing-unit" aria-label="Ingredient unit">${ingredientUnitOptions(unit)}</select>
-   <input type="text" class="ing-name" aria-label="Ingredient name" placeholder="Ingredient (e.g. olive oil)" maxlength="100" value="${esc(name)}" required>
+   <div class="ingredient-choice">
+     <input type="text" class="ing-name" role="combobox" aria-label="Ingredient name" aria-autocomplete="list" aria-expanded="false" aria-controls="${pantryPickerId}" placeholder="Ingredient name" autocomplete="off" maxlength="100" value="${esc(name)}" required>
+     <button type="button" class="button ingredient-browse">From pantry</button>
+     <div class="ingredient-pantry" hidden>
+       <ul id="${pantryPickerId}" role="listbox" aria-label="Pantry ingredients"></ul>
+       <p class="muted" role="status"></p>
+     </div>
+   </div>
    <button type="button" class="icon remove-ing-btn" aria-label="Remove ingredient">×</button>
    <details class="ingredient-nutrition">
      <summary>${nutrition?'Ingredient nutrition entered':'Add ingredient nutrition'}</summary>
@@ -32,6 +140,7 @@ export function installRecipeEditor({api,getAccount,homeChange,renderHome,toast}
    else toast('A recipe needs at least one ingredient.');
   };
   $('#customRecipeIngredientsList').appendChild(div);
+  attachPantryPicker(div);
  }
  $('#customRecipeProtein').closest('.form-grid').insertAdjacentHTML('afterbegin','<label>Calories per serving (optional)<input id="customRecipeCalories" type="number" min="0" max="9000" step="1" placeholder="Calculate from macros"></label>');
  const recipeNutritionFields=$('#customRecipeProtein').closest('fieldset');

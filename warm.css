@@ -403,6 +403,32 @@ aside{padding-top:14px}
 .meal-draft-row p{margin:4px 0 0;font-size:13px}
 #draftWeekMeals{margin-inline-end:6px}
 #leftoversPanel{grid-column:1/-1;margin-bottom:14px}
+.pantry-nutrition{grid-column:1/-1;flex-basis:100%;min-width:0;padding:10px 0;margin:0 0 8px}
+.pantry-nutrition summary{cursor:pointer;font-weight:600}
+.pantry-nutrition .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pantry-nutrition :is(input,select,label){min-width:0;max-width:100%}
+.pantry-serving{margin-top:8px}
+.pantry-transfer{border-bottom:1px solid var(--line)}
+.pantry-transfer .preview-row{border-bottom:0;padding-bottom:4px}
+.pantry-transfer-unit{width:100px}
+.nutrition-capture-actions,.nutrition-barcode{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.nutrition-barcode label{flex:1 1 120px;margin:0}
+.nutrition-barcode button{align-self:flex-end}
+.nutrition-photo{position:relative}
+.nutrition-photo input[type=file]{position:absolute;width:1px;height:1px;left:0;bottom:0}
+.nutrition-photo:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.nutrition-capture-status{overflow-wrap:anywhere}
+.nutrition-capture-status:empty{display:none}
+.ingredient-choice{display:flex;flex:1 1 200px;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.ingredient-choice .ing-name{flex:1 1 120px;width:auto}
+.ingredient-choice .ingredient-browse{flex:0 0 auto}
+.ingredient-pantry{flex-basis:100%;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:4px}
+.ingredient-pantry ul{margin:0;padding:0;list-style:none}
+.ingredient-pantry li{padding:8px;cursor:pointer;border-radius:5px}
+.ingredient-pantry li:is(:hover,[aria-selected=true]){background:var(--bg);outline:1px solid var(--line)}
+.ingredient-pantry li small{display:block;color:var(--muted)}
+.ingredient-pantry [role=status]:empty{display:none}
+@media(max-width:480px){.pantry-transfer .preview-row{flex-wrap:wrap}.pantry-transfer .preview-row>.quantity-input{margin-left:auto}.ingredient-choice{flex-basis:100%}.ingredient-choice .ingredient-browse{padding-inline:9px}}
 .recipe-heading-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
 .leftover-batch{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 0;border-top:1px solid var(--line)}
 .leftover-batch small{display:block}

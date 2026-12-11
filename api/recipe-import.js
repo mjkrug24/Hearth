@@ -1,8 +1,10 @@
 import {failure,guard} from './_lib/google.js';
 import {fetchPublicRecipePage} from './_lib/public-recipe-page.js';
 import {extractRecipe} from './_lib/recipe-import.js';
+import foodLookup from './_lib/food-lookup.js';
 
 export default async function handler(req,res){
+ if(req.query?.hearthFoodLookup==='1')return foodLookup(req,res);
  res.setHeader('Cache-Control','private, no-store');
  if(req.method!=='POST'){
   res.setHeader('Allow','POST');

@@ -19,5 +19,10 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@zxing/library": "0.21.3",
+    "tesseract.js": "6.0.1"
   }
 }

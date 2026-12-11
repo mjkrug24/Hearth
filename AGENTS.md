@@ -7,7 +7,8 @@ Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js`
 | Recipe editing, nutrition, photos | `recipe-editor.js`, `nutrition.js`, `recipes.js`, `recipe-images.js` | `recipe-nutrition.spec.js`, `meal-workout-options.spec.js` |
 | Recipe link import | `recipe-editor.js`, `api/recipe-import.js`, `api/_lib/recipe-import.js` | `recipe-import.spec.js` |
 | Meal plans, cooking, leftovers | `household-ui.js`, `meal-tools-ui.js`, `meal-draft.js`, `leftovers.js`, `cooking-mode.js` | `meal-tools.spec.js`, `household-ui.spec.js` |
-| Pantry, groceries, ingredient quantities | `shopping-ui.js`, `household-model.js` | `pantry-shortcuts.spec.js`, `household-ui.spec.js` |
+| Pantry, groceries, ingredient quantities | `shopping-ui.js`, `pantry-model.js`, `household-model.js` | `pantry-shortcuts.spec.js`, `pantry-ingredients.spec.js` |
+| Food label photos and barcodes | `pantry-nutrition-ui.js`, `nutrition-capture.js`, `nutrition-label.js`, `api/_lib/food-lookup.js` | `pantry-ingredients.spec.js` |
 | Personal food logs and targets | `household-ui.js`, `nutrition.js` | `household-ui.spec.js`, `sync-recovery.spec.js` |
 | Workout plan, logging, routines | `workout-model.js`, `workout-ui.js`, `workout-templates.js` | `workout.spec.js`, `workout-active.spec.js`, `workout-library.spec.js` |
 | Home, tasks, Quick Add | `household-ui.js`, `quick-add.js`, `household-model.js` | `household-ui.spec.js`, `new-workflows.spec.js` |
