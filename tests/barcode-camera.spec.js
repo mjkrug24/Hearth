@@ -5,16 +5,18 @@ test.use({serviceWorkers:'block'});
 const loaf='Wheat bread';
 const barcode='036000291452';
 
-async function setup(page,{denyPermission=false,label=false}={}){
+async function setup(page,{denyPermission=false,label=false,cameraSize}={}){
  await page.setViewportSize({width:390,height:844});
- await page.addInitScript(({loaf,barcode,denyPermission,label})=>{
+ await page.addInitScript(({loaf,barcode,denyPermission,label,cameraSize})=>{
   localStorage.setItem('hearth-guest','1');
   localStorage.setItem('hearth-home',JSON.stringify({groceries:[{id:'bread-camera',kind:'groceries',name:loaf,amount:1,unit:'loaf',done:true}]}));
   Object.defineProperty(window,'BarcodeDetector',{value:undefined,configurable:true});
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async constraints=>{
    window.testCamera={constraints};
    if(denyPermission)throw new DOMException('Camera permission denied','NotAllowedError');
-   const canvas=document.createElement('canvas');canvas.width=label?1120:720;canvas.height=label?720:400;
+   const canvas=document.createElement('canvas');
+   const resize=({width,height})=>{canvas.width=width;canvas.height=height;};
+   resize(cameraSize??{width:label?1120:720,height:label?720:400});
    const context=canvas.getContext('2d');
    const patterns=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
    const left=[...barcode.slice(0,6)].map(digit=>patterns[Number(digit)]).join('');
@@ -37,10 +39,10 @@ async function setup(page,{denyPermission=false,label=false}={}){
     }
    },75);
    track.stop=()=>{clearInterval(timer);stop();};
-   Object.assign(window.testCamera,{track,showContent:()=>{showingContent=true;}});
+   Object.assign(window.testCamera,{track,resize,showContent:()=>{showingContent=true;}});
    return stream;
   }}});
- },{loaf,barcode,denyPermission,label});
+ },{loaf,barcode,denyPermission,label,cameraSize});
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  const requested=[];
  await page.route(url=>url.pathname==='/api/food-lookup',route=>{
@@ -83,6 +85,36 @@ test('The same live camera reads a nutrition label and fills its values for revi
  await expect(dialog.locator('[data-barcode-view]')).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.testCamera.track.readyState)).toBe('ended');
  expect(requested).toEqual([]);
+});
+
+test('Camera guide follows the video orientation and stays tall after rotation',async({page})=>{
+ const portrait={width:480,height:780},landscape={width:780,height:480};
+ const {dialog}=await setup(page,{cameraSize:portrait});
+ await dialog.getByRole('button',{name:'Use camera',exact:true}).click();
+ const frame=dialog.locator('.barcode-camera-frame');
+
+ async function checkGuide({width,height}){
+  await expect.poll(()=>frame.locator('video').evaluate(video=>[video.videoWidth,video.videoHeight])).toEqual([width,height]);
+  await expect.poll(()=>frame.evaluate((element,ratio)=>{
+   const video=element.querySelector('video').getBoundingClientRect();
+   const guide=element.querySelector('.barcode-camera-guide').getBoundingClientRect();
+   const dialog=element.closest('dialog').getBoundingClientRect();
+   return {
+    fitsVideo:Math.abs(video.width/video.height-ratio)<.02,
+    tallGuide:guide.height/video.height>.75,
+    wideGuide:guide.width/video.width>.8,
+    matchingOrientation:(guide.height>guide.width)===(ratio<1),
+    insideDialog:guide.left>=Math.max(video.left,dialog.left)&&guide.right<=Math.min(video.right,dialog.right)&&
+     guide.top>=video.top&&guide.bottom<=video.bottom
+   };
+  },width/height)).toEqual({fitsVideo:true,tallGuide:true,wideGuide:true,matchingOrientation:true,insideDialog:true});
+ }
+
+ await checkGuide(portrait);
+ await page.setViewportSize({width:844,height:390});
+ await page.evaluate(size=>window.testCamera.resize(size),landscape);
+ await checkGuide(landscape);
+ await dialog.locator('[data-barcode-stop]').click();
 });
 
 test('Stopping a scan releases the camera without looking up a product',async({page})=>{

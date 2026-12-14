@@ -1,5 +1,6 @@
 const retailFormats=['ean_13','ean_8','upc_a','upc_e','itf','code_128'];
 const productCode=value=>/^(?:\d{8}|\d{12,14})$/.test(value||'')?value:null;
+export const cameraGuide={width:.9,height:.84};
 
 export function frameCanvas(source,canvas,maximum,{width=1,height=1}={}){
  const originalWidth=source.videoWidth||source.naturalWidth||source.width;
@@ -55,7 +56,7 @@ export async function readBarcodeVideo(video,read,signal,isCurrent){
  const canvas=document.createElement('canvas');
  while(!signal.aborted&&isCurrent()){
   if(video.videoWidth&&video.videoHeight){
-   const code=await read(frameCanvas(video,canvas,1250,{width:.9,height:.5}));
+   const code=await read(frameCanvas(video,canvas,1250,cameraGuide));
    if(code)return code;
   }
   await new Promise(resolve=>setTimeout(resolve,200));
