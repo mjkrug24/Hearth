@@ -193,6 +193,16 @@ export function recommendWorkout(profile,sessions,date){
  return {date,exercises:chosen,light:lastAverage>=8.5,missing:focusPatterns.filter(pattern=>!patterns.includes(pattern))};
 }
 
+export function recommendShortWorkout(profile,sessions,date,full=recommendWorkout(profile,sessions,date)){
+ const standard=normalizeProfile(profile);
+ if(!full.exercises.length)return null;
+ if(standard.minutes>20)return {minutes:20,workout:recommendWorkout({...standard,minutes:20},sessions,date)};
+ const fullSets=full.exercises.reduce((sum,item)=>sum+item.sets,0);
+ if(fullSets<=1)return null;
+ const exercises=full.exercises.slice(0,Math.min(2,fullSets-1)).map(item=>({...item,sets:1,reason:item.progression?.reason||''}));
+ return {minutes:10,workout:{...full,exercises}};
+}
+
 export function recommendSchedule(profile,sessions,startDate){
  const p=normalizeProfile(profile),actual=normalizeSessions(sessions).filter(s=>s.date<=startDate),planned=[],days=[];
  for(let offset=0;offset<7;offset++){

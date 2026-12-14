@@ -1,6 +1,6 @@
 import {dateKey,isDateKey,escapeHTML as esc} from './calendar-model.js';
 import {ingredientUnits} from './nutrition.js';
-import {aisleFor,foodKey,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
+import {aisleFor,foodKey,groceryMatches,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
@@ -9,7 +9,7 @@ import {installStaples} from './staple-ui.js';
 const $=selector=>document.querySelector(selector);
 const today=()=>dateKey(new Date());
 
-export function installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow,renderRegion,button,toast,readProducts,saveProducts,readRules,saveRules,getScope}){
+export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,toast,readProducts,saveProducts,readRules,saveRules,getScope}){
  const unitOptions=pantryUnitOptions();
  const findProduct=code=>rememberedProduct(code,readProducts());
  function remember(records){
@@ -27,6 +27,56 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
  const groceryOptions=document.createElement('div');groceryOptions.className='grocery-options';groceryOptions.innerHTML=`<div class="grocery-fields"><label class="compact-field">Quantity<input name="amount" type="number" min="0" max="100000" step="0.01" placeholder="e.g. 2" aria-label="Grocery quantity"></label><label class="compact-field">Unit<select name="unit" aria-label="Grocery unit">${unitOptions}</select></label></div>`;
  const groceryNote=document.createElement('div');groceryNote.className='grocery-note';groceryNote.append($('#groceryForm [name=quantity]'));
  const notes=document.createElement('details');notes.className='grocery-notes';notes.innerHTML='<summary>Notes</summary>';notes.append(groceryNote);groceryOptions.append(notes);$('#groceryForm').append(groceryOptions);
+ const groceryForm=$('#groceryForm'),groceryName=groceryForm.elements.name,groceryAmount=groceryForm.elements.amount,
+  groceryUnit=groceryForm.elements.unit,groceryNotes=groceryForm.elements.quantity,addGrocery=groceryForm.querySelector('button.primary');
+ groceryForm.insertAdjacentHTML('afterend','<div id="grocerySuggestions" class="hidden" aria-label="Grocery matches"></div>');
+ const grocerySuggestions=$('#grocerySuggestions');
+ let pickedGrocery=null,temporaryUnit=null;
+
+ function renderGrocerySuggestions(){
+  const matches=groceryMatches(homeItems('groceries'),groceryName.value).slice(0,5);
+  let markup='';
+  if(pickedGrocery){
+   const current=Number(pickedGrocery.amount)>0?`${pickedGrocery.amount} ${pickedGrocery.unit||'each'} on the list`:'Quantity not set';
+   markup=`<span class="muted">${esc(current)}</span> ${button('Add separately','data-grocery-separate','text-button')}`;
+  }else if(matches.length){
+   markup='<p class="muted">Already on your list</p><ul class="quick-result-list">'+matches.map(item=>{
+    const detail=[Number(item.amount)>0?`${item.amount} ${item.unit||'each'}`:'Quantity not set',item.quantity].filter(Boolean).join(' · ');
+    return `<li><button type="button" class="button quick-result" data-grocery-match="${esc(item.id)}"><strong>${esc(item.name)}</strong><small>${esc(detail)}</small></button></li>`;
+   }).join('')+'</ul>';
+  }
+  grocerySuggestions.classList.toggle('hidden',!markup);
+  renderRegion(grocerySuggestions,markup,groceryName);
+ }
+
+ function clearGroceryMatch(){
+  pickedGrocery=null;
+  groceryUnit.disabled=groceryNotes.disabled=false;
+  groceryAmount.min='0';groceryAmount.required=false;
+  addGrocery.textContent='Add';
+ }
+
+ groceryName.addEventListener('input',()=>{clearGroceryMatch();renderGrocerySuggestions();});
+ grocerySuggestions.onclick=event=>{
+  if(event.target.closest('[data-grocery-separate]')){
+   clearGroceryMatch();renderGrocerySuggestions();groceryName.focus();return;
+  }
+  const id=event.target.closest('[data-grocery-match]')?.dataset.groceryMatch;
+  const item=homeItems('groceries').find(item=>item.id===id&&!item.done);
+  if(!item)return;
+  pickedGrocery={...item};
+  groceryName.value=item.name;
+  const unit=item.unit||'each';
+  temporaryUnit?.remove();temporaryUnit=null;
+  if(![...groceryUnit.options].some(option=>option.value===unit)){
+   temporaryUnit=new Option(unit,unit);groceryUnit.add(temporaryUnit);
+  }
+  groceryUnit.value=unit;groceryUnit.disabled=groceryNotes.disabled=true;
+  if(!(Number(groceryAmount.value)>0))groceryAmount.value='1';
+  groceryAmount.min='.01';groceryAmount.required=true;
+  addGrocery.textContent='Add quantity';
+  renderGrocerySuggestions();groceryAmount.focus();
+ };
  $('#pantryForm [name=unit]').innerHTML=unitOptions;
  const pantryForm=$('#pantryForm'),pantryName=pantryForm.elements.name,pantryUnit=pantryForm.elements.unit,pantryAmount=pantryForm.elements.amount;
  let pantryUnitChosen=false;
@@ -51,7 +101,7 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
  itemEditor.root.classList.add('hidden');
  editUnit.addEventListener('change',itemEditor.updateUnit);
  editDialog.addEventListener('close',()=>{if(!editDialog.open)itemEditor.cancel();});
- const groceryList=$('#groceryList'),groceryName=$('#groceryForm [name=name]');
+ const groceryList=$('#groceryList');
  groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
  groceryList.innerHTML='<div id="activeGroceries"></div><details class="purchased hidden"><summary>Purchased</summary><div id="purchasedGroceries"></div></details><div id="groceryEmpty" class="empty empty-illustrated hidden"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>No groceries on the list.</p></div>';
  const purchased=groceryList.querySelector('.purchased'),purchasedSummary=purchased.querySelector('summary');
@@ -59,6 +109,7 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
  const staples=installStaples({homeItems,readRules,saveRules,showPreview,toast,getScope});
 
  function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),aisles=[...new Set(active.map(i=>i.aisle||aisleFor(i.name)))].sort();
+  renderGrocerySuggestions();
   const meals=homeItems('meals'),recipes=allRecipes(),reductions=shoppingReductions(meals,recipes,homeItems('pantry'),groceries);
   const review=$('#reviewGroceryChanges');review.classList.toggle('hidden',!reductions.length);
   review.textContent=`Review grocery changes (${reductions.length})`;
@@ -182,7 +233,30 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
   dialog.addEventListener('close',()=>{for(const {editor} of editors.values())editor.cancel();},{once:true});
  }
 
- $('#groceryForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{await homeChange('groceries',{id:crypto.randomUUID(),name:f.get('name').trim(),quantity:f.get('quantity'),amount:Number(f.get('amount'))||0,unit:f.get('unit'),done:false});e.target.reset();}catch(err){toast(err.message||'Could not add item');}finally{b.disabled=false;}};
+ groceryForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(addGrocery.disabled)return;
+  const name=groceryName.value.trim(),amount=Number(groceryAmount.value)||0,unit=groceryUnit.value,scope=getScope(),selected=pickedGrocery;
+  if(!name)return toast('Enter a grocery name.');
+  addGrocery.disabled=true;
+  try{
+   let saved;
+   if(selected){
+    const groceries=homeItems('groceries'),current=groceries.find(item=>item.id===selected.id&&!item.done);
+    if(!current||current.name!==selected.name||current.unit!==selected.unit)throw Error('That item changed. Choose it again or add it separately.');
+    if(itemSignature(current)!==itemSignature(selected)){
+     pickedGrocery={...current};renderGrocerySuggestions();
+     throw Error('The listed quantity changed. Check it and choose Add quantity again.');
+    }
+    saved=await saveGroceries(groceryQuantityChanges([{name,amount,unit,target:selected.id}],groceries));
+   }else saved=await homeChange('groceries',{id:crypto.randomUUID(),name,quantity:groceryNotes.value,amount,unit,done:false});
+   if(scope!==getScope())return;
+   clearGroceryMatch();groceryForm.reset();temporaryUnit?.remove();temporaryUnit=null;
+   renderGrocerySuggestions();
+   if(selected)toast(saved?.status==='pending'?'Quantity added. Waiting to sync.':'Quantity added.');
+  }catch(error){if(scope===getScope())toast(error.message||'Could not add item');}
+  finally{addGrocery.disabled=false;}
+ };
  pantryForm.onsubmit=async event=>{
   event.preventDefault();
   const button=event.submitter||pantryForm.querySelector('.primary');button.disabled=true;
@@ -218,7 +292,8 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
  };
 
  function resetForms(){
-  $('#groceryForm').reset();
+  clearGroceryMatch();groceryForm.reset();temporaryUnit?.remove();temporaryUnit=null;
+  renderGrocerySuggestions();
   pantryForm.reset();pantryUnitChosen=false;pantryEditor.reset();
   staples.reset();
   $('#pantrySort').value='expires';

@@ -1,0 +1,119 @@
+import {test,expect} from '@playwright/test';
+
+const milk={id:'shopping-milk',kind:'groceries',name:'Milk',amount:2,unit:'carton',quantity:'Organic',aisle:'Dairy & eggs',planAmount:1,done:false};
+const purchased={...milk,id:'purchased-milk',amount:1,done:true};
+const groceryPage=page=>page.locator('[data-app=shopping]');
+const localGroceries=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).groceries);
+
+async function setup(page,items,{shared=false}={}){
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.install({time:new Date('2026-12-14T18:00:00Z')});
+ await page.addInitScript(({items,shared})=>{
+  if(shared)localStorage.setItem('hearth-pb-auth',JSON.stringify({token:'test-token',record:{id:'owner',email:'owner@example.com'}}));
+  else{
+   localStorage.setItem('hearth-guest','1');
+   localStorage.setItem('hearth-home',JSON.stringify({groceries:items}));
+  }
+ },{items,shared});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{connected:false,configured:false}}));
+ await page.route('**/api/realtime*',route=>route.abort());
+ await page.goto('/');
+ if(shared)await expect(page.locator('#homeStatus')).toHaveText('Household synced');
+}
+
+async function reviewList(page,text){
+ await page.locator('#quickAddBtn').click();
+ await page.getByRole('button',{name:'Paste list'}).click();
+ await page.locator('#quickBulkText').fill(text);
+ await page.getByRole('button',{name:'Review list'}).click();
+}
+
+test('Shopping suggests unchecked items and adds quantity without losing the notes or meal share',async({page})=>{
+ await setup(page,[milk,purchased]);
+ await groceryPage(page).click();
+ const name=page.getByLabel('Grocery item',{exact:true}),amount=page.getByLabel('Grocery quantity',{exact:true});
+ const candidates=page.locator('[data-grocery-match]');
+ await name.fill('mil');
+ await expect(candidates).toHaveCount(1);
+ await expect(candidates).toContainText('2 carton · Organic');
+ await candidates.press('Enter');
+ await expect(amount).toBeFocused();
+ await expect(page.getByLabel('Grocery unit',{exact:true})).toBeDisabled();
+ await amount.fill('3');
+ await page.getByRole('button',{name:'Add quantity'}).click();
+ await expect.poll(()=>localGroceries(page)).toEqual(expect.arrayContaining([expect.objectContaining({...milk,amount:5}),expect.objectContaining(purchased)]));
+ expect(await localGroceries(page)).toHaveLength(2);
+
+ await name.fill('Milk');
+ await candidates.click();
+ await page.getByRole('button',{name:'Add separately'}).click();
+ await page.getByLabel('Grocery unit',{exact:true}).selectOption('bottle');
+ await page.locator('#groceryForm button.primary').click();
+ await expect.poll(async()=>(await localGroceries(page)).length).toBe(3);
+ expect((await localGroceries(page)).find(item=>item.unit==='bottle')).toMatchObject({name:'Milk',amount:1,done:false});
+});
+
+test('Paste list reviews editable quantities and keeps repeated additions to one chosen row',async({page})=>{
+ await setup(page,[milk,purchased]);
+ await reviewList(page,'Milk, 2 cartons\n\nMilk, 1 carton\nBread, 1 loaf');
+ await expect(page.getByLabel('Item 1 quantity')).toHaveValue('2');
+ await expect(page.getByLabel('How to add item 1')).toHaveValue('');
+ expect(await localGroceries(page)).toHaveLength(2);
+ await page.getByLabel('How to add item 1').selectOption(milk.id);
+ await page.getByLabel('How to add item 2').selectOption(milk.id);
+ await page.getByLabel('Item 3 quantity').fill('2');
+ const dialog=page.locator('#quickDialog');
+ expect(await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+ await page.getByRole('button',{name:'Save groceries'}).click();
+ await expect(dialog).toBeHidden();
+ const groceries=await localGroceries(page);
+ expect(groceries).toHaveLength(3);
+ expect(groceries).toEqual(expect.arrayContaining([expect.objectContaining({...milk,amount:5}),expect.objectContaining(purchased),expect.objectContaining({name:'Bread',amount:2,unit:'loaf'})]));
+});
+
+test('A pasted list rechecks changed quantities and retries the whole offline operation once',async({page})=>{
+ let items=[{...milk,updated_at:'v1'}],offline=true;
+ const attempts=[],receipts=new Map();
+ await page.route('**/api/hearth/snapshot',route=>route.fulfill({json:{
+  household:{id:'shared-home',name:'Home',owner:'owner'},members:[{id:'owner',email:'owner@example.com'}],items,events:[],settings:{}
+ }}));
+ await page.route('**/api/hearth/settings',route=>route.fulfill({json:{}}));
+ await page.route('**/api/hearth/apply',route=>{
+  const operation=route.request().postDataJSON();
+  attempts.push(operation);
+  if(offline)return route.abort();
+  const receipt=receipts.get(operation.operationId);
+  if(receipt)return route.fulfill({json:receipt});
+  const saved=operation.changes.map(change=>({...change.item,updated_at:'v3'}));
+  const ids=saved.map(item=>item.id);
+  items=[...items.filter(item=>!ids.includes(item.id)),...saved];
+  const result={items:saved,removed:[]};receipts.set(operation.operationId,result);
+  return route.fulfill({json:result});
+ });
+ await setup(page,items,{shared:true});
+ await groceryPage(page).click();
+ await reviewList(page,'Milk, 2 cartons\nBread, 1 loaf');
+ const target=page.getByLabel('How to add item 1'),save=page.getByRole('button',{name:'Save groceries'});
+ await target.selectOption(milk.id);
+ items=[{...items[0],amount:4,updated_at:'v2'}];
+ await page.clock.fastForward(16000);
+ await expect(page.locator('#activeGroceries')).toContainText('4 carton');
+ await save.click();
+ await expect(page.locator('#quickBulkError')).toContainText('Review the updated item choices');
+ await expect(target.locator('option:checked')).toContainText('4 carton');
+ expect(attempts).toHaveLength(0);
+
+ await save.click();
+ await expect(page.locator('#quickDialog')).toBeHidden();
+ await expect(page.locator('#activeGroceries')).toContainText('6 carton');
+ expect(attempts[0].changes).toHaveLength(2);
+ expect(attempts[0].expected).toEqual([{id:milk.id,updated_at:'v2'}]);
+ offline=false;
+ await page.locator('#homeStatus').click();
+ await page.getByRole('button',{name:'Retry this change'}).click();
+ await expect(page.locator('#syncDetails')).toContainText('No pending changes');
+ expect(new Set(attempts.map(op=>op.operationId)).size).toBe(1);
+ expect(receipts.size).toBe(1);
+ expect(items).toHaveLength(2);
+ expect(items.find(item=>item.id===milk.id)).toMatchObject({...milk,amount:6});
+});

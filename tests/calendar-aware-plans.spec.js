@@ -86,3 +86,73 @@ test('A free workout time prefills a new calendar event and saves only after rev
  await expect(editor).toBeHidden();
  await expect.poll(async()=>(await events()).find(event=>event.title==='Workout')).toMatchObject({date:today,endDate:today,time:'15:05',end:'15:40'});
 });
+
+test('Shorten today fits a smaller calendar gap and logs only rated sets from the short workout',async({page})=>{
+ await setup(page,{events:[timed('Call','14:00','15:00'),timed('Dinner and errands','15:20','21:00')]});
+ await page.locator('[data-app=workouts]').click();
+ const next=page.locator('.workout-next');
+ await expect(next).toContainText('About 35 min');
+ await next.getByRole('button',{name:'Shorten today'}).click();
+ await expect(next).toContainText('About 20 min');
+ await expect(next.getByRole('button',{name:'Use full workout'})).toBeFocused();
+ await next.getByRole('button',{name:'Find calendar time'}).click();
+ await expect(page.locator('#eventDialog')).toBeVisible();
+ await expect(page.locator('#eventTime')).toHaveValue('15:00');
+ await expect(page.locator('#eventEnd')).toHaveValue('15:20');
+ await page.keyboard.press('Escape');
+ await next.getByRole('button',{name:'Log this workout'}).click();
+ await expect(page.locator('#workoutDialogTitle')).toHaveText('Log short workout');
+ await expect(page.locator('#workoutSessionExercises [data-workout-entry]')).toHaveCount(3);
+ await expect(page.locator('#workoutSessionExercises .workout-effort').first()).toHaveValue('');
+ await page.locator('#workoutSessionExercises .workout-effort').first().selectOption('7');
+ await page.getByRole('button',{name:'Save completed sets'}).click();
+ await expect(page.locator('#workoutDialog')).toBeHidden();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-workouts-device')));
+ expect(saved.profile.minutes).toBe(35);
+ expect(saved.sessions[0].entries).toHaveLength(1);
+ expect(saved.sessions[0].entries[0].sets).toHaveLength(1);
+ await expect(next).toContainText('About 35 min');
+});
+
+test('Workout refresh keeps exercise details and focus while a calendar check is pending',async({page})=>{
+ const calendar={id:'mine',name:'Personal',primary:true,accessRole:'owner'};
+ const busy={...timed('Call','14:00','15:03'),googleCalendarId:'mine',googleEventId:'call'};
+ let notes='',checks=0,finishCheck;
+ const checkGate=new Promise(resolve=>{finishCheck=resolve;});
+ await page.addInitScript(()=>localStorage.setItem('hearth-pb-auth',JSON.stringify({token:'test-token',record:{id:'owner',email:'owner@example.com'}})));
+ await page.route('**/api/realtime*',route=>route.abort());
+ await page.route('**/api/hearth/settings',route=>route.fulfill({json:{}}));
+ await page.route('**/api/hearth/snapshot',route=>route.fulfill({json:{
+  household:{id:'shared-home',name:'Home',owner:'owner'},members:[{id:'owner',email:'owner@example.com'}],items:[],events:[],
+  settings:{workouts:{profile:{equipment:['dumbbells'],days:3,minutes:35,notes},sessions:[]}}
+ }}));
+ await page.route('**/api/google/events?*',async route=>{
+  const params=new URL(route.request().url()).searchParams;
+  if(params.get('from')==='2026-12-16T06:00:00.000Z'&&params.get('to')==='2026-12-17T06:00:00.000Z'){
+   checks++;await checkGate;
+  }
+  return route.fulfill({json:{calendars:[calendar],events:[busy]}});
+ });
+ await setup(page,{connected:true});
+ await expect(page.locator('#homeStatus')).toHaveText('Household synced');
+ await page.locator('[data-app=workouts]').click();
+ const next=page.locator('.workout-next'),help=next.locator('.exercise-help').first();
+ await help.locator('summary').click();
+ await next.getByRole('button',{name:'Find calendar time'}).click();
+ const checking=next.getByRole('button',{name:'Checking calendar…'});
+ await expect(checking).toBeFocused();
+ await expect(checking).toHaveAttribute('aria-disabled','true');
+ notes='Please review this note.';
+ await page.clock.fastForward(16000);
+ await expect(page.locator('#workoutPlan')).toContainText('did not map to an exercise filter');
+ await expect(help).toHaveAttribute('open','');
+ await expect(checking).toBeFocused();
+ await expect(checking).toHaveAttribute('aria-disabled','true');
+ await page.keyboard.press('Enter');
+ expect(checks).toBe(1);
+ finishCheck();
+ await expect(page.locator('#eventDialog')).toBeVisible();
+ await expect(page.locator('#eventTime')).toHaveValue('15:05');
+ await page.keyboard.press('Escape');
+ await expect(next.getByRole('button',{name:'Find calendar time'})).toBeFocused();
+});

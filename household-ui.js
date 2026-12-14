@@ -338,7 +338,7 @@ export function installHousehold(ctx){
    ${dailyProgress()}
    <article class="card shopping-summary"><h2>Shopping</h2><p class="summary-count">${groceries} ${groceries===1?'item':'items'} to pick up</p>
     ${expiring?`<p class="muted">${expiring} pantry ${expiring===1?'item':'items'} to use soon</p>`:''}${button('Open shopping list '+icon('next'),'data-go="shopping" data-go-section="list"','text-button')}</article>
-   <article class="card day-card"><h2>Today&rsquo;s calendar</h2>${events.slice(0,5).map(chip).join('')||'<p class="muted">No events scheduled today.</p>'}${button('Open calendar '+icon('next'),'data-go="calendar"','text-button')}</article>
+   <article class="card day-card"><h2>Today&rsquo;s calendar</h2>${events.slice(0,5).map(event=>chip(event,day)).join('')||'<p class="muted">No events scheduled today.</p>'}${button('Open calendar '+icon('next'),'data-go="calendar"','text-button')}</article>
    <article class="card task-summary"><h2>Tasks</h2>${taskRows||'<p class="muted">No open tasks.</p>'}${button('View tasks '+icon('next'),'data-go="tasks"','text-button')}</article>`,$('[data-app=home]'));
  }
  function render(){resetPersonalDrafts();queueMicrotask(syncPlannedShopping);updateMembers();$('#homeStatus').textContent=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';renderTasks();shoppingUI.render();renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
@@ -525,7 +525,8 @@ export function installHousehold(ctx){
   if(write('hearth-'+key+'-'+state.homeAccount,value)===false)throw Error('Could not save these pantry preferences on this device.');
   ctx.syncSettingsToPocketBase?.({[name]:value});
  }
- const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,renderRegion,button,toast,getScope:activityKey,
+ const saveGroceries=changes=>batch('Update shopping list',changes);
+ const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,renderRegion,button,toast,getScope:activityKey,saveGroceries,
   readProducts:()=>read('hearth-remembered-products-'+state.homeAccount,[]),
   saveProducts:products=>savePantryPreference('remembered-products','rememberedProducts',products),
   readRules:()=>read('hearth-staple-rules-'+state.homeAccount,[]),
@@ -685,5 +686,5 @@ export function installHousehold(ctx){
   }}));
   return [...recipes,...foods,...workouts.quickAddActions()];
  }
- return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions};
+ return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,saveGroceries,getShoppingScope:activityKey};
 }

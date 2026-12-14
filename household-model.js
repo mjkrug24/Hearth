@@ -1,6 +1,6 @@
 import {dateKey,parseDay,addDays,isDateKey} from './calendar-model.js';
 import {normalizedFood,nextDue,stableUUID} from './planning.js';
-import {ingredientMeasure} from './nutrition.js';
+import {ingredientMeasure,ingredientUnits} from './nutrition.js';
 import {taskChecklist} from './task-checklist.js';
 
 export const kinds=['tasks','groceries','pantry','meals','recipes'];
@@ -10,6 +10,37 @@ export const ingredientKey=i=>normalizedFood(i.name)+'|'+ingredientMeasure(i.uni
 export const ingredientBaseAmount=i=>Number(i.amount)*ingredientMeasure(i.unit).factor;
 export const pantryAvailableOn=(item,date)=>!isDateKey(item.expires)||item.expires>=date;
 export const quantity=n=>Math.round(Number(n)*100)/100;
+const groceryUnits=new Map(ingredientUnits.flatMap(unit=>[[unit,unit],[unit==='box'?'boxes':unit+'s',unit]]));
+export function groceryUnit(unit){
+ const value=String(unit||'each').trim();
+ return groceryUnits.get(value.toLowerCase())||value;
+}
+export function groceryMatches(groceries,name,unit){
+ const query=normalizedFood(name);
+ return query?groceries.filter(item=>{
+  if(item.done)return false;
+  const itemName=normalizedFood(item.name);
+  return unit===undefined?itemName.includes(query):itemName===query&&groceryUnit(item.unit).toLowerCase()===groceryUnit(unit).toLowerCase();
+ }):[];
+}
+export function groceryQuantityChanges(rows,groceries){
+ const updated=new Map();
+ for(const row of rows){
+  const name=row.name.trim(),unit=groceryUnit(row.unit),amount=quantity(row.amount);
+  if(!name||name.length>200||!unit||unit.length>40||!Number.isFinite(amount)||amount<.01||amount>100000)throw Error('Check each grocery name, quantity, and unit.');
+  if(row.target){
+   const existing=groceryMatches(groceries,name,unit).find(item=>item.id===row.target);
+   if(!existing)throw Error('This grocery changed. Review it before saving.');
+   const current=updated.get(existing.id)||existing,total=quantity((Number(current.amount)||0)+amount);
+   if(total>100000)throw Error(`The total for ${name} cannot exceed 100,000.`);
+   updated.set(existing.id,{...current,amount:total});
+  }else{
+   const id=crypto.randomUUID();
+   updated.set(id,{id,kind:'groceries',name,amount,unit,done:false});
+  }
+ }
+ return [...updated.values()].map(item=>({item}));
+}
 const localDay=()=>dateKey(new Date());
 const deadline=item=>isDateKey(item.expires)?item.expires:'9999';
 const byExpiry=(a,b)=>deadline(a).localeCompare(deadline(b));

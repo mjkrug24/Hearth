@@ -75,8 +75,13 @@ dialog{padding:28px;border-radius:22px;max-height:calc(100dvh - 32px)}dialog::ba
 #quickMatches{margin-top:16px}
 #quickMatchesTitle{font-size:15px;margin:0 0 8px}
 #quickMatchStatus{font-size:13px;margin:0}
-#quickResultList{display:grid;gap:6px;list-style:none;margin:0;padding:0}
-#quickResultList li{margin:0;padding:0}
+#quickResultList,.quick-result-list{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+#grocerySuggestions{margin-block:0 14px}
+#grocerySuggestions p{margin:0 0 6px;font-size:13px}
+#quickBulkText{width:100%;resize:vertical}
+#quickBulkRows{display:grid;gap:8px;margin-block:12px}
+#quickBulkRows fieldset{min-width:0}
+#quickBulkRows .form-grid{gap:8px}
 .quick-result.button{display:grid;width:100%;text-align:left;justify-content:start;gap:2px;overflow-wrap:anywhere}
 .quick-result small{color:var(--muted);font-size:12px}
 
@@ -422,6 +427,7 @@ aside{padding-top:14px}
 .barcode-camera-frame video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
 .barcode-camera-guide{position:absolute;top:50%;left:50%;width:var(--guide-width);height:var(--guide-height);transform:translate(-50%,-50%);border:2px solid #fff;border-radius:8px;pointer-events:none;box-shadow:0 0 0 2px #343434}
 .barcode-camera button{margin-top:8px}
+.barcode-camera button[hidden]{display:none}
 .nutrition-capture-status:empty{display:none}
 .ingredient-choice{display:flex;flex:1 1 200px;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .ingredient-choice .ing-name{flex:1 1 120px;width:auto}

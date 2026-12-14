@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleExercises,normalizeSessions,recommendSchedule,recommendWorkout,plannedSets} from '../workout-model.js';
+import {eligibleExercises,normalizeSessions,recommendSchedule,recommendWorkout,recommendShortWorkout,plannedSets} from '../workout-model.js';
 
 const session=(date,effort,exerciseId='chair-squat')=>({id:`${date}-${effort}`,date,entries:[{exerciseId,sets:[{reps:10,effort,load:0}]}]});
 
@@ -58,6 +58,27 @@ test('workout focus and preferred alternatives retain equipment and injury filte
  const workout=recommendWorkout(profile,[],'2026-09-15');assert.ok(workout.exercises.every(item=>['push','pull','core'].includes(item.exercise.pattern)));
  assert.equal(workout.exercises.find(item=>item.exercise.pattern==='push').exercise.id,'dumbbell-floor-press');assert.ok(!workout.exercises.some(item=>item.exercise.id==='barbell-row'));
  const excluded=recommendWorkout({...profile,limitations:['shoulder']},[],'2026-09-15');assert.ok(!excluded.exercises.some(item=>item.exercise.id==='dumbbell-floor-press'));
+});
+
+test('short workouts trim sets without changing the saved profile or movement filters',()=>{
+ const date='2026-12-16',profile=Object.freeze({equipment:['dumbbells'],minutes:50,limitations:['push']});
+ const standard=recommendWorkout(profile,[],date);
+ const short=recommendShortWorkout(profile,[],date,standard);
+ assert.equal(short.minutes,20);
+ assert.ok(short.workout.exercises.length<standard.exercises.length);
+ assert.ok(short.workout.exercises.every(({exercise})=>exercise.pattern!=='push'&&exercise.requires.every(id=>['bodyweight','dumbbells'].includes(id))));
+ assert.equal(profile.minutes,50);
+ const quick=recommendShortWorkout({...profile,minutes:20},[],date);
+ assert.equal(quick.minutes,10);
+ assert.equal(quick.workout.exercises.length,2);
+ assert.ok(quick.workout.exercises.every(({sets})=>sets===1));
+ const core={equipment:['bodyweight'],minutes:20,focus:'core'};
+ const quickCore=recommendShortWorkout({...core,minutes:35},[],date);
+ assert.equal(quickCore.minutes,20);
+ assert.deepEqual(quickCore.workout,recommendWorkout(core,[],date));
+ const hardCore=[session('2026-12-15',9,'dead-bug')];
+ assert.equal(recommendShortWorkout({...core,minutes:35},hardCore,date).minutes,20);
+ assert.equal(recommendShortWorkout(core,hardCore,date),null);
 });
 
 test('workout prefills use saved plans or previous reps and loads, never previous effort',()=>{

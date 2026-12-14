@@ -30,7 +30,8 @@ async function setup(page,{denyPermission=false,label=false,cameraSize}={}){
     context.fillStyle='#000';
     if(label){
      context.font='36px Arial';
-     const lines=['Nutrition Facts','16 servings per container','Serving size 1 slice (28 g)','Calories 70','Total Fat 1 g','Total Carbohydrate 13 g','Protein 3 g'];
+     const lines=['Nutrition Facts','16 servings per container','Serving size 1 slice (28 g)','Calories 70',
+      ...(label==='partial'?[]:['Total Fat 1 g','Total Carbohydrate 13 g']),'Protein 3 g'];
      lines.forEach((line,index)=>context.fillText(line,130,215+index*50));
      return;
     }
@@ -131,6 +132,64 @@ test('The same live camera reads a nutrition label and fills its values for revi
  expect(requested).toEqual([]);
 });
 
+test('Capture label retries from the live camera and reads a still for review',async({page})=>{
+ const {dialog,requested}=await setup(page,{label:'partial'});
+ const camera=dialog.getByRole('button',{name:'Use camera',exact:true});
+ const capture=dialog.getByRole('button',{name:'Capture label',exact:true});
+ const calories=dialog.locator('[data-label-macro=calories]');
+ const status=dialog.locator('[data-nutrition-status]');
+ await calories.fill('40');
+ await camera.click();
+ await expect(capture).toBeVisible();
+ await capture.click();
+ await expect(camera).toBeFocused();
+ await expect.poll(()=>page.evaluate(()=>window.testCamera.track.readyState)).toBe('ended');
+ await expect(status).toContainText('Could not read the nutrition values',{timeout:20000});
+ await expect(calories).toHaveValue('40');
+
+ await camera.click();
+ await expect(capture).toBeVisible();
+ await page.evaluate(async()=>{
+  window.testCamera.showContent();
+  const video=document.querySelector('#previewDialog [data-barcode-view] video');
+  await new Promise(resolve=>video.requestVideoFrameCallback(()=>video.requestVideoFrameCallback(resolve)));
+ });
+ await capture.click();
+ await expect(calories).toHaveValue('70',{timeout:20000});
+ await expect(dialog.locator('[data-label-macro=protein]')).toHaveValue('3');
+ await expect(dialog.getByLabel(`${loaf} quantity`)).toHaveValue('16');
+ await expect(status).toContainText('Some nutrition values could not be read');
+ await expect(dialog).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.testCamera.track.readyState)).toBe('ended');
+ expect(requested).toEqual([]);
+});
+
+test('Closing the preview discards a label capture that is still reading',async({page})=>{
+ const {dialog,requested}=await setup(page,{cameraSize:{width:1920,height:1080}});
+ await page.evaluate(()=>{
+  const capture={started:false,stopped:false};
+  const response=new Promise(resolve=>{capture.finish=()=>resolve({data:{text:'Serving size 1 slice\nCalories 70'}});});
+  window.testLabelCapture=capture;
+  window.Tesseract={createWorker:async()=>{
+   let still=false;
+   return {recognize(canvas){still=canvas.width>1600;if(still)capture.started=true;return response;},
+    async terminate(){if(still)capture.stopped=true;}};
+  }};
+ });
+ await dialog.getByRole('button',{name:'Use camera',exact:true}).click();
+ await dialog.getByRole('button',{name:'Capture label',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>window.testLabelCapture.started)).toBe(true);
+ await page.keyboard.press('Escape');
+ await expect(dialog).toBeHidden();
+ await expect.poll(()=>page.evaluate(()=>window.testLabelCapture.stopped)).toBe(true);
+ await page.evaluate(()=>window.testLabelCapture.finish());
+ await page.locator('#transferPurchased').click();
+ await dialog.locator('.pantry-nutrition > summary').click();
+ await expect(dialog.locator('[data-label-macro=calories]')).toHaveValue('');
+ await expect(dialog.locator('[data-nutrition-status]')).toHaveText('');
+ expect(requested).toEqual([]);
+});
+
 test('Camera guide follows the video orientation and stays tall after rotation',async({page})=>{
  const portrait={width:480,height:780},landscape={width:780,height:480};
  const {dialog}=await setup(page,{cameraSize:portrait});
@@ -155,9 +214,11 @@ test('Camera guide follows the video orientation and stays tall after rotation',
  }
 
  await checkGuide(portrait);
+ await expect(dialog.getByRole('button',{name:'Capture label',exact:true})).toBeVisible();
  await page.setViewportSize({width:844,height:390});
  await page.evaluate(size=>window.testCamera.resize(size),landscape);
  await checkGuide(landscape);
+ await expect(dialog.getByRole('button',{name:'Capture label',exact:true})).toBeVisible();
  await dialog.locator('[data-barcode-stop]').click();
 });
 

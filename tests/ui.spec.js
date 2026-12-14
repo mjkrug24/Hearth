@@ -9,7 +9,7 @@ async function setup(page,connected=true){
  await page.route('**/api/google/status',r=>r.fulfill({json:{configured:true,connected}}));
  await page.route('**/api/household',r=>r.fulfill({json:{shared:false,items:[]}}));
  await page.route('**/api/google/events?*',r=>r.fulfill({json:{calendars,events:[work,{...work,id:'mine::2',googleEventId:'2',googleCalendarId:'mine',title:'Lunch',startDateTime:day+'T17:00:00Z',endDateTime:day+'T18:00:00Z'}]}}));
- await page.goto('/');await page.getByRole('button',{name:'Calendar',exact:true}).click();await expect(page.locator('#syncStatus')).toContainText(connected?'Synced':'Sign in');
+ await page.goto('/');await expect(page.locator('#quickAddBtn')).toBeVisible();await page.getByRole('button',{name:'Calendar',exact:true}).click();await expect(page.locator('#syncStatus')).toContainText(connected?'Synced':'Sign in');
 }
 test('24h timeline and event geometry align; overlapping events split',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await setup(page);
@@ -99,6 +99,67 @@ test('Read-only events cannot be edited or deleted',async({page})=>{
 });
 test('A resync replaces changed Google events without deleting remote events',async({page})=>{
  await setup(page);const deletes=[];page.on('request',r=>{if(r.method()==='DELETE')deletes.push(r.url());});await page.route('**/api/google/events?*',r=>r.fulfill({json:{calendars,events:[{...work,title:'Changed remotely'}]}}));await page.click('#connectBtn');await expect(page.locator('[data-event]')).toHaveCount(1);await expect(page.locator('[data-event]')).toContainText('Changed remotely');expect(deletes).toEqual([]);
+});
+test('Background sync preserves timeline focus, scroll, and drag controls',async({page})=>{
+ await setup(page);
+ let snapshots=0,remote=work,access='writer';
+ await page.route('**/api/google/events?*',async route=>{
+  snapshots++;
+  await route.fulfill({json:{calendars:[calendars[0],{...calendars[1],accessRole:access}],events:[remote]}});
+ });
+ await page.selectOption('#viewSelect','day');
+ await expect(page.locator('.timed-event')).toHaveCount(1);
+ const event=page.locator('.timed-event[data-event="work::1"]'),content=page.locator('#calendarContent');
+ await event.focus();
+ const original=await event.elementHandle(),top=await content.evaluate(el=>el.scrollTop);
+ const before=snapshots;
+ await page.clock.fastForward(61000);
+ await expect.poll(()=>snapshots).toBeGreaterThan(before);
+ await expect(page.locator('#connectBtn')).toBeEnabled();
+ expect(await original.evaluate(el=>el.isConnected)).toBe(true);
+ await expect(event).toBeFocused();
+ await expect(event.locator('.resize-handle')).toHaveCount(1);
+ expect(await event.evaluate(el=>{
+  const initial=el.getAttribute('style');
+  el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientY:100}));
+  document.dispatchEvent(new PointerEvent('pointermove',{clientY:150}));
+  const moved=el.style.transform!=='',cancelled=document.dispatchEvent(new PointerEvent('pointercancel'));
+  return moved&&cancelled&&el.getAttribute('style')===initial;
+ })).toBe(true);
+
+ remote={...work,title:'Updated shift'};
+ await page.clock.fastForward(61000);
+ await expect(event).toContainText('Updated shift');
+ await expect(event).toBeFocused();
+ expect(await content.evaluate(el=>el.scrollTop)).toBe(top);
+
+ access='reader';
+ await page.clock.fastForward(61000);
+ await expect(event.locator('.resize-handle')).toHaveCount(0);
+ await expect(event).toBeFocused();
+});
+
+test('Refresh keeps the focused occurrence and the open calendar color palette',async({page})=>{
+ await setup(page);
+ const trip={id:'mine::trip',googleEventId:'trip',googleCalendarId:'mine',title:'Trip',date:day,endDate:'2026-09-17',allDay:true};
+ let title=trip.title,calendarName=calendars[0].name;
+ await page.route('**/api/google/events?*',route=>route.fulfill({json:{calendars:[{...calendars[0],name:calendarName},calendars[1]],events:[{...trip,title}]}}));
+ await page.click('#connectBtn');
+ const event=page.locator('[data-event="mine::trip"][data-event-day="2026-09-16"]');
+ await expect(event).toBeVisible();await event.focus();
+ title='Trip updated';
+ await page.clock.fastForward(61000);
+ await expect(event).toHaveText(title);
+ await expect(event).toBeFocused();
+
+ const swatch=page.getByRole('button',{name:'Change color for Personal'});
+ await swatch.focus();await swatch.press('Enter');
+ const color=page.locator('.color-palette-popover [data-pick-color="1"]');
+ await color.focus();
+ calendarName='Home calendar';
+ await page.clock.fastForward(61000);
+ await expect(page.getByRole('button',{name:'Change color for Home calendar'})).toBeAttached();
+ await expect(color).toBeVisible();await expect(color).toBeFocused();
 });
 test('Calendar color swatch opens palette and updates calendar and event colors',async({page})=>{
  await setup(page);

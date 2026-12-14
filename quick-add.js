@@ -1,4 +1,5 @@
 import {dateKey,addDays,escapeHTML as esc} from './calendar-model.js';
+import {groceryMatches,groceryQuantityChanges,itemSignature} from './household-model.js';
 
 const savedTypes={recipe:'Open recipe',food:'Log food again',workout:'Start workout'};
 const placeholder={
@@ -15,14 +16,15 @@ export function parseQuickAdd(text,type,now=new Date()){
  return {name:name.replace(/\s+/g,' ').trim(),due,time};
 }
 
-export function installQuickAdd({homeChange,homeItems,openEvent,toast,getActions=()=>[],getScope=()=>null}){
+export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,toast,getActions=()=>[],getScope=()=>null,getShoppingScope=getScope}){
  document.body.insertAdjacentHTML('beforeend',`<dialog id="quickDialog" aria-labelledby="quickTitle">
+  <div class="dialog-heading"><h2 id="quickTitle">Quick Add</h2><button type="button" class="icon" data-close aria-label="Close Quick Add">&times;</button></div>
   <form id="quickForm">
-   <div class="dialog-heading"><h2 id="quickTitle">Quick Add</h2><button type="button" class="icon" data-close aria-label="Close Quick Add">&times;</button></div>
    <label>Add or find<select id="quickType"><option value="groceries">Shopping</option><option value="tasks">Tasks</option><option value="event">Calendar</option><option value="recipe">Recipe</option><option value="food">Recent food</option><option value="workout">Saved workout</option></select></label>
    <label>What do you need?<input id="quickText" maxlength="500" placeholder="Milk, 2 cartons" list="quickRecent" required></label>
    <datalist id="quickRecent"></datalist>
    <button type="button" class="button" id="quickReview">Review details</button>
+   <button type="button" class="text-button" id="quickPaste">Paste list</button>
    <section id="quickFields" class="hidden" aria-labelledby="quickFieldsTitle">
     <h3 id="quickFieldsTitle">Check before saving</h3><label>Name<input id="quickName" maxlength="200"></label>
     <div id="quickQuantity" class="form-grid"><label>Quantity<input id="quickAmount" type="number" min="0.01" max="100000" step="any"></label><label>Unit<input id="quickUnit" maxlength="40"></label></div>
@@ -34,12 +36,24 @@ export function installQuickAdd({homeChange,homeItems,openEvent,toast,getActions
    </section>
    <p id="quickError" class="error" role="alert"></p>
   </form>
+  <form id="quickBulkForm" class="hidden">
+   <label>Groceries, one per line<textarea id="quickBulkText" rows="5" maxlength="13000" placeholder="Milk, 2 cartons&#10;Eggs, 1 dozen"></textarea></label>
+   <div class="dialog-actions"><button type="button" class="text-button" id="quickBulkBack">Back to Quick Add</button><button type="button" class="button" id="quickBulkReview">Review list</button></div>
+   <section id="quickBulkFields" class="hidden" aria-label="Review grocery list">
+    <div id="quickBulkRows"></div>
+    <button type="submit" class="primary" id="quickBulkSave">Save groceries</button>
+   </section>
+   <p id="quickBulkError" class="error" role="alert"></p>
+  </form>
  </dialog>`);
  const $=selector=>document.querySelector(selector);
  const dialog=$('#quickDialog'),form=$('#quickForm'),type=$('#quickType'),text=$('#quickText'),fields=$('#quickFields');
  const review=$('#quickReview'),save=$('#quickSave'),recent=$('#quickRecent'),error=$('#quickError');
  const matches=$('#quickMatches'),resultList=$('#quickResultList'),matchStatus=$('#quickMatchStatus');
+ const paste=$('#quickPaste'),bulkForm=$('#quickBulkForm'),bulkText=$('#quickBulkText'),bulkFields=$('#quickBulkFields'),bulkRows=$('#quickBulkRows');
+ const bulkError=$('#quickBulkError'),bulkSave=$('#quickBulkSave'),bulkReview=$('#quickBulkReview');
  let reviewed=false,scope=null,results=[];
+ let bulkScope,bulkDraft;
 
  function scopeIsCurrent(){
   if(dialog.open&&scope===getScope())return true;
@@ -79,8 +93,102 @@ export function installQuickAdd({homeChange,homeItems,openEvent,toast,getActions
   text.required=!savedTypes[type.value];
   if(type.value==='groceries')text.setAttribute('list','quickRecent');else text.removeAttribute('list');
   review.classList.toggle('hidden',!!savedTypes[type.value]);
+  paste.classList.toggle('hidden',type.value!=='groceries');
   renderResults();
  }
+
+ function resetBulkReview(){
+  bulkDraft=null;
+  bulkFields.classList.add('hidden');
+  bulkRows.replaceChildren();
+  bulkError.textContent='';
+ }
+
+ function openBulk(value=''){
+  if(!scopeIsCurrent()||type.value!=='groceries')return;
+  bulkScope=getShoppingScope();
+  resetBulkReview();bulkSave.disabled=false;
+  form.classList.add('hidden');bulkForm.classList.remove('hidden');
+  bulkText.value=value;bulkText.focus();
+ }
+
+ function bulkScopeIsCurrent(){
+  if(!scopeIsCurrent()||bulkForm.classList.contains('hidden'))return false;
+  if(bulkScope===getShoppingScope())return true;
+  dialog.close();toast('Your household changed. Open Quick Add again.');
+  return false;
+ }
+
+ function reviewDestination(row,groceries){
+  const name=row.querySelector('[data-bulk-name]').value,unit=row.querySelector('[data-bulk-unit]').value;
+  const target=row.querySelector('[data-bulk-target]'),previous=target.value;
+  const matches=unit.trim()?groceryMatches(groceries,name,unit):[];
+  const options=matches.map(item=>{
+   const detail=[Number(item.amount)>0?`${item.amount} ${item.unit||'each'}`:'Quantity not set',item.quantity].filter(Boolean).join(' · ');
+   const option=new Option(`Add to ${item.name} (${detail})`,item.id);
+   option.dataset.signature=itemSignature(item);
+   return option;
+  });
+  target.replaceChildren(...(options.length?[new Option('Choose how to add','')]:[]),new Option('Add as a new item','new'),...options);
+  if(previous==='new'||matches.some(item=>item.id===previous))target.value=previous;
+  target.closest('label').classList.toggle('hidden',!matches.length);
+ }
+
+ paste.onclick=()=>openBulk();
+ text.addEventListener('paste',event=>{
+  const value=event.clipboardData?.getData('text');
+  if(type.value==='groceries'&&value&&value.trim().split(/\r?\n/).length>1){event.preventDefault();openBulk(value);}
+ });
+ $('#quickBulkBack').onclick=()=>{
+  resetBulkReview();bulkForm.classList.add('hidden');form.classList.remove('hidden');text.focus();
+ };
+ bulkText.oninput=resetBulkReview;
+ bulkReview.onclick=()=>{
+  if(!bulkScopeIsCurrent())return;
+  resetBulkReview();
+  const lines=bulkText.value.split(/\r?\n/).map(line=>line.trim().replace(/^[-*•]\s+/, '')).filter(Boolean);
+  if(!lines.length||lines.length>50){bulkError.textContent='Enter 1 to 50 groceries, one per line.';return;}
+  bulkRows.innerHTML=lines.map((line,index)=>{
+   const {name,amount,unit}=parseQuickAdd(line,'groceries'),n=index+1;
+   return `<fieldset data-bulk-row><legend>Item ${n}</legend><label>Name<input data-bulk-name value="${esc(name)}" aria-label="Item ${n} name" maxlength="200" required></label>
+    <div class="form-grid"><label>Quantity<input data-bulk-amount type="number" value="${amount}" aria-label="Item ${n} quantity" min=".01" max="100000" step=".01" required></label>
+     <label>Unit<input data-bulk-unit value="${esc(unit)}" aria-label="Item ${n} unit" maxlength="40" required></label></div>
+    <label>Shopping list<select data-bulk-target aria-label="How to add item ${n}" required></select></label></fieldset>`;
+  }).join('');
+  const groceries=homeItems('groceries');
+  for(const row of bulkRows.children)reviewDestination(row,groceries);
+  bulkDraft=Symbol();bulkFields.classList.remove('hidden');
+  bulkRows.querySelector('input').focus();
+ };
+ bulkRows.oninput=event=>{
+  if(event.target.matches('[data-bulk-name],[data-bulk-unit]'))reviewDestination(event.target.closest('[data-bulk-row]'),homeItems('groceries'));
+ };
+ bulkForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(!bulkScopeIsCurrent()||bulkSave.disabled)return;
+  if(!bulkDraft){bulkReview.click();return;}
+  const groceries=homeItems('groceries'),draft=bulkDraft,shoppingScope=bulkScope;
+  const rows=[],stale=[];
+  for(const row of bulkRows.children){
+   const select=row.querySelector('[data-bulk-target]'),target=select.value==='new'?null:select.value;
+   if(target&&select.selectedOptions[0]?.dataset.signature!==itemSignature(groceries.find(item=>item.id===target)))stale.push(row);
+   rows.push({name:row.querySelector('[data-bulk-name]').value,amount:row.querySelector('[data-bulk-amount]').valueAsNumber,unit:row.querySelector('[data-bulk-unit]').value,target});
+  }
+  if(stale.length){
+   for(const row of stale){reviewDestination(row,groceries);row.querySelector('[data-bulk-target]').closest('label').classList.remove('hidden');}
+   bulkError.textContent='The shopping list changed. Review the updated item choices before saving.';
+   stale[0].querySelector('[data-bulk-target]').focus();
+   return;
+  }
+  bulkError.textContent='';bulkSave.disabled=true;
+  try{
+   const result=await saveGroceries(groceryQuantityChanges(rows,groceries));
+   if(dialog.open&&draft===bulkDraft&&shoppingScope===getShoppingScope()){
+    dialog.close();toast(result?.status==='pending'?'Groceries added. Waiting to sync.':'Groceries added.');
+   }
+  }catch(error){if(dialog.open&&draft===bulkDraft&&shoppingScope===getShoppingScope())bulkError.textContent=error.message;}
+  finally{if(draft===bulkDraft)bulkSave.disabled=false;}
+ };
 
  $('#pbAccountBtn').insertAdjacentHTML('beforebegin','<button class="button" id="quickAddBtn" aria-label="Quick Add">+ Add</button>');
  const trigger=$('#quickAddBtn');
@@ -94,6 +202,7 @@ export function installQuickAdd({homeChange,homeItems,openEvent,toast,getActions
  dialog.addEventListener('close',()=>{
   if(dialog.open)return;
   scope=null;
+  bulkScope=null;bulkForm.reset();resetBulkReview();bulkForm.classList.add('hidden');form.classList.remove('hidden');
   form.reset();
   recent.replaceChildren();
   resetView();

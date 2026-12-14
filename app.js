@@ -3,7 +3,7 @@ import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
-import {dateKey,parseDay,addDays,clock,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,monthDates,isDateKey} from './calendar-model.js';
+import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,monthDates,isDateKey} from './calendar-model.js';
 import {recipes,mealGroups} from './recipes.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
@@ -308,36 +308,88 @@ async function initConnection(){
   }
   updatePocketBaseUI();await loadHome();render();
 }
+const calendarMarkup=new WeakMap();
+function updateCalendarRegion(region,markup,{fallback,afterReplace}={}){
+ const scope=JSON.stringify([state.account,state.homeAccount,state.connected]),previous=calendarMarkup.get(region);
+ const sameAccount=previous?.scope===scope;
+ if(sameAccount&&previous.markup===markup)return;
+ const active=document.activeElement;
+ const focus=sameAccount&&region.contains(active)?focusReference(active):null;
+ const {scrollLeft,scrollTop}=region;
+ region.innerHTML=markup;
+ calendarMarkup.set(region,{scope,markup});
+ afterReplace?.(sameAccount);
+ if(focus){
+  const event=active.dataset.event;
+  const sameEvent=event&&region.querySelector(`button[data-event="${CSS.escape(event)}"]`);
+  const target=availableFocus(focus,region)||[sameEvent,fallback].find(el=>el&&el.checkVisibility()&&!el.matches(':disabled'));
+  target?.focus({preventScroll:true});
+ }
+ region.scrollLeft=scrollLeft;region.scrollTop=scrollTop;
+}
+
 function renderCalendars(){
   const groups=state.connected?[['My calendars',state.calendars.filter(c=>c.accessRole==='owner')],['Other calendars',state.calendars.filter(c=>c.accessRole!=='owner')]]:[['Local calendar',[localCalendar]]];
-  $('#calendarLists').innerHTML=groups.map(([name,list])=>`<section class="calendar-group"><h3>${name}</h3>${list.map(c=>`<div class="calendar-row"><button type="button" class="color-swatch" data-color-for="${esc(c.id)}" style="background:${safeColor(c.backgroundColor)}" aria-label="Change color for ${esc(c.name)}" title="Change color"></button><label title="${esc(c.name)}"><input type="checkbox" data-calendar="${esc(c.id)}" style="accent-color:${safeColor(c.backgroundColor)}" ${state.hidden.includes(c.id)?'':'checked'}><span>${esc(c.name)}</span></label>${state.connected&&c.accessRole==='owner'?`<button class="icon" data-share="${esc(c.id)}" aria-label="Share ${esc(c.name)}">↗</button>`:''}</div>`).join('')||'<p class="muted">No calendars in this group.</p>'}</section>`).join('');
+  const list=$('#calendarLists'),palette=list.querySelector('.color-palette-popover');
+  const markup=groups.map(([name,rows])=>`<section class="calendar-group"><h3>${name}</h3>${rows.map(c=>`<div class="calendar-row"><button type="button" class="color-swatch" data-color-for="${esc(c.id)}" style="background:${safeColor(c.backgroundColor)}" aria-label="Change color for ${esc(c.name)}" title="Change color"></button><label title="${esc(c.name)}"><input type="checkbox" data-calendar="${esc(c.id)}" style="accent-color:${safeColor(c.backgroundColor)}" ${state.hidden.includes(c.id)?'':'checked'}><span>${esc(c.name)}</span></label>${state.connected&&c.accessRole==='owner'?`<button class="icon" data-share="${esc(c.id)}" aria-label="Share ${esc(c.name)}">↗</button>`:''}</div>`).join('')||'<p class="muted">No calendars in this group.</p>'}</section>`).join('');
+  updateCalendarRegion(list,markup,{fallback:$('#connectBtn'),afterReplace(sameAccount){
+   if(!sameAccount||!palette)return;
+   const swatch=list.querySelector(`[data-color-for="${CSS.escape(palette.dataset.calId)}"]`);
+   if(!swatch)return;
+   const calendar=state.calendars.find(item=>item.id===palette.dataset.calId)||localCalendar;
+   for(const dot of palette.querySelectorAll('[data-pick-color]'))dot.classList.toggle('selected',calendarPalette[Number(dot.dataset.pickColor)].bg===safeColor(calendar.backgroundColor));
+   swatch.closest('.calendar-row').append(palette);
+  }});
 }
-function renderMini(){const first=state.mini,start=addDays(first,-first.getDay());$('#miniTitle').textContent=monthTitle(first);$('#miniGrid').innerHTML=['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')+Array.from({length:42},(_,i)=>{const d=addDays(start,i);return `<button data-day="${dateKey(d)}" class="${d.getMonth()!==first.getMonth()?'dim ':''}${dateKey(d)===dateKey(state.date)?'selected':''}" aria-label="${esc(d.toDateString())}">${d.getDate()}</button>`;}).join('');}
-function chip(e){return `<button class="event-chip" data-event="${esc(e.id)}" style="${paint(e)}" title="${esc(e.title)}">${e.pending?'◷ ':''}${e.allDay?'':esc(timeLabel(e.time))+' '}${esc(e.title)}${e.localParentId?' ↻':''}</button>`;}
-function renderMonth(){const dates=monthDates(state.date);return `<div class="month"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(s=>`<span>${s}</span>`).join('')}</div><div class="month-grid" style="grid-template-rows:repeat(${dates.length/7},minmax(85px,1fr))">${dates.map(d=>{const key=dateKey(d);return `<div class="day-cell ${key===dateKey(new Date())?'today':''}" data-new-day="${key}"><button class="day-num ${d.getMonth()!==state.date.getMonth()?'dim':''}" data-new-day="${key}" aria-label="Create event on ${key}">${d.getDate()}</button>${events().filter(e=>occursOn(e,key)).map(chip).join('')}</div>`;}).join('')}</div></div>`;}
+function renderMini(){const first=state.mini,start=addDays(first,-first.getDay());$('#miniTitle').textContent=monthTitle(first);updateCalendarRegion($('#miniGrid'),['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')+Array.from({length:42},(_,i)=>{const d=addDays(start,i);return `<button data-day="${dateKey(d)}" class="${d.getMonth()!==first.getMonth()?'dim ':''}${dateKey(d)===dateKey(state.date)?'selected':''}" aria-label="${esc(d.toDateString())}">${d.getDate()}</button>`;}).join(''),{fallback:$('#todayBtn')});}
+const eventAttributes=(event,date)=>`data-event="${esc(event.id)}" data-event-day="${esc(date)}"`;
+function chip(e,date=e.date){return `<button class="event-chip" ${eventAttributes(e,date)} style="${paint(e)}" title="${esc(e.title)}">${e.pending?'◷ ':''}${e.allDay?'':esc(timeLabel(e.time))+' '}${esc(e.title)}${e.localParentId?' ↻':''}</button>`;}
+function renderMonth(){const dates=monthDates(state.date),visible=events(),today=dateKey(new Date());return `<div class="month"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(s=>`<span>${s}</span>`).join('')}</div><div class="month-grid" style="grid-template-rows:repeat(${dates.length/7},minmax(85px,1fr))">${dates.map(d=>{const key=dateKey(d);return `<div class="day-cell ${key===today?'today':''}" data-new-day="${key}"><button class="day-num ${d.getMonth()!==state.date.getMonth()?'dim':''}" data-new-day="${key}" aria-label="Create event on ${key}">${d.getDate()}</button>${visible.filter(e=>occursOn(e,key)).map(e=>chip(e,key)).join('')}</div>`;}).join('')}</div></div>`;}
 function renderTimeline(){
-  const start=state.view==='day'?state.date:addDays(state.date,-state.date.getDay()),days=Array.from({length:state.view==='day'?1:7},(_,i)=>addDays(start,i)),cols=`60px repeat(${days.length},minmax(0,1fr))`,current=dateKey(new Date());
-  return `<div class="timeline" style="grid-template-columns:${cols};${days.length===1?'min-width:0':''}"><div class="timeline-header" style="grid-template-columns:${cols}"><div class="timeline-zone">All day</div>${days.map(d=>`<div class="timeline-day-head ${dateKey(d)===current?'today':''}"><div class="weekday">${d.toLocaleDateString(undefined,{weekday:'short'})}</div><div class="date-circle">${d.getDate()}</div><div class="all-day">${events().filter(e=>e.allDay&&occursOn(e,dateKey(d))).map(chip).join('')}</div></div>`).join('')}</div><div class="time-gutter">${Array.from({length:24},(_,h)=>`<span class="hour-label" data-hour="${h}" style="top:${h*60}px">${timeLabel(String(h).padStart(2,'0')+':00')}</span>`).join('')}</div>${days.map(d=>{const key=dateKey(d);return `<div class="time-day" data-time-day="${key}">${layoutEvents(events(),key).map(s=>`<button class="timed-event" data-event="${esc(s.event.id)}" style="top:${s.start}px;height:${s.end-s.start}px;left:calc(${s.lane/s.lanes*100}% + 2px);width:calc(${100/s.lanes}% - 4px);${paint(s.event)}" title="${esc(s.event.title+' · '+timeLabel(s.event.time)+' – '+timeLabel(s.event.end))}"><b>${esc(s.event.title)}</b><small>${esc(timeLabel(s.event.time)+' – '+timeLabel(s.event.end))}</small></button>`).join('')}${key===current?`<div class="now-line" style="top:${new Date().getHours()*60+new Date().getMinutes()}px"></div>`:''}</div>`;}).join('')}</div>`;
+ const start=state.view==='day'?state.date:addDays(state.date,-state.date.getDay());
+ const days=Array.from({length:state.view==='day'?1:7},(_,i)=>addDays(start,i)),columns=`60px repeat(${days.length},minmax(0,1fr))`;
+ const current=dateKey(new Date()),visible=events();
+ const headers=days.map(day=>{
+  const key=dateKey(day),allDay=visible.filter(event=>event.allDay&&occursOn(event,key)).map(event=>chip(event,key)).join('');
+  return `<div class="timeline-day-head ${key===current?'today':''}"><div class="weekday">${day.toLocaleDateString(undefined,{weekday:'short'})}</div><div class="date-circle">${day.getDate()}</div><div class="all-day">${allDay}</div></div>`;
+ }).join('');
+ const hours=Array.from({length:24},(_,hour)=>`<span class="hour-label" data-hour="${hour}" style="top:${hour*60}px">${timeLabel(`${pad(hour)}:00`)}</span>`).join('');
+ const body=days.map(day=>{
+  const key=dateKey(day);
+  const blocks=layoutEvents(visible,key).map(({event,start,end,lane,lanes})=>{
+   const time=esc(timeLabel(event.time)+' – '+timeLabel(event.end));
+   return `<button class="timed-event" ${eventAttributes(event,key)} style="top:${start}px;height:${end-start}px;left:calc(${lane/lanes*100}% + 2px);width:calc(${100/lanes}% - 4px);${paint(event)}" title="${esc(event.title)} · ${time}"><b>${esc(event.title)}</b><small>${time}</small></button>`;
+  }).join('');
+  return `<div class="time-day" data-time-day="${key}">${blocks}${key===current?'<div class="now-line"></div>':''}</div>`;
+ }).join('');
+ return `<div class="timeline" style="grid-template-columns:${columns};${days.length===1?'min-width:0':''}"><div class="timeline-header" style="grid-template-columns:${columns}"><div class="timeline-zone">All day</div>${headers}</div><div class="time-gutter">${hours}</div>${body}</div>`;
 }
 function renderAgenda(){
- const today=dateKey(new Date()),end=addDays(parseDay(today),180),days=[];
- for(let d=parseDay(today);d<end;d=addDays(d,1)){const list=events().filter(e=>occursOn(e,dateKey(d))).sort((a,b)=>Number(b.allDay)-Number(a.allDay)||(a.time||'').localeCompare(b.time||''));if(list.length)days.push(`<section class="agenda-day"><div class="agenda-date">${esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</div><div>${list.map(e=>`<button class="agenda-event" data-event="${esc(e.id)}" style="border-color:${safeColor(calendarFor(e).backgroundColor)}"><time>${e.allDay?'All day':esc(timeLabel(e.time)+' – '+timeLabel(e.end))}</time><span>${esc(e.title)}<small class="muted"> · ${esc(calendarFor(e).name)}</small></span></button>`).join('')}</div></section>`);}
+ const today=dateKey(new Date()),end=addDays(parseDay(today),180),days=[],visible=events();
+ for(let d=parseDay(today);d<end;d=addDays(d,1)){
+  const key=dateKey(d),list=visible.filter(e=>occursOn(e,key)).sort((a,b)=>Number(b.allDay)-Number(a.allDay)||(a.time||'').localeCompare(b.time||''));
+  if(list.length)days.push(`<section class="agenda-day"><div class="agenda-date">${esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</div><div>${list.map(e=>`<button class="agenda-event" ${eventAttributes(e,key)} style="border-color:${safeColor(calendarFor(e).backgroundColor)}"><time>${e.allDay?'All day':esc(timeLabel(e.time)+' – '+timeLabel(e.end))}</time><span>${esc(e.title)}<small class="muted"> · ${esc(calendarFor(e).name)}</small></span></button>`).join('')}</div></section>`);
+ }
  return '<div class="agenda">'+(days.join('')||'<p class="empty">No upcoming events match your selected calendars and search.</p>')+'</div>';
 }
 function render(){
   renderMini();renderCalendars();$('#viewSelect').value=state.view;
   const title=state.view==='schedule'?'Upcoming · next 6 months':state.view==='day'?state.date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',year:'numeric'}):state.view==='week'?shortDate(addDays(state.date,-state.date.getDay()))+' – '+shortDate(addDays(state.date,6-state.date.getDay())):monthTitle(state.date);
   $('#periodTitle').textContent=title;$('#prevBtn').disabled=$('#nextBtn').disabled=state.view==='schedule';
-  const scroll=$('#calendarContent').scrollTop;$('#calendarContent').innerHTML=state.view==='month'?renderMonth():state.view==='schedule'?renderAgenda():renderTimeline();$('#calendarContent').scrollTop=scroll;
+  const content=$('#calendarContent'),markup=state.view==='month'?renderMonth():state.view==='schedule'?renderAgenda():renderTimeline();
+  updateCalendarRegion(content,markup,{fallback:$('#viewSelect')});
+  const nowLine=content.querySelector('.now-line');
+  if(nowLine){const now=new Date();nowLine.style.top=(now.getHours()*60+now.getMinutes())+'px';}
   $('#calendarFooter').textContent=zone+' · '+(state.connected?'Google events · refreshes every minute while open':'Local events stay on this device');
   $('#createBtn').disabled=state.connected&&!state.calendars.some(c=>['owner','writer'].includes(c.accessRole));decorateTimedEvents();renderSyncDetails();
 }
 function navigate(delta){if(state.view==='month'){state.date=new Date(state.date.getFullYear(),state.date.getMonth()+delta,1);}else state.date=addDays(state.date,delta*(state.view==='week'?7:1));state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();}
 function toggleAllDay(){for(const el of $$('.time-field'))el.classList.toggle('hidden',$('#allDay').checked);$('#eventTime').required=$('#eventEnd').required=!$('#allDay').checked;}
 function openEvent(e=null,day=dateKey(state.date),time='10:00',preset={}){
- if(state.loading||state.mutating)return toast('Wait for the current calendar operation to finish.');
+ const writable=state.calendars.filter(c=>(!state.connected||c.id!=='local')&&['owner','writer'].includes(c.accessRole));
+ if(state.mutating||state.loading&&(!preset.end||!writable.length))return toast('Wait for the current calendar operation to finish.');
  state.editing=e;$('#eventForm').reset();$('#eventMore').open=!!e;$('#eventError').textContent='';
- const writable=state.calendars.filter(c=>['owner','writer'].includes(c.accessRole)),c=e?calendarFor(e):writable.find(x=>x.primary)||writable[0];
+ const c=e?calendarFor(e):writable.find(x=>x.primary)||writable[0];
  if(!c)return toast('No writable calendar is available.');
  const readOnly=!!e&&(!['owner','writer'].includes(c.accessRole)||e.eventType&&e.eventType!=='default');
  const end=new Date(day+'T'+time);end.setHours(end.getHours()+1);
@@ -619,7 +671,15 @@ function renderDashboard(){householdUI.dashboard();}
 function renderMealWeek(){householdUI.renderWeek();}
 function openRecipe(...args){householdUI.openRecipe(...args);}
 async function completeItem(...args){return householdUI.complete(...args);}
-function decorateTimedEvents(){for(const el of $$('.timed-event')){const event=displayEvents().find(e=>e.id===el.dataset.event);if(event&&!event.pending&&['owner','writer'].includes(calendarFor(event).accessRole)&&(!event.eventType||event.eventType==='default')){el.classList.add('draggable-event');el.insertAdjacentHTML('beforeend','<span class="resize-handle" title="Drag to change end time" aria-hidden="true"></span>');}}}
+function decorateTimedEvents(){
+ const writable=new Set(displayEvents().filter(event=>!event.pending&&['owner','writer'].includes(calendarFor(event).accessRole)&&(!event.eventType||event.eventType==='default')).map(event=>event.id));
+ for(const block of $$('.timed-event')){
+  const enabled=writable.has(block.dataset.event),handle=block.querySelector('.resize-handle');
+  block.classList.toggle('draggable-event',enabled);
+  if(enabled&&!handle)block.insertAdjacentHTML('beforeend','<span class="resize-handle" title="Drag to change end time" aria-hidden="true"></span>');
+  if(!enabled)handle?.remove();
+ }
+}
 
 // Sync inspection and a ten-second undo window for deletion.
 $('.sync-card').insertAdjacentHTML('beforeend','<button class="text-button" id="syncDetailsButton">Sync details</button>');
@@ -697,19 +757,32 @@ const openCustomRecipeModal=installRecipeEditor({api,getAccount:()=>state.homeAc
 document.addEventListener('pointerdown',e=>{
  const block=e.target.closest('.draggable-event');if(!block||e.button!==0)return;
  const event=displayEvents().find(item=>item.id===block.dataset.event);if(!event)return;
- const startX=e.clientX,startY=e.clientY,resize=e.target.classList.contains('resize-handle');let moved=false;
- const move=ev=>{if(Math.abs(ev.clientY-startY)+Math.abs(ev.clientX-startX)<6&&!moved)return;moved=true;block.style.opacity='.6';block.style.pointerEvents='none';if(!resize)block.style.transform='translate('+ (ev.clientX-startX)+'px,'+(ev.clientY-startY)+'px)';else block.style.height=Math.max(15,Number.parseFloat(block.style.height)+ev.clientY-(block._lastY??startY))+'px';block._lastY=ev.clientY;};
- const up=async ev=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',cancel);if(!moved)return;
+ const startX=e.clientX,startY=e.clientY,style=block.getAttribute('style'),resize=e.target.classList.contains('resize-handle');
+ let moved=false,lastY=startY;
+ const move=ev=>{
+  if(!block.isConnected||!moved&&Math.abs(ev.clientY-startY)+Math.abs(ev.clientX-startX)<6)return;
+  moved=true;block.style.opacity='.6';block.style.pointerEvents='none';
+  if(resize)block.style.height=Math.max(15,Number.parseFloat(block.style.height)+ev.clientY-lastY)+'px';
+  else block.style.transform=`translate(${ev.clientX-startX}px,${ev.clientY-startY}px)`;
+  lastY=ev.clientY;
+ };
+ const cancel=()=>{
+  document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',cancel);
+  if(moved&&block.isConnected)block.setAttribute('style',style);
+ };
+ const up=async ev=>{
+  const column=moved?document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.time-day'):null;
+  cancel();if(!moved)return;
   state.suppressClick=true;setTimeout(()=>state.suppressClick=false,150);
-  const column=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.time-day');if(!column){render();return;}
+  if(!block.isConnected||!block.classList.contains('draggable-event'))return toast('The calendar changed. Try moving the event again.');
+  if(!column)return;
   const y=ev.clientY-column.getBoundingClientRect().top;
   const minutes=resize?Math.round(y/15)*15:Math.round((Number(event.time.slice(0,2))*60+Number(event.time.slice(3,5))+ev.clientY-startY)/15)*15;
   const data=shiftedEvent(event,column.dataset.timeDay,Math.max(0,Math.min(resize?1440:1425,minutes)),resize);
-  render();if(!data)return toast('End must be after start.');
+  if(!data)return toast('End must be after start.');
   const conflict=displayEvents().some(other=>other.id!==event.id&&overlaps(other,data));if(conflict&&!confirm('This overlaps another event. Save the new time?'))return;
   state.mutating=true;try{await persistEvent(data,event);render();renderDashboard();}catch(error){toast(error.message);}finally{state.mutating=false;}
  };
- const cancel=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',cancel);render();};
  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',cancel);
 });
 window.addEventListener('online',async()=>{if(state.app==='media')media.load();await initConnection();await flushQueue();});
@@ -985,7 +1058,7 @@ let householdUI=installHousehold({
  currentMember:()=>state.shared?pb.user()?.email:'device'
 });
 await householdUI.migrateLocal();
-installQuickAdd({homeChange,homeItems,openEvent,toast,getActions:householdUI.quickAddActions,getScope:()=>state.homeAccount});
+installQuickAdd({homeChange,homeItems,openEvent,toast,saveGroceries:householdUI.saveGroceries,getShoppingScope:householdUI.getShoppingScope,getActions:householdUI.quickAddActions,getScope:()=>state.homeAccount});
 householdUI.navigate(state.app,false);theme();render();renderHome();
 let callbackError='';
 if(provider==='supabase'){

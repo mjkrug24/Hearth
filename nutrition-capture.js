@@ -2,6 +2,7 @@ import {nutritionFromCameraText,nutritionFromLabelText} from './nutrition-label.
 import {cameraGuide,createBarcodeReader,frameCanvas,readBarcodeVideo} from './barcode-scanner.js';
 
 const libraries=new Map();
+const labelImageLimit=2600;
 let stopActiveCamera=null;
 function loadLibrary(name,path){
  if(globalThis[name])return Promise.resolve(globalThis[name]);
@@ -49,8 +50,7 @@ async function withLabelWorker(signal,work){
  finally{signal.removeEventListener('abort',stop);await worker.terminate();}
 }
 
-async function recognizeLabel(file,signal){
- const image=await loadPhoto(file),canvas=frameCanvas(image,document.createElement('canvas'),2600);
+function recognizeLabel(canvas,signal){
  return withLabelWorker(signal,async worker=>nutritionFromLabelText((await worker.recognize(canvas)).data.text));
 }
 
@@ -99,21 +99,25 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
    <video muted autoplay playsinline aria-label="Nutrition camera preview"></video>
    <div class="barcode-camera-guide" style="--guide-width:${cameraGuide.width*100}%;--guide-height:${cameraGuide.height*100}%" aria-hidden="true"></div>
   </div>
+  <button type="button" class="primary" data-capture-label hidden>Capture label</button>
   <button type="button" class="button" data-barcode-stop>Stop camera</button>
  </div><p class="muted nutrition-capture-status" role="status" data-nutrition-status></p>`;
  const labelInputs=host.querySelectorAll('[data-label-camera],[data-label-photo]');
  const output=host.querySelector('[data-nutrition-status]');
  const camera=host.querySelector('[data-barcode-camera]'),view=host.querySelector('[data-barcode-view]');
  const frame=view.querySelector('.barcode-camera-frame'),video=frame.querySelector('video'),stopButton=view.querySelector('[data-barcode-stop]');
+ const captureButton=view.querySelector('[data-capture-label]');
  const readBarcode=createBarcodeReader(()=>loadLibrary('ZXing','/vendor/food/zxing.min.js'));
  let active=null;
 
  function fitCameraFrame(){
   if(video.srcObject&&video.videoWidth&&video.videoHeight){
    frame.style.setProperty('--camera-ratio',video.videoWidth/video.videoHeight);
+   captureButton.hidden=video.readyState<HTMLMediaElement.HAVE_CURRENT_DATA;
   }
  }
  video.addEventListener('loadedmetadata',fitCameraFrame);
+ video.addEventListener('loadeddata',fitCameraFrame);
  video.addEventListener('resize',fitCameraFrame);
 
  function abort(clearStatus=false){
@@ -147,12 +151,15 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
   const stopIfHidden=()=>{if(document.hidden&&stream)stop();};
   function cleanup(){
    for(const track of stream?.getTracks()||[])track.stop();
+   stream=null;
    if(stopActiveCamera!==stop)return;
+   const returnFocus=view.contains(document.activeElement);
    stopActiveCamera=null;
    video.srcObject=null;
    frame.style.removeProperty('--camera-ratio');
+   captureButton.hidden=true;
    view.hidden=true;
-   if(view.contains(document.activeElement))camera.focus({preventScroll:true});
+   if(returnFocus)camera.focus({preventScroll:true});
   }
   stopActiveCamera=stop;
   signal.addEventListener('abort',cleanup,{once:true});
@@ -201,12 +208,20 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
    return lookupBarcode(match.code,signal);
   });
  };
+ captureButton.onclick=()=>{
+  if(captureButton.hidden||!isCurrent())return;
+  const canvas=frameCanvas(video,document.createElement('canvas'),labelImageLimit,cameraGuide);
+  run('Reading the nutrition label…',signal=>recognizeLabel(canvas,signal));
+ };
  stopButton.onclick=()=>{abort();output.textContent='Camera stopped.';};
  for(const input of labelInputs){
   input.onclick=()=>{stopActiveCamera?.();};
   input.onchange=()=>{
    const file=input.files[0];input.value='';
-   if(file)run('Reading the nutrition label…',signal=>recognizeLabel(file,signal));
+   if(file)run('Reading the nutrition label…',async signal=>{
+    const image=await loadPhoto(file);
+    return recognizeLabel(frameCanvas(image,document.createElement('canvas'),labelImageLimit),signal);
+   });
   };
  }
  return {reset,stop:()=>abort(true)};
