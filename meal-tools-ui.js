@@ -1,4 +1,5 @@
 import {dateKey,parseDay,addDays,isDateKey,escapeHTML as esc} from './calendar-model.js';
+import {dinnerAvailability} from './calendar-availability.js';
 import {draftMeals} from './meal-draft.js';
 import {planLeftovers,remainingLeftovers,removeLeftoverPlan,setLeftoverServings} from './leftovers.js';
 import {fingerprint,itemSignature,plannedShoppingChanges} from './household-model.js';
@@ -8,9 +9,13 @@ const today=()=>dateKey(new Date());
 const dateLabel=date=>parseDay(date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 const slotLabel=slot=>slot.charAt(0).toUpperCase()+slot.slice(1);
 
-export function installMealTools({home,recipes,targets,logs,favorites,scope,save,toast}){
+export function installMealTools({home,recipes,targets,logs,favorites,scope,save,toast,planningEvents}){
  const draftDialog=$('#mealDraftDialog'),leftoversDialog=$('#leftoversDialog');
  const draftForm=$('#mealDraftForm'),leftoversForm=$('#leftoversForm');
+ $('#mealDraftSlots').insertAdjacentHTML('afterend',`<label class="check"><input type="checkbox" id="mealDraftUseCalendar"> Plan dinner around my calendar</label>
+  <p class="muted" id="mealDraftCalendarStatus" role="status"></p>`);
+ const useCalendar=$('#mealDraftUseCalendar'),calendarStatus=$('#mealDraftCalendarStatus');
+ useCalendar.disabled=typeof planningEvents!=='function';
  let draft,leftovers;
 
  function renderDraft(){
@@ -22,7 +27,7 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
   const slots=new FormData(draftForm).getAll('mealSlots');
   draft.rows=draftMeals({startDate,servings:servingField.valueAsNumber,maxMinutes:Number($('#mealDraftMinutes').value)||Infinity,
    recipes:recipes(),meals:current.meals,pantry:current.pantry,targets:targets(),logs:logs(),favorites:favorites(),
-   selections:draft.selections,slots,asOf:today()});
+   selections:draft.selections,slots,asOf:today(),dinnerMinutes:draft.dinnerMinutes});
   draft.fingerprint=fingerprint(current);
   $('#mealDraftError').textContent='';
   const rowsByDate=new Map();
@@ -33,7 +38,7 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
   $('#mealDraftRows').innerHTML=[...rowsByDate].map(([date,rows])=>`<section class="meal-draft-day" aria-labelledby="draft-day-${date}">
    <h3 id="draft-day-${date}">${esc(dateLabel(date))}</h3>${rows.map(renderDraftRow).join('')}
   </section>`).join('')||'<p class="muted">Choose at least one meal to plan.</p>';
-  $('#saveMealDraft').disabled=!draft.rows.some(row=>row.recipe);
+  $('#saveMealDraft').disabled=!!draft.calendarRequest||!draft.rows.some(row=>row.recipe);
  }
 
  function renderDraftRow(row){
@@ -42,21 +47,54 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
    return `<div class="meal-draft-row"><strong>${label}</strong><p class="muted">Already planned: ${esc(row.existing.map(meal=>meal.name).join(', '))}</p></div>`;
   }
   if(!row.options.length&&!row.leftovers.length){
-   return `<div class="meal-draft-row"><strong>${label}</strong><p class="muted">No recipes fit this cook time.</p></div>`;
+   const message=row.calendarMinutes==null?'No recipes fit this cook time.':'No recipes fit the time available for dinner.';
+   return `<div class="meal-draft-row"><strong>${label}</strong><p class="muted">${message}</p></div>`;
+  }
+  const reasons=[...row.reasons];
+  if(row.calendarMinutes!=null&&row.calendarMinutes<180){
+   reasons.push(row.calendarMinutes?`${row.calendarMinutes} min free to cook`:'Calendar is busy during dinner');
   }
   return `<div class="meal-draft-row"><label><strong>${label}</strong><select data-draft-day="${row.date}" data-draft-key="${row.key}" aria-label="${esc(dateLabel(row.date)+' '+label)}">
    ${row.leftovers.map(({meal,available})=>`<option value="leftovers:${esc(meal.id)}" ${meal.id===row.leftoverSourceId?'selected':''}>${esc(meal.name)} (leftovers, ${available} available)</option>`).join('')}
    ${row.options.map(recipe=>`<option value="recipe:${esc(recipe.id)}" ${!row.leftoverSourceId&&recipe===row.recipe?'selected':''}>${esc(recipe.name)} · ${esc(recipe.minutes)} min</option>`).join('')}
    <option value="skip" ${row.status==='skipped'?'selected':''}>Skip ${label.toLowerCase()}</option>
-  </select></label>${row.reasons.length?`<p class="muted">${esc(row.reasons.join(' · '))}</p>`:''}</div>`;
+  </select></label>${reasons.length?`<p class="muted">${esc(reasons.join(' · '))}</p>`:''}</div>`;
  }
 
  function openDraft(start=today()){
   draft={account:scope(),selections:{},rows:[]};
   draftForm.reset();
   $('#mealDraftStart').value=start;
+  calendarStatus.textContent='';
   renderDraft();
   draftDialog.showModal();
+ }
+
+ async function refreshDraft(){
+  const reviewed=draft;
+  if(!reviewed)return;
+  reviewed.calendarRequest=null;
+  reviewed.dinnerMinutes=undefined;
+  const startDate=$('#mealDraftStart').value;
+  if(!useCalendar.checked||!isDateKey(startDate)){
+   calendarStatus.textContent='';renderDraft();return;
+  }
+  const request=Symbol();
+  reviewed.calendarRequest=request;
+  const current=()=>draft===reviewed&&reviewed.account===scope()&&reviewed.calendarRequest===request&&draftDialog.open;
+  const first=parseDay(startDate),days=Array.from({length:3},(_,index)=>dateKey(addDays(first,index)));
+  calendarStatus.textContent='Checking calendar availability…';
+  renderDraft();
+  try{
+   const events=await planningEvents(startDate,dateKey(addDays(first,3)));
+   if(!current())return;
+   reviewed.dinnerMinutes=dinnerAvailability(events,days);
+   calendarStatus.textContent='Dinner suggestions fit calendar openings from 5 to 8 pm.';
+  }catch{
+   if(current())calendarStatus.textContent='Could not check the calendar. Suggestions use your chosen cooking time.';
+  }finally{
+   if(current()){reviewed.calendarRequest=null;renderDraft();}
+  }
  }
 
  draftForm.onchange=event=>{
@@ -67,15 +105,17 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
    const separator=input.value.indexOf(':');
    const type=separator<0?input.value:input.value.slice(0,separator),id=input.value.slice(separator+1);
    draft.selections[key]=type==='skip'?null:type==='leftovers'?{leftoverSourceId:id}:id;
-  }else if(input.id==='mealDraftStart')draft.selections={};
+  }else if(input.id==='mealDraftStart'){
+   draft.selections={};refreshDraft();return;
+  }else if(input===useCalendar){refreshDraft();return;}
   renderDraft();
   if(key)$('#mealDraftRows [data-draft-key="'+key+'"]')?.focus({preventScroll:true});
  };
- $('#refreshMealDraft').onclick=()=>renderDraft();
+ $('#refreshMealDraft').onclick=()=>refreshDraft();
  draftForm.onsubmit=async event=>{
   event.preventDefault();
   const reviewed=draft,button=$('#saveMealDraft');
-  if(!reviewed||reviewed.account!==scope())return;
+  if(!reviewed||reviewed.account!==scope()||reviewed.calendarRequest)return;
   const current=home();
   if(reviewed.fingerprint!==fingerprint(current)){
    $('#mealDraftError').textContent='The plan or pantry changed. Refresh suggestions to review the latest list.';

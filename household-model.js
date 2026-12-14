@@ -1,6 +1,7 @@
 import {dateKey,parseDay,addDays,isDateKey} from './calendar-model.js';
 import {normalizedFood,nextDue,stableUUID} from './planning.js';
 import {ingredientMeasure} from './nutrition.js';
+import {taskChecklist} from './task-checklist.js';
 
 export const kinds=['tasks','groceries','pantry','meals','recipes'];
 export const mealSlots=['breakfast','lunch','dinner'];
@@ -177,13 +178,19 @@ export function reverseFoodChanges(before,after,home){
   return item?{item}:{item:saved,remove:true};
  });
 }
-export async function advanceChore(item,skipped=false){
- const completed={...item,done:true,skipped};if(!item.repeat||item.repeat==='none'||!item.due)return [{item:completed}];
+export async function advanceChore(item,skipped=false,actor){
+ const checklist=taskChecklist(item);
+ const recurring=!!item.repeat&&item.repeat!=='none'&&!!item.due;
+ const handoff=!skipped&&(recurring||checklist.length||item.lastCompletedBy)&&typeof actor==='string'&&actor&&actor.length<=200?{lastCompletedBy:actor}:{};
+ const completed={...item,...handoff,done:true,skipped,
+  ...(checklist.length?{checklist:skipped?checklist:checklist.map(step=>({...step,done:true}))}:{})};
+ if(!recurring)return [{item:completed}];
  let due=nextDue(item.scheduledDue||item.due,item.repeat);
  if(item.repeat==='monthly'){const anchor=parseDay(item.seriesAnchor||item.scheduledDue||item.due).getDate(),d=parseDay(due);d.setDate(Math.min(anchor,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));due=dateKey(d);}
  const id=item.nextId||await stableUUID(item.id+'|'+due),rotation=item.rotation||[];
  const assignedTo=rotation.length>1?rotation[(Math.max(0,rotation.indexOf(item.assignedTo))+1)%rotation.length]:item.assignedTo;
- return [{item:{...completed,nextId:id}},{item:{...item,id,due,scheduledDue:due,seriesAnchor:item.seriesAnchor||item.scheduledDue||item.due,assignedTo,done:false,skipped:false,nextId:null,completedBy:null,completedAt:null,updated_at:undefined}}];
+ return [{item:{...completed,nextId:id}},{item:{...item,...handoff,id,due,scheduledDue:due,seriesAnchor:item.seriesAnchor||item.scheduledDue||item.due,assignedTo,done:false,skipped:false,nextId:null,completedBy:null,completedAt:null,updated_at:undefined,
+  ...(checklist.length?{checklist:checklist.map(step=>({...step,done:false}))}:{})}}];
 }
 export function useSoon(pantry,today=dateKey(new Date())){const end=dateKey(addDays(parseDay(today),7));return pantry.filter(i=>i.expires&&i.expires<=end&&i.amount>0).sort((a,b)=>a.expires.localeCompare(b.expires));}
 export function aisleFor(name){const n=normalizedFood(name);return /milk|cheese|yogurt|butter|egg/.test(n)?'Dairy & eggs':/chicken|beef|salmon|fish/.test(n)?'Meat & seafood':/tomato|potato|broccoli|spinach|carrot|onion|fruit|banana|lemon|cucumber|avocado|pepper|garlic/.test(n)?'Produce':/frozen/.test(n)?'Frozen':'Pantry & other';}

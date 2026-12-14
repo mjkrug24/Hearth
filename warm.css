@@ -449,3 +449,18 @@ aside{padding-top:14px}
 .meal-draft-day label{margin:0}
 #mealDraftRows>p{grid-column:1/-1}
 @media(max-width:650px){#mealDraftRows{grid-template-columns:1fr}}
+.task-checklist-editor{grid-column:1/-1}
+.task-checklist-editor textarea{margin-top:4px}
+#taskList .list-row:has(.task-checklist,.chore-handoff){flex-wrap:wrap;row-gap:0}
+.task-checklist,.chore-handoff{flex:0 0 100%;padding-inline-start:44px;margin:0}
+.task-checklist summary{padding-block:8px}
+.task-checklist summary small{margin-inline-start:8px}
+.task-checklist .check{margin:0}
+#stapleSettings{margin-block:12px;border-block:1px solid var(--line);padding-block:8px}
+#stapleSettings[open]{padding-bottom:12px}
+#stapleForm .form-grid{grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr))}
+#stapleForm :is(input,select){min-width:0;width:100%}
+#reviewPantryStaples,#reviewStaples{margin-block:8px}
+.pantry-transfer>label{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;color:var(--muted);font-size:13px;margin:0}
+#pantryLogDialog .form-grid :is(input,label){min-width:0}
+@media(max-width:480px){#stapleForm .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#stapleForm .form-grid>label:first-child{grid-column:1/-1}}

@@ -111,6 +111,10 @@ Custom recipes can calculate nutrition per serving from ingredient quantities an
 
 Use **Nutrition label** when putting away purchased groceries or adding or editing a pantry item. For a loaf of bread, Hearth suggests **Slice** and asks how many slices you stocked. A label with a known slice count can fill that quantity. **Use camera** reads a barcode or a clear English Nutrition Facts label. Center the barcode bars in the guide or fill the camera view with the label. **Upload label photo** reads a saved image. Hearth processes label images on your device, sends barcode digits for product lookup, and lets you review the values before saving. [Open Food Facts](https://world.openfoodfacts.org/)
 
+After a barcode scan, leave **Remember this package** checked to save its nutrition, pantry unit, and amount per package to your account. Future scans reuse those details. Review the quantity and enter the expiration date for each new purchase. Pantry items with complete nutrition offer **Log eaten** for private calorie and macro tracking. Check **Deduct from pantry** if you also want to update household stock.
+
+In **Shopping → Pantry**, open **Pantry staples** to set the minimum amount you want to keep on hand. **Review staple restocks** accounts for stock and groceries already listed, including purchased items. Confirm the amounts to add to the household shopping list.
+
 In a custom recipe, start typing an ingredient name or choose **From pantry**. Selecting an item fills its name and unit and copies complete pantry nutrition into the recipe. A recorded serving equivalence such as one slice weighing 28 g lets a recipe use nutrition listed by weight. The recipe keeps its copy after pantry stock is edited.
 
 In **Meals → Recipes**, choose **Import from link** to read the ingredients, directions, cooking time, and servings from a public page with structured recipe data. Review ambiguous or missing amounts in the usual recipe editor before saving. Saved imports retain the original page link. Pages that block requests or omit structured recipe data can still be entered by hand.
@@ -118,6 +122,10 @@ In **Meals → Recipes**, choose **Import from link** to read the ingredients, d
 Planned meals lead with **Start cooking**; cooked meals lead with **Log eaten** (or **Log another portion**). A secondary menu contains editing, removal, **Already cooked**, and **Move to tomorrow**. The move action advances the meal's planned date by one day while retaining its cooking status, recipe snapshot, and personal food-log history. Recipe editors separate **Plan / Cook / Log eaten** actions. Eaten portions default to one serving and today; known macros appear as an editable summary, and missing macros open their fields automatically. Confirming pantry usage marks a meal cooked once and opens a personal portion log with its saved per-serving macros. Cancel that log if you have not eaten yet. Cooking remains shared household activity; portions eaten belong to your account, with a summary on each planned meal.
 
 After cooking, choose **Count leftovers** in the meal menu. The **Leftovers** card shows the household portions available to schedule. **Plan leftovers** reserves servings and carries the cooked recipe and nutrition to the new date. Removing the reservation offers a choice to return servings to the original batch. Personal food logs keep their own portions.
+
+The weekly meal draft can check visible calendars to favor quick dinners or leftovers on busy evenings. **Find calendar time** on the next workout suggests an opening and fills the event editor. Review the calendar, time, and duration, then save to add the event.
+
+Add a **Checklist** to a recurring chore by entering one step per line. Check off steps as you go and complete the chore to start the next occurrence with a fresh checklist. The next occurrence shows who last finished it. Skipping advances the schedule and keeps the previous finisher.
 
 **Quick Add** searches saved recipes, recent foods, and workout routines alongside task, grocery, and event entry. Choose a saved result to review the recipe, repeat a portion, or open the prefilled workout logger.
 

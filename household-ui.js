@@ -3,6 +3,8 @@ import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,occursOn} from './c
 import {recipes,hasIngredient,recipeSourceUrl} from './recipes.js';
 import {installWorkouts} from './workout-ui.js';
 import {installShopping} from './shopping-ui.js';
+import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
+import {installTaskChecklists} from './task-checklist-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
 import {remainingLeftovers} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
@@ -121,7 +123,7 @@ export function installHousehold(ctx){
  }
  function chooseSection(name,view){if(!(['today','week','recipes'].includes(view)&&name==='meals'||['list','pantry'].includes(view)&&name==='shopping'))return;rememberScroll();sections[name]=view;applySections();renderFoodActivity();scrollElement(state.app).scrollTop=scrollPositions.get(scrollKey())||0;}
  for(const nav of [mealNav,shoppingNav])nav.addEventListener('keydown',event=>{const tabs=[...nav.querySelectorAll('[role=tab]')],index=tabs.indexOf(document.activeElement);if(index<0||!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[next].click();tabs[next].focus();});
- function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';shoppingUI.resetForms();for(const form of ['taskForm','mealForm'])$('#'+form).reset();$('#mealResult').textContent='';$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';for(const id of ['recipeSearch','pickerSearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
+ function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';shoppingUI.resetForms();for(const form of ['taskForm','mealForm'])$('#'+form).reset();checklists.resetCreate();$('#mealResult').textContent='';$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';for(const id of ['recipeSearch','pickerSearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
  function navigate(destination,refresh=true){
   rememberScroll();
   if(!destinations.includes(destination))destination='home';
@@ -148,11 +150,13 @@ export function installHousehold(ctx){
 
  function rotationFields(target,selected=[]){const list=members();$('#'+target).innerHTML='<legend>Alternate between members</legend>'+list.map(m=>`<label class="check"><input type="checkbox" value="${esc(m)}" ${selected.includes(m)?'checked':''} ${list.length<2?'disabled':''}>${esc(person(m))}</label>`).join('')+(list.length<2?'<p class="muted">Available with two or more household members.</p>':'');}
  function updateMembers(){const key=members().join('|');if($('#createAssignee').dataset.members===key)return;const selected=$$('#createRotation input:checked').map(input=>input.value);$('#createAssignee').innerHTML=memberOptions($('#createAssignee').value);$('#createAssignee').dataset.members=key;rotationFields('createRotation',selected);}
- function prepareItem(item){if(item.unit&&!Array.from($('#itemUnit').options).some(o=>o.value===item.unit))$('#itemUnit').insertAdjacentHTML('beforeend',options([item.unit],item.unit));$('#itemUnit').value=item.unit||'each';$('#itemExpires').value=item.expires||'';$('#itemAisle').value=item.aisle||aisleFor(item.name);$('#itemAisle').closest('label').classList.toggle('hidden',item.kind!=='groceries');$('#itemAssignee').innerHTML=memberOptions(item.assignedTo);rotationFields('editRotation',item.rotation||[]);shoppingUI.prepareEdit(item);}
- function itemFields(){return {expires:$('#itemExpires').value,aisle:$('#itemAisle').value,rotation:$('#editRotation input:checked').map(e=>e.value),...shoppingUI.editFields()};}
- function row(item,kind,note=''){return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:icon('shopping')}<span class="item-copy"><strong>${esc(item.name)}</strong>${item.pending?'<span class="pending-label">Waiting to sync</span>':''}<small>${esc([item.due,item.amount!=null&&(kind!=='groceries'||Number(item.amount)>0)?item.amount+' '+(item.unit||'each'):'',item.quantity,item.assignedTo?person(item.assignedTo):'',item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+item.expires:'',item.skipped?'Skipped':''].filter(Boolean).join(' · '))}</small>${note?'<small class="grocery-source">'+esc(note)+'</small>':''}</span>${kind==='tasks'?'<details class="meal-menu task-menu"><summary data-task-menu="'+esc(item.id)+'" aria-label="More actions for '+esc(item.name)+'">'+icon('menu')+'</summary>':''}<div class="row-actions">${kind==='tasks'&&!item.done?button('Postpone',`data-postpone="${item.id}"`,'text-button')+(item.repeat&&item.repeat!=='none'?button('Skip',`data-skip="${item.id}"`,'text-button'):''):''}${kind==='groceries'?button(icon('stock'),`data-stock="${item.id}" aria-label="Move ${esc(item.name)} to pantry"`,'icon'):''}${kind==='groceries'&&!item.done?`<a href="https://www.walmart.com/search?q=${encodeURIComponent(item.name)}" target="_blank" rel="noopener" class="text-button walmart-link">Walmart</a>`:''}${button(kind==='tasks'?'Edit':icon('edit'),`data-edit-item="${item.id}" data-kind="${kind}" aria-label="Edit ${esc(item.name)}"`,kind==='tasks'?'text-button':'icon')}${button(kind==='tasks'?'Delete':icon('close'),`data-delete-item="${item.id}" data-kind="${kind}" aria-label="Delete ${esc(item.name)}"`,kind==='tasks'?'text-button':'icon')}</div>${kind==='tasks'?'</details>':''}</div>`;}
+ function prepareItem(item){if(item.unit&&!Array.from($('#itemUnit').options).some(o=>o.value===item.unit))$('#itemUnit').insertAdjacentHTML('beforeend',options([item.unit],item.unit));$('#itemUnit').value=item.unit||'each';$('#itemExpires').value=item.expires||'';$('#itemAisle').value=item.aisle||aisleFor(item.name);$('#itemAisle').closest('label').classList.toggle('hidden',item.kind!=='groceries');$('#itemAssignee').innerHTML=memberOptions(item.assignedTo);rotationFields('editRotation',item.rotation||[]);shoppingUI.prepareEdit(item);checklists.prepareEdit(item);}
+ function itemFields(){return {expires:$('#itemExpires').value,aisle:$('#itemAisle').value,rotation:$$('#editRotation input:checked').map(e=>e.value),...shoppingUI.editFields(),...checklists.editFields()};}
+ function row(item,kind,note=''){return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:icon('shopping')}<span class="item-copy"><strong>${esc(item.name)}</strong>${item.pending?'<span class="pending-label">Waiting to sync</span>':''}<small>${esc([item.due,item.amount!=null&&(kind!=='groceries'||Number(item.amount)>0)?item.amount+' '+(item.unit||'each'):'',item.quantity,item.assignedTo?person(item.assignedTo):'',item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+item.expires:'',item.skipped?'Skipped':''].filter(Boolean).join(' · '))}</small>${note?'<small class="grocery-source">'+esc(note)+'</small>':''}</span>${kind==='tasks'?'<details class="meal-menu task-menu"><summary data-task-menu="'+esc(item.id)+'" aria-label="More actions for '+esc(item.name)+'">'+icon('menu')+'</summary>':''}<div class="row-actions">${kind==='pantry'&&canLogPantry(item)?button('Log eaten','data-log-pantry="'+esc(item.id)+'" aria-label="Log eaten '+esc(item.name)+'"','text-button'):''}${kind==='tasks'&&!item.done?button('Postpone',`data-postpone="${item.id}"`,'text-button')+(item.repeat&&item.repeat!=='none'?button('Skip',`data-skip="${item.id}"`,'text-button'):''):''}${kind==='groceries'?button(icon('stock'),`data-stock="${item.id}" aria-label="Move ${esc(item.name)} to pantry"`,'icon'):''}${kind==='groceries'&&!item.done?`<a href="https://www.walmart.com/search?q=${encodeURIComponent(item.name)}" target="_blank" rel="noopener" class="text-button walmart-link">Walmart</a>`:''}${button(kind==='tasks'?'Edit':icon('edit'),`data-edit-item="${item.id}" data-kind="${kind}" aria-label="Edit ${esc(item.name)}"`,kind==='tasks'?'text-button':'icon')}${button(kind==='tasks'?'Delete':icon('close'),`data-delete-item="${item.id}" data-kind="${kind}" aria-label="Delete ${esc(item.name)}"`,kind==='tasks'?'text-button':'icon')}</div>${kind==='tasks'?'</details>'+checklists.renderRow(item):''}</div>`;}
  function renderTasks(){const filter=$('#taskFilter').value;let tasks=homeItems('tasks').filter(t=>filter==='all'||filter==='done'&&t.done||filter==='mine'&&!t.done&&t.assignedTo===(ctx.currentMember?.()||'device')||filter==='upcoming'&&!t.done);tasks.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||({high:0,normal:1,low:2}[a.priority||'normal']-{high:0,normal:1,low:2}[b.priority||'normal']));
+  const restoreTaskFocus=checklists.beforeRender();
   $('#taskList').innerHTML=['Overdue','Today','Later','Completed'].map(group=>{const list=tasks.filter(t=>(t.done?'Completed':t.due&&t.due<today()?'Overdue':t.due===today()?'Today':'Later')===group);return list.length?`<section class="list-group"><h3>${group}<span>${list.length}</span></h3>${list.map(t=>row(t,'tasks')).join('')}</section>`:'';}).join('')||'<div class="empty empty-illustrated"><img src="/images/empty-tasks.jpg" class="empty-art" alt=""><strong>A little breathing room.</strong><p>Add a task above when something needs doing.</p></div>';
+  restoreTaskFocus();
  }
  function recentFoods(limit){
   const recent=new Map();
@@ -456,8 +460,9 @@ export function installHousehold(ctx){
    if(!changes.length){$('#previewError').textContent='Enter a positive quantity to make a change.';return;}
    const result=await saveFoodChange(draft.title,changes,{notes:draft.warnings});
    if(!result||preview!==draft||!dialog.open)return;
-   dialog.close();draft.afterSave?.();
+   dialog.close();
    toast(`${draft.title}. ${result.pending?'Waiting to sync.':result.activitySaved?'See Recent food changes.':'Saved.'}`);
+   draft.afterSave?.();
   }catch(error){if(preview===draft&&dialog.open)$('#previewError').textContent=error.message;}
   finally{if(preview===draft)confirm.disabled=false;}
  };
@@ -478,13 +483,31 @@ export function installHousehold(ctx){
     warnings,()=>logMealEaten(cooked));
   }catch(error){toast(error.message);openPicker(current.due,current);}
  }
- async function complete(kind,item,done,skipped=false){if(!item)return;try{if(kind==='tasks'&&done&&!item.done){const changes=(await advanceChore(item,skipped)).filter((c,i)=>i===0||!homeItems('tasks').some(t=>t.id===c.item.id));await batch(skipped?'Skip chore':'Complete chore',changes);}else await homeChange(kind,{...item,done});}catch(e){toast(e.message);render();}}
+ async function complete(kind,item,done,skipped=false){if(!item)return;try{if(kind==='tasks'&&done&&!item.done){const changes=(await advanceChore(item,skipped,ctx.currentMember?.())).filter((c,i)=>i===0||!homeItems('tasks').some(t=>t.id===c.item.id));await batch(skipped?'Skip chore':'Complete chore',changes);}else await homeChange(kind,{...item,done});}catch(e){toast(e.message);render();}}
  async function migrateLocal(){const old=read('hearth-home',{}),legacy=read('hearth-custom-recipes',[]);let changed=false;old.recipes||=[];for(const r of old.legacyRecipeMigrationComplete?[]:legacy){const id=await stableUUID('legacy-recipe|'+r.id);if(!old.recipes.some(x=>x.id===id)){old.recipes.push({...r,id,kind:'recipes'});changed=true;}}if(!old.legacyRecipeMigrationComplete){old.legacyRecipeMigrationComplete=true;changed=true;}for(const k of kinds){old[k]||=[];old[k]=old[k].map(item=>{if(!item.id){changed=true;return {...item,id:crypto.randomUUID(),kind:k};}return {...item,kind:k};});}const migrated=migrateMeals(old.meals,[...recipes,...old.recipes]);if(JSON.stringify(migrated)!==JSON.stringify(old.meals)){old.meals=migrated;changed=true;}if(changed)localStorage.setItem('hearth-home',JSON.stringify(old));if(!state.shared)state.home={...state.home,...old};}
  async function migrateShared(){if(!state.shared||outbox.forAccount(state.homeAccount).some(o=>o.type!=='event'))return;const meals=homeItems('meals'),migrated=migrateMeals(meals,allRecipes()),changes=migrated.filter((m,i)=>JSON.stringify(m)!==JSON.stringify(meals[i])).map(item=>({item})).slice(0,200);if(changes.length)await batch('Update planned recipe references',changes);}
  async function importRecipes(){const local=read('hearth-home',{}).recipes||[],existing=homeItems('recipes');const changes=local.filter(r=>!existing.some(e=>e.id===r.id)).map(item=>({item}));try{await batch('Import device recipes',changes);toast(changes.length?'Device recipes imported':'These recipes are already in your household.');}catch(e){toast(e.message);}}
 
- $('#taskForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),rotation=$$('#createRotation input:checked').map(i=>i.value),repeat=f.get('repeat'),due=f.get('due'),name=f.get('name').trim();$('#taskCreateError').textContent='';if(repeat!=='none'&&!due){$('#taskCreateError').textContent='Add a due date for a recurring chore.';return;}const b=e.target.querySelector('button');b.disabled=true;try{await homeChange('tasks',{id:crypto.randomUUID(),name,due,scheduledDue:due,seriesAnchor:due,repeat,priority:f.get('priority'),assignedTo:f.get('assignedTo')||rotation[0]||'',rotation,done:false});e.target.reset();}catch(err){$('#taskCreateError').textContent=err.message;}finally{b.disabled=false;}};
- const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,button,toast});
+ $('#taskForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),rotation=$$('#createRotation input:checked').map(i=>i.value),repeat=f.get('repeat'),due=f.get('due'),name=f.get('name').trim();$('#taskCreateError').textContent='';if(repeat!=='none'&&!due){$('#taskCreateError').textContent='Add a due date for a recurring chore.';return;}const b=e.target.querySelector('button');b.disabled=true;try{await homeChange('tasks',{id:crypto.randomUUID(),name,due,scheduledDue:due,seriesAnchor:due,repeat,priority:f.get('priority'),assignedTo:f.get('assignedTo')||rotation[0]||'',rotation,done:false,...checklists.createFields()});e.target.reset();checklists.resetCreate();}catch(err){$('#taskCreateError').textContent=err.message;}finally{b.disabled=false;}};
+ function savePantryPreference(key,name,value){
+  if(write('hearth-'+key+'-'+state.homeAccount,value)===false)throw Error('Could not save these pantry preferences on this device.');
+  ctx.syncSettingsToPocketBase?.({[name]:value});
+ }
+ const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,button,toast,getScope:activityKey,
+  readProducts:()=>read('hearth-remembered-products-'+state.homeAccount,[]),
+  saveProducts:products=>savePantryPreference('remembered-products','rememberedProducts',products),
+  readRules:()=>read('hearth-staple-rules-'+state.homeAccount,[]),
+  saveRules:rules=>savePantryPreference('staple-rules','stapleRules',rules)});
+ const checklists=installTaskChecklists({homeItems,scope:activityKey,save:item=>batch('Update chore checklist',[{item}]),person,render:renderTasks,toast});
+ const pantryLog=installPantryLog({homeItems,scope:activityKey,saveStock:saveFoodChange,toast,saveLog(entry){
+  $('#macroDate').value=entry.date;saveMacro('logs',[...macroLogs(),entry]);
+ }});
+ $('#pantryList').addEventListener('click',event=>{
+  const trigger=event.target.closest('[data-log-pantry]');
+  if(!trigger)return;
+  const item=homeItems('pantry').find(row=>row.id===trigger.dataset.logPantry);
+  if(item)pantryLog.open(item);
+ });
  $('#taskFilter').onchange=renderTasks;
  for(const prefix of ['recipe','picker'])for(const suffix of ['Search','Time','Favorites','Pantry','UseSoon'])$('#'+prefix+suffix).addEventListener(suffix==='Search'?'input':'change',()=>recipeCards(prefix,prefix==='picker'?'#pickerRecipes':'#recipeList',prefix==='picker'));
  $('#macroDate').onchange=()=>{renderMacros();renderToday();recipeCards();};
@@ -591,7 +614,7 @@ export function installHousehold(ctx){
  document.addEventListener('click',event=>{const menu=event.target.closest('.meal-menu');for(const other of $$('.meal-menu[open]'))if(other!==menu||event.target.closest('button'))other.open=false;});
  document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const menu=event.target.closest('.meal-menu[open]');if(menu){event.preventDefault();menu.open=false;menu.querySelector('summary').focus();}});
  const workouts=installWorkouts(ctx);
- const tools=installMealTools({home:currentHome,recipes:allRecipes,targets:macroTargets,logs:macroLogs,favorites,scope:activityKey,save:saveFoodChange,toast});
+ const tools=installMealTools({home:currentHome,recipes:allRecipes,targets:macroTargets,logs:macroLogs,favorites,scope:activityKey,save:saveFoodChange,planningEvents:ctx.planningEvents,toast});
  $('#draftTodayMeals').onclick=()=>tools.openDraft(macroDate());
  $('#draftWeekMeals').onclick=()=>tools.openDraft(weekDay);
  document.addEventListener('click',event=>{
@@ -618,5 +641,5 @@ export function installHousehold(ctx){
   }}));
   return [...recipes,...foods,...workouts.quickAddActions()];
  }
- return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions};
+ return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions};
 }

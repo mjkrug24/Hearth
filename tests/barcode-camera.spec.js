@@ -9,7 +9,7 @@ async function setup(page,{denyPermission=false,label=false,cameraSize}={}){
  await page.setViewportSize({width:390,height:844});
  await page.addInitScript(({loaf,barcode,denyPermission,label,cameraSize})=>{
   localStorage.setItem('hearth-guest','1');
-  localStorage.setItem('hearth-home',JSON.stringify({groceries:[{id:'bread-camera',kind:'groceries',name:loaf,amount:1,unit:'loaf',done:true}]}));
+  if(!localStorage.getItem('hearth-home'))localStorage.setItem('hearth-home',JSON.stringify({groceries:[{id:'bread-camera',kind:'groceries',name:loaf,amount:1,unit:'loaf',done:true}]}));
   Object.defineProperty(window,'BarcodeDetector',{value:undefined,configurable:true});
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async constraints=>{
    window.testCamera={constraints};
@@ -70,6 +70,50 @@ test('Live scanner reads an actual UPC frame and releases the camera after looku
  expect([barcode,'0'+barcode]).toContain(requested[0]);
  await expect(view).toBeHidden();
  await expect.poll(()=>page.evaluate(()=>window.testCamera.track.readyState)).toBe('ended');
+});
+
+test('A confirmed barcode remembers package size and nutrition for the next purchase',async({page})=>{
+ const {dialog,requested}=await setup(page);
+ async function scan(){
+  await dialog.getByRole('button',{name:'Use camera',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>window.testCamera?.track?.readyState)).toBe('live');
+  await page.evaluate(()=>window.testCamera.showContent());
+ }
+ await scan();
+ await expect(dialog.getByLabel(`${loaf} quantity`)).toHaveValue('18',{timeout:15000});
+ await expect(dialog.getByLabel('Amount per package in pantry units')).toHaveValue('18');
+ await dialog.getByLabel('Amount per package in pantry units').fill('20');
+ await dialog.getByLabel(`${loaf} quantity`).fill('20');
+ await dialog.getByLabel('Nutrition unit').selectOption('slice');
+ for(const [key,number] of Object.entries({calories:70,protein:3,carbs:13,fat:1})){
+  await dialog.locator(`[data-label-macro=${key}]`).fill(String(number));
+ }
+ await dialog.getByLabel(`${loaf} expiration date`).fill('2026-12-31');
+ await dialog.locator('#confirmPreview').click();
+ await expect(dialog).toBeHidden();
+ await page.evaluate(loaf=>{
+  const home=JSON.parse(localStorage.getItem('hearth-home'));
+  home.groceries.push({id:'repeat-bread',kind:'groceries',name:loaf,amount:2,unit:'loaf',done:true});
+  localStorage.setItem('hearth-home',JSON.stringify(home));
+ },loaf);
+ await page.reload();
+ await page.locator('[data-app=shopping]').click();
+ await page.locator('#transferPurchased').click();
+ await dialog.locator('.pantry-nutrition > summary').click();
+ await scan();
+ await expect(dialog.getByLabel(`${loaf} quantity`)).toHaveValue('40',{timeout:15000});
+ await expect(dialog.locator('[data-label-macro=calories]')).toHaveValue('70');
+ await expect(dialog.getByLabel(`${loaf} unit`)).toHaveValue('slice');
+ await expect(dialog.getByLabel(`${loaf} expiration date`)).toHaveValue('');
+ expect(requested).toHaveLength(1);
+ await dialog.getByLabel(`${loaf} expiration date`).fill('2027-01-02');
+ await dialog.locator('#confirmPreview').click();
+ await expect(dialog).toBeHidden();
+ const pantry=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).pantry);
+ expect(pantry).toEqual(expect.arrayContaining([
+  expect.objectContaining({amount:20,unit:'slice',expires:'2026-12-31'}),
+  expect.objectContaining({amount:40,unit:'slice',expires:'2027-01-02'})
+ ]));
 });
 
 test('The same live camera reads a nutrition label and fills its values for review',async({page})=>{

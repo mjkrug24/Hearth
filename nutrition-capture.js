@@ -28,11 +28,11 @@ async function loadPhoto(file){
 async function lookupBarcode(code,signal){
  let response;
  try{response=await fetch('/api/food-lookup?barcode='+code,{signal,cache:'no-store'});}
- catch(error){if(signal.aborted)throw error;throw Error('Barcode read. Product lookup needs an internet connection.');}
+ catch(error){if(signal.aborted)throw error;return {barcode:code,warnings:['Barcode read. Add the package details to remember them for next time.']};}
  const result=await response.json().catch(()=>({}));
  if(response.status===400)throw Error('Try scanning the retail barcode again, or take a label photo.');
- if(!response.ok)throw Error('Barcode read. '+(result.error||'Could not look up this product.'));
- return result;
+ if(!response.ok)return {barcode:code,warnings:['Barcode read. '+(result.error||'Add the package details to remember them for next time.')]};
+ return {...result,barcode:code};
 }
 
 async function withLabelWorker(signal,work){
@@ -89,7 +89,7 @@ async function scanFoodVideo(video,readBarcode,signal,current){
  finally{clearTimeout(timer);signal.removeEventListener('abort',stop);scan.abort();}
 }
 
-export function installNutritionCapture(host,{onResult,isCurrent=()=>true}){
+export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCurrent=()=>true}){
  host.innerHTML=`<div class="nutrition-capture-actions">
   <button class="button" type="button" data-barcode-camera>Use camera</button>
   <label class="button nutrition-photo">Upload label photo<input type="file" accept="image/*" aria-label="Upload label photo" data-label-photo></label>
@@ -195,6 +195,8 @@ export function installNutritionCapture(host,{onResult,isCurrent=()=>true}){
    const match=await scanCamera(signal,current);
    if(!match||!current())return;
    if(match.label)return match.label;
+   const remembered=findProduct(match.code);
+   if(remembered)return {...remembered,barcode:match.code,warnings:['Details from your saved package.']};
    output.textContent='Barcode read. Looking up the product…';
    return lookupBarcode(match.code,signal);
   });

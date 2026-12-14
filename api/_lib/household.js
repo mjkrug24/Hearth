@@ -1,6 +1,7 @@
 import {normalizeCustomRecipe} from '../../recipes.js';
 import {mealSlots} from '../../household-model.js';
 import {normalizePantryNutrition,normalizeServingConversion} from '../../pantry-model.js';
+import {normalizeTaskChecklist} from '../../task-checklist.js';
 import {failure} from './google.js';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const date=s=>!s||/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
@@ -16,6 +17,7 @@ export function validateItem(e,members){
  if(e.kind==='meals'&&e.leftoverServings!=null&&(!e.done||!Number.isFinite(e.leftoverServings)||!Number.isInteger(e.leftoverServings*4)||e.leftoverServings<0||e.leftoverServings>20))throw failure('Invalid leftover servings.');
  if(e.kind==='meals'&&e.leftoverSourceId!=null&&(!e.done||typeof e.leftoverSourceId!=='string'||!e.leftoverSourceId||e.leftoverSourceId.length>200))throw failure('Invalid leftover batch.');
  if(e.kind==='tasks'&&e.repeat&&e.repeat!=='none'&&!e.due)throw failure('A recurring chore needs a due date.');
+ if(e.kind==='tasks'&&e.lastCompletedBy!=null&&(typeof e.lastCompletedBy!=='string'||e.lastCompletedBy.length>200))throw failure('Invalid last chore completion.');
  if(e.rotation&&(!Array.isArray(e.rotation)||e.rotation.some(m=>!members.includes(m))||new Set(e.rotation).size!==e.rotation.length))throw failure('Invalid chore rotation.');
  const details={};for(const key of ['assignedTo','priority','repeat','recipeId','recipeSnapshot','servings','amount','unit','nextId','expires','aisle','scheduledDue','seriesAnchor','rotation','skipped','planAmount','leftoverServings','leftoverSourceId','mealSlot'])if(e[key]!==undefined)details[key]=e[key];
  for(const key of ['amount','servings'])if(details[key]!=null)details[key]=Number(details[key]);
@@ -24,6 +26,10 @@ export function validateItem(e,members){
  if(details.aisle&&String(details.aisle).length>60)throw failure('Aisle is too long.');
  if(details.recipeId!=null&&!(typeof details.recipeId==='string'&&details.recipeId.length<=200||Number.isInteger(details.recipeId)&&details.recipeId>=0))throw failure('Invalid recipe reference.');
  try{
+  if(e.kind==='tasks'){
+   if(e.checklist!==undefined)details.checklist=normalizeTaskChecklist(e.checklist);
+   if(e.lastCompletedBy!==undefined)details.lastCompletedBy=e.lastCompletedBy;
+  }
   if(e.kind==='pantry'){
    if(e.nutrition!==undefined)details.nutrition=normalizePantryNutrition(e.nutrition);
    if(e.servingConversion!==undefined)details.servingConversion=normalizeServingConversion(e.servingConversion);

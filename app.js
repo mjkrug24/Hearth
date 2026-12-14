@@ -3,7 +3,7 @@ import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
-import {dateKey,parseDay,addDays,clock,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,monthDates} from './calendar-model.js';
+import {dateKey,parseDay,addDays,clock,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,monthDates,isDateKey} from './calendar-model.js';
 import {recipes,mealGroups} from './recipes.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
@@ -116,7 +116,7 @@ function applyPocketBaseSettings(data,previous,authoritative){
   write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();
  }
  if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}
- for(const [name,key] of [['favorites','favorites'],['macroLogs','macro-logs']]){
+ for(const [name,key] of [['favorites','favorites'],['macroLogs','macro-logs'],['rememberedProducts','remembered-products'],['stapleRules','staple-rules']]){
   if(Array.isArray(data[name]))write('hearth-'+key+'-'+state.homeAccount,data[name]);
   else if(authoritative||removed(name))write('hearth-'+key+'-'+state.homeAccount,[]);
  }
@@ -149,7 +149,7 @@ function renderHouseholdStore(){
 function closeAccountEditors(){
  dialogFocusEpoch++;
  lastOutsideFocus=null;
- for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','recipeImportDialog','workoutDialog','workoutTemplateDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog','mealDraftDialog','leftoversDialog'])$('#'+id)?.close();
+ for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','recipeImportDialog','workoutDialog','workoutTemplateDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog','mealDraftDialog','leftoversDialog','pantryLogDialog'])$('#'+id)?.close();
  $('#undoDelete').removeAttribute('data-id');
  $('#undoBar').classList.add('hidden');
 }
@@ -334,15 +334,15 @@ function render(){
 }
 function navigate(delta){if(state.view==='month'){state.date=new Date(state.date.getFullYear(),state.date.getMonth()+delta,1);}else state.date=addDays(state.date,delta*(state.view==='week'?7:1));state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();}
 function toggleAllDay(){for(const el of $$('.time-field'))el.classList.toggle('hidden',$('#allDay').checked);$('#eventTime').required=$('#eventEnd').required=!$('#allDay').checked;}
-function openEvent(e=null,day=dateKey(state.date),time='10:00'){
+function openEvent(e=null,day=dateKey(state.date),time='10:00',preset={}){
  if(state.loading||state.mutating)return toast('Wait for the current calendar operation to finish.');
  state.editing=e;$('#eventForm').reset();$('#eventMore').open=!!e;$('#eventError').textContent='';
  const writable=state.calendars.filter(c=>['owner','writer'].includes(c.accessRole)),c=e?calendarFor(e):writable.find(x=>x.primary)||writable[0];
  if(!c)return toast('No writable calendar is available.');
  const readOnly=!!e&&(!['owner','writer'].includes(c.accessRole)||e.eventType&&e.eventType!=='default');
  const end=new Date(day+'T'+time);end.setHours(end.getHours()+1);
- $('#eventHeading').textContent=readOnly?'Event details':e?'Edit event':'New event';$('#eventTitle').value=e?.title||'';$('#eventDate').value=e?.date||day;$('#eventTime').value=e?.time||time;$('#eventEnd').value=e?.end||clock(end);$('#allDay').checked=e?.allDay||false;
- $('#eventEndDate').value=e?(e.allDay?dateKey(addDays(parseDay(e.endDate),-1)):e.endDate):dateKey(end);
+ $('#eventHeading').textContent=readOnly?'Event details':e?'Edit event':'New event';$('#eventTitle').value=e?.title||preset.title||'';$('#eventDate').value=e?.date||day;$('#eventTime').value=e?.time||time;$('#eventEnd').value=e?.end||preset.end||clock(end);$('#allDay').checked=e?.allDay||false;
+ $('#eventEndDate').value=e?(e.allDay?dateKey(addDays(parseDay(e.endDate),-1)):e.endDate):preset.endDate||dateKey(end);
  $('#eventCalendar').innerHTML=(e?[c]:writable).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');$('#eventCalendar').value=c.id;
  $('#eventLocation').value=e?.location||'';$('#eventNotes').value=e?.notes||'';$('#eventReminder').value=e?.reminder||'default';$('#eventTimezone').textContent='Times shown in '+zone;
  $('#eventRepeat').value=e?.repeat||'none';$('#eventRepeatCount').value=e?.repeatCount||12;$('#eventConflicts').classList.add('hidden');
@@ -351,6 +351,17 @@ function openEvent(e=null,day=dateKey(state.date),time='10:00'){
  $('#eventCalendar').disabled=!!e||readOnly;$('#eventRepeat').disabled=$('#eventRepeatCount').disabled=!!e||readOnly;$('#deleteBtn').classList.toggle('hidden',!e||readOnly);$('#saveEventBtn').classList.toggle('hidden',readOnly);
  $('#googleEventLink').classList.toggle('hidden',!e?.htmlLink);$('#googleEventLink').href=e?.htmlLink?.startsWith('https://')?e.htmlLink:'#';
  toggleAllDay();$('#eventDialog').showModal();$('#eventTitle').focus();
+ return true;
+}
+
+async function planningEvents(start,end){
+ if(!isDateKey(start)||!isDateKey(end)||end<=start)throw Error('Choose a valid planning date.');
+ const account=state.account,household=state.homeAccount,connected=state.connected;
+ const remote=connected?await api('/api/google/events?'+new URLSearchParams({from:parseDay(start).toISOString(),to:parseDay(end).toISOString()})):null;
+ if(account!==state.account||household!==state.homeAccount||connected!==state.connected)throw Error('Your calendar connection changed. Refresh the suggestions.');
+ if(remote&&(remote.warnings?.length||!Array.isArray(remote.events)))throw Error('Calendar availability is incomplete. Try again.');
+ const events=mergePending([...(remote?.events||[]).map(normalizeEvent),...expandLocal(state.localEvents,start,end)],outbox.forAccount(account));
+ return events.filter(event=>!state.hidden.includes(event.googleCalendarId||'local')&&event.date<end&&event.endDate>=start);
 }
 async function saveEvent(ev){
  ev.preventDefault();const old=state.editing,allDay=$('#allDay').checked;
@@ -453,7 +464,24 @@ $('#menuBtn').onclick=()=>document.body.classList.toggle(matchMedia('(max-width:
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='t')$('#todayBtn').click();if(e.key.toLowerCase()==='c')openEvent();});
 setInterval(()=>{if(!document.hidden&&state.connected&&!state.loading&&!state.mutating&&!$('dialog[open]'))sync();},60000);
 setInterval(()=>{if(!document.hidden&&(hosted||state.app!=='calendar')&&state.shared)loadHome();},15000);
-$('#itemForm').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('.primary');button.disabled=true;try{const item={...editingItem,name:$('#itemName').value.trim(),due:$('#itemDue').value,quantity:$('#itemQuantity').value,assignedTo:$('#itemAssignee').value,priority:$('#itemPriority').value,repeat:$('#itemRepeat').value,amount:Number($('#itemAmount').value)||0,unit:$('#itemUnit').value,...householdUI.itemFields()};if(item.kind==='groceries'&&(foodKey(item)!==foodKey(editingItem)||Number(editingItem.amount||0)!==item.amount))delete item.planAmount;if(item.kind==='tasks'&&item.repeat!=='none'&&!item.due)throw Error('Add a due date for a recurring chore.');if(item.kind==='tasks'&&item.due!==editingItem.due)item.scheduledDue=editingItem.scheduledDue||editingItem.due;if(item.repeat!==editingItem.repeat){item.scheduledDue=item.due;item.seriesAnchor=item.due;}await homeChange(item.kind,item);$('#itemDialog').close();}catch(error){$('#itemError').textContent=error.message;}finally{button.disabled=false;}};
+$('#itemForm').onsubmit=async event=>{
+ event.preventDefault();
+ const button=event.target.querySelector('.primary'),original=editingItem,account=state.homeAccount;
+ button.disabled=true;
+ try{
+  const item={...original,name:$('#itemName').value.trim(),due:$('#itemDue').value,quantity:$('#itemQuantity').value,assignedTo:$('#itemAssignee').value,
+   priority:$('#itemPriority').value,repeat:$('#itemRepeat').value,amount:Number($('#itemAmount').value)||0,unit:$('#itemUnit').value,...householdUI.itemFields()};
+  if(item.kind==='groceries'&&(foodKey(item)!==foodKey(original)||Number(original.amount||0)!==item.amount))delete item.planAmount;
+  if(item.kind==='tasks'&&item.repeat!=='none'&&!item.due)throw Error('Add a due date for a recurring chore.');
+  if(item.kind==='tasks'&&item.due!==original.due)item.scheduledDue=original.scheduledDue||original.due;
+  if(item.repeat!==original.repeat){item.scheduledDue=item.due;item.seriesAnchor=item.due;}
+  await homeChange(item.kind,item);
+  if(account!==state.homeAccount||editingItem!==original||!$('#itemDialog').open)return;
+  if(item.kind==='pantry')householdUI.rememberPantryEdit(item);
+  $('#itemDialog').close();
+ }catch(error){if(account===state.homeAccount&&editingItem===original)$('#itemError').textContent=error.message;}
+ finally{button.disabled=false;}
+};
 
 const oauthResult=new URLSearchParams(location.search).get('sync');if(oauthResult){history.replaceState({},'',location.pathname);if(oauthResult==='connected'){localStorage.setItem('hearth-google-authed','1');hideAuthOverlay();toast('Connected Google account and calendar');}else toast('Google connection: '+oauthResult.replaceAll('-',' '));}
 // Planning, account-bound offline writes, and delayed deletion.
@@ -949,7 +977,7 @@ function finishHostedPasswordRecovery(){
  dialog.showModal();
 }
 let householdUI=installHousehold({
- state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,
+ state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,planningEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,
  loadMedia:media.load,
  householdScope:()=>householdStore?.data.household?.id,
  householdOperationPending:id=>householdStore?.data.queue.some(op=>op.operationId===id),

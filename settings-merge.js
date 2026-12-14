@@ -16,7 +16,7 @@ export function settingsEqual(first,second){
 
 const pointer=path=>'/'+path.map(part=>part.replaceAll('~','~0').replaceAll('/','~1')).join('/');
 const objectPaths=new Set(['/workouts','/workouts/profile','/calendarColors','/workouts/profile/preferredExercises']);
-const recordPaths=new Set(['/macroLogs','/workouts/sessions','/workouts/templates']);
+const recordPaths=new Set(['/macroLogs','/workouts/sessions','/workouts/templates','/rememberedProducts','/stapleRules']);
 const membershipPaths=new Set(['/favorites','/hiddenCalendars','/workouts/profile/equipment','/workouts/profile/availableDays',
  '/workouts/profile/limitations','/workouts/profile/excludedExercises']);
 const labels=new Map([
@@ -27,6 +27,7 @@ const labels=new Map([
  ['/workouts/profile/notes','Workout limitation notes'],['/workouts/profile/availableDays','Available training days'],
  ['/workouts/profile/equipment','Workout equipment'],['/workouts/profile/limitations','Movement limitations'],
  ['/workouts/profile/excludedExercises','Excluded exercises'],['/workouts/profile/preferredExercises','Exercise preferences'],
+ ['/rememberedProducts','Remembered package'],['/stapleRules','Pantry staple'],
 ]);
 
 function conflictLabel(path,local,remote,base){

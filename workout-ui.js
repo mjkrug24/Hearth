@@ -1,4 +1,5 @@
 import {escapeHTML as esc,isDateKey} from './calendar-model.js';
+import {nextWorkoutTime} from './calendar-availability.js';
 import {EQUIPMENT,LIMITATIONS,getExercise,dayKey,addDay,normalizeProfile,normalizeSessions,inferredLimitations,effectiveLimitations,eligibleExercises,recommendSchedule,recommendWorkout,sessionSets,plannedSets,exerciseKey,exerciseName,exerciseHistory} from './workout-model.js';
 import {exerciseDrawing} from './exercise-drawings.js';
 import {normalizeTemplates} from './workout-templates-model.js';
@@ -14,7 +15,8 @@ const effortLabel=effort=>effort>=9?'Very hard':effort>=7?'Hard':effort>=5?'Mode
 const setSummary=session=>{const sets=sessionSets(session);return `${sets.length} ${sets.length===1?'set':'sets'} · average effort ${sets.length?(sets.reduce((sum,set)=>sum+set.effort,0)/sets.length).toFixed(1):'—'}/10`;};
 
 export function installWorkouts(ctx){
- const {state,read,write,toast}=ctx;
+ const {state,read,write,toast,planningEvents,openEvent}=ctx;
+ const canSchedule=typeof planningEvents==='function'&&typeof openEvent==='function';
  const workspace=$('#workoutWorkspace');
  if(!workspace)return {render:()=>{},quickAddActions:()=>[]};
  const key=()=>`hearth-workouts-${state.homeAccount||'device'}`;
@@ -35,6 +37,7 @@ export function installWorkouts(ctx){
  };
  let templateLibrary=null;
  let editingId=null,editingOriginal=null,draft=[],editorAccount=null,profileAccount=null,profileDirty=false,profileBefore=null,historyLimit=12,section='plan',setupOpen=false,returnFocus=null;
+ let availabilityRequest=null;
  let activeDraft=null,storedDraft=null,focusedSet=null;
  const heading=workspace.querySelector('.workout-heading'),profileCard=workspace.querySelector('.workout-profile-card'),planCard=workspace.querySelector('.workout-plan-card'),historyCard=workspace.querySelector('.workout-history-card');
  heading.querySelector('.eyebrow').remove();$('#workoutHeading').textContent='Workouts';heading.querySelector('p').textContent='Your next session, shaped by what you have done.';
@@ -284,7 +287,8 @@ export function installWorkouts(ctx){
   const unmapped=data.profile.notes.trim()&&!inferredLimitations(data.profile.notes).length?'<p class="workout-alert">Your injury note is saved, but it did not map to an exercise filter. Select the movements or areas to avoid before following this plan.</p>':'';
   const limitations=effectiveLimitations(data.profile);
   const filterNote=limitations.length?`<p class="workout-filter-note">Filtered out movements involving: ${esc(limitations.map(id=>LIMITATIONS.find(x=>x.id===id)?.label.toLowerCase()).join(', '))}.</p>`:'';
-  const next=planned[0],exerciseList=workout=>`<ul>${workout.exercises.map(item=>`<li><span>${esc(item.exercise.name)}</span><small>${item.sets} × ${esc(item.reps)} · target effort ${item.targetEffort}/10${item.reason?' · '+esc(item.reason):''}</small>${exerciseHelp(item.exercise)}${exerciseOptions({exerciseId:item.exercise.id},data.profile)}</li>`).join('')}</ul>`,startButton=day=>`<button type="button" class="primary" data-workout-start="${day.date}">${day.date===today?'Log this workout':'Use this workout today'}</button>`;
+  const next=planned[0],exerciseList=workout=>`<ul>${workout.exercises.map(item=>`<li><span>${esc(item.exercise.name)}</span><small>${item.sets} × ${esc(item.reps)} · target effort ${item.targetEffort}/10${item.reason?' · '+esc(item.reason):''}</small>${exerciseHelp(item.exercise)}${exerciseOptions({exerciseId:item.exercise.id},data.profile)}</li>`).join('')}</ul>`,startButton=day=>`<button type="button" class="primary" data-workout-start="${day.date}">${day.date===today?'Log this workout':'Use this workout today'}</button>`+
+   (canSchedule?`<button type="button" class="text-button" data-workout-schedule="${day.date}">Find calendar time</button>`:'');
   const featured=next?`<section class="workout-next workout-day workout-day-planned"><div class="workout-day-head"><div><p class="eyebrow">NEXT WORKOUT</p><h3>${esc(dateLabel(next.date,today))}</h3></div><span class="workout-day-type">About ${data.profile.minutes} min</span></div>${next.workout.light?'<p class="workout-easy-note">Recent sets felt hard, so this plan starts lighter.</p>':''}${startButton(next)}${exerciseList(next.workout)}</section>`:'<p class="workout-filter-note">No strength sessions are planned in the next seven days. Review your schedule below or edit your setup.</p>';
   const expanded=new Set([...$('#workoutPlan').querySelectorAll('details[open][data-workout-day]')].map(item=>item.dataset.workoutDay));
   $('#workoutPlan').innerHTML=(filterNote||unmapped||warning?`<div class="workout-plan-notices">${filterNote}${unmapped}${warning}</div>`:'')+featured+'<div class="workout-week"><h3>Next seven days</h3>'+schedule.map(day=>{
@@ -294,6 +298,32 @@ export function installWorkouts(ctx){
    if(day.type==='limited')return `<section class="workout-day"><div class="workout-day-head"><strong>${name}</strong><span class="workout-day-type">Plan unavailable</span></div><p>${esc(day.reason)}</p></section>`;
    return `<section class="workout-day workout-day-rest"><div class="workout-day-head"><strong>${name}</strong><span class="workout-day-type">${day.type==='unavailable'?'Not available':'Recovery'}</span></div><p>${esc(day.reason||'Outside the days you selected.')}</p></section>`;
   }).join('')+'</div>';
+ }
+
+ async function scheduleWorkout(button){
+  const date=button.dataset.workoutSchedule,account=key();
+  if(!canSchedule||!isDateKey(date)||$('dialog[open]'))return;
+  const request=Symbol();
+  availabilityRequest=request;
+  const stillPlanning=()=>availabilityRequest===request&&account===key()&&state.app==='workouts'&&section==='plan'&&!$('dialog[open]');
+  button.disabled=true;
+  button.textContent='Checking calendar…';
+  try{
+   const events=await planningEvents(date,addDay(date,1));
+   if(!stillPlanning())return;
+   const data=current(),now=new Date(),slot=nextWorkoutTime(events,date,data.profile.minutes,now);
+   if(!recommendSchedule(data.profile,data.sessions,dayKey(now)).some(day=>day.date===date&&day.type==='planned')){
+    return toast('The workout plan changed. Choose a workout from the current plan.');
+   }
+   if(!slot)return toast('No free time for this workout between 6 am and 9 pm. Try another day.');
+   button.disabled=false;
+   button.focus();
+   openEvent(null,date,slot.time,{title:'Workout',end:slot.end,endDate:date});
+  }catch{if(stillPlanning())toast('Could not check calendar availability. Try again.');}
+  finally{
+   if(availabilityRequest===request)availabilityRequest=null;
+   button.disabled=false;button.textContent='Find calendar time';
+  }
  }
 
  function renderTrends(sessions){
@@ -519,7 +549,7 @@ export function installWorkouts(ctx){
  $('#workoutNotes').addEventListener('input',()=>showInferred($('#workoutNotes').value,[...$('#workoutLimitations').querySelectorAll('input:checked')].map(input=>input.value)));
  $('#workoutLimitations').addEventListener('change',()=>showInferred($('#workoutNotes').value,[...$('#workoutLimitations').querySelectorAll('input:checked')].map(input=>input.value)));
  $('#workoutLogToday').onclick=()=>openSession(dayKey(new Date()));
- workspace.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.workoutSection)showSection(button.dataset.workoutSection);if(button.hasAttribute('data-workout-more')){historyLimit+=12;renderHistory(current().sessions);}if(button.dataset.workoutStart)openSession(button.dataset.workoutStart,null,true);if(button.dataset.workoutEdit){const session=current().sessions.find(item=>item.id===button.dataset.workoutEdit);if(session)openSession(session.date,session);}});
+ workspace.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.workoutSection)showSection(button.dataset.workoutSection);if(button.hasAttribute('data-workout-more')){historyLimit+=12;renderHistory(current().sessions);}if(button.dataset.workoutStart)openSession(button.dataset.workoutStart,null,true);if(button.dataset.workoutSchedule)scheduleWorkout(button);if(button.dataset.workoutEdit){const session=current().sessions.find(item=>item.id===button.dataset.workoutEdit);if(session)openSession(session.date,session);}});
  $('#workoutAddExerciseBtn').onclick=()=>{const id=$('#workoutAddExercise').value;if(!id)return;readDraftFields();draft.push({exerciseId:id,sets:plannedSets(id,2,current().sessions,$('#workoutDate').value)});$('#workoutAddExercise').value='';updateDraft();};
  $('#workoutAddCustomBtn').onclick=()=>{const name=$('#workoutCustomName').value.trim();if(!name){$('#workoutSessionError').textContent='Name the movement you completed.';return;}readDraftFields();draft.push({exerciseId:'custom',name,pattern:$('#workoutCustomPattern').value,sets:[{reps:'',effort:'',load:''}]});$('#workoutCustomName').value='';$('#workoutSessionError').textContent='';updateDraft();};
  dialog.addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.addSet!==undefined){readDraftFields();const entry=draft[Number(button.dataset.addSet)];if(entry){const last=entry.sets.at(-1);entry.sets.push({reps:last?.reps??8,load:last?.load??'',effort:''});}updateDraft();}if(button.dataset.removeSet){readDraftFields();const [entry,set]=button.dataset.removeSet.split(':').map(Number);draft[entry]?.sets.splice(set,1);updateDraft();}if(button.dataset.removeExercise!==undefined){readDraftFields();draft.splice(Number(button.dataset.removeExercise),1);updateDraft();}});

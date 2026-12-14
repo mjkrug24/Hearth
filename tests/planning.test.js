@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nextDue,overlaps,shiftedEvent,expandLocal,mergePending,shoppingNeeds,normalizedFood,stableUUID} from '../planning.js';
 
+test('expandLocal includes an overnight occurrence spilling into the requested range',()=>{
+ const overnight={id:'night',date:'2026-12-13',endDate:'2026-12-14',time:'22:00',end:'07:00',repeat:'weekly',repeatCount:2};
+ const rows=expandLocal([overnight],'2026-12-21','2026-12-22');
+ assert.deepEqual(rows.map(({date,endDate})=>[date,endDate]),[['2026-12-20','2026-12-21']]);
+});
+
 test('nextDue advances the repeat and clamps month ends',()=>{
  assert.equal(nextDue('2026-09-15','daily'),'2026-09-16');
  assert.equal(nextDue('2026-09-15','weekly'),'2026-09-22');

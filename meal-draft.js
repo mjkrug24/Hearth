@@ -77,7 +77,7 @@ function reasonsFor(candidate){
  return reasons.slice(0,3);
 }
 
-export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,logs=[],favorites=[],maxMinutes=Infinity,servings=2,selections={},slots,asOf=startDate}){
+export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,logs=[],favorites=[],maxMinutes=Infinity,servings=2,selections={},slots,asOf=startDate,dinnerMinutes}){
  if(!isDateKey(startDate))throw Error('Choose a valid date for the meal plan.');
  const dateList=Array.from({length:3},(_,offset)=>dateKey(addDays(parseDay(startDate),offset)));
  const portions=Number(servings);
@@ -129,7 +129,8 @@ export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,lo
  }
 
  return openRows.map(({date,mealSlot,key,existing})=>{
-  const row={date,mealSlot,key,recipe:null,servings:portions,reasons:[],options:[],leftovers:[]};
+  const calendarMinutes=mealSlot==='dinner'?dinnerMinutes?.get(date):undefined;
+  const row={date,mealSlot,key,recipe:null,servings:portions,reasons:[],options:[],leftovers:[],...(calendarMinutes!=null?{calendarMinutes}:{})};
   if(existing.length)return {...row,status:'planned',existing};
   const selection=selections?.[key],sourceId=selection?.leftoverSourceId;
   const requested=requestedLeftovers.get(sourceId)||0;
@@ -138,7 +139,7 @@ export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,lo
   const consumed=dayMacros(logs,date);
   row.leftovers=[...leftovers.values()].filter(batch=>leftoverFits(batch,row)&&
    batch.available-(requestedLeftovers.get(batch.meal.id)||0)>=portions);
-  const ranked=candidates.map(({recipe,needed})=>{
+  const ranked=candidates.filter(({recipe})=>calendarMinutes==null||Number(recipe.minutes)<=calendarMinutes).map(({recipe,needed})=>{
    const fit=pantryFit(needed,stock,when,soon);
    const nutrition=macroFit(recipe,targets,consumed);
    const favorite=favoriteRecipes.has(String(recipe.id));

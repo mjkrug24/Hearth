@@ -1,0 +1,48 @@
+import {test,expect} from '@playwright/test';
+
+test('Log a pantry portion with calories and optionally deduct household stock',async({page})=>{
+ const item={id:'yogurt',kind:'pantry',name:'Greek yogurt',amount:400,unit:'g',
+  nutrition:{amount:100,unit:'g',macros:{protein:10,carbs:5,fat:3,calories:87},source:'label'}};
+ await page.clock.install({time:new Date('2026-12-14T18:00:00Z')});
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(item=>{
+  localStorage.setItem('hearth-guest','1');
+  localStorage.setItem('hearth-home',JSON.stringify({pantry:[item]}));
+ },item);
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=shopping]').click();
+ await page.locator('#shoppingTab-pantry').click();
+ const log=page.getByRole('button',{name:'Log eaten Greek yogurt'}),dialog=page.locator('#pantryLogDialog');
+ const amount=dialog.locator('#pantryLogAmount'),deduct=dialog.getByLabel('Deduct from pantry');
+ const submit=dialog.getByRole('button',{name:'Log eaten',exact:true});
+ const read=key=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+
+ await log.click();
+ await expect(amount).toBeFocused();
+ await expect(amount).toHaveValue('100');
+ await expect(dialog.getByLabel('Date eaten')).toHaveValue('2026-12-14');
+ await expect(deduct).not.toBeChecked();
+ await amount.fill('150');
+ await expect(dialog.locator('#pantryLogSummary')).toContainText('131 kcal');
+ await submit.click();
+ await expect(dialog).toBeHidden();
+ await expect(log).toBeFocused();
+ expect((await read('hearth-home')).pantry[0].amount).toBe(400);
+
+ await log.click();
+ await deduct.check();
+ await amount.fill('500');
+ await submit.click();
+ await expect(dialog.getByRole('alert')).toContainText('enough');
+ expect(await read('hearth-macro-logs-device')).toHaveLength(1);
+ await amount.fill('100');
+ await submit.click();
+ await expect(dialog).toBeHidden();
+ await expect(log).toBeFocused();
+ expect((await read('hearth-home')).pantry[0].amount).toBe(300);
+ expect(await read('hearth-macro-logs-device')).toEqual([
+  expect.objectContaining({date:'2026-12-14',name:'Greek yogurt (150 g)',macros:{protein:15,carbs:7.5,fat:4.5,calories:131}}),
+  expect.objectContaining({date:'2026-12-14',name:'Greek yogurt (100 g)',macros:{protein:10,carbs:5,fat:3,calories:87}})
+ ]);
+});

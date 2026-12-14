@@ -23,8 +23,9 @@ export function expandLocal(events,from,to){
   let ordinal=0;
   for(let cursor=new Date(anchor);cursor<=last&&ordinal<count;cursor=addDays(cursor,1)){
    const days=Math.round((cursor-anchor)/86400000),match=e.repeat==='daily'||e.repeat==='weekdays'&&![0,6].includes(cursor.getDay())||e.repeat==='weekly'&&days%7===0||e.repeat==='monthly'&&(cursor.getDate()===anchor.getDate()||cursor.getDate()===new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate()&&anchor.getDate()>cursor.getDate());
-   if(!match)continue;ordinal++;const key=dateKey(cursor);if(key<from||e.excludedDates?.includes(key))continue;
-   result.push({...e,id:e.id+'@'+key,localParentId:e.id,occurrenceDate:key,repeat:'none',date:key,endDate:dateKey(addDays(cursor,daySpan)),startDateTime:null,endDateTime:null});
+   if(!match)continue;ordinal++;const key=dateKey(cursor),endDate=dateKey(addDays(cursor,daySpan));
+   if(endDate<from||e.excludedDates?.includes(key))continue;
+   result.push({...e,id:e.id+'@'+key,localParentId:e.id,occurrenceDate:key,repeat:'none',date:key,endDate,startDateTime:null,endDateTime:null});
   }
  }
  return result;
