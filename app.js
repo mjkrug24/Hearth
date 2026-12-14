@@ -59,10 +59,10 @@ function focusReference(element){
  const summary=element.closest('details')?.querySelector(':scope > summary');
  return {element,selector,summary:summary&&summary!==element?focusReference(summary):null};
 }
-function availableFocus(reference){
+function availableFocus(reference,root=document){
  if(!reference)return null;
- const element=reference.element?.isConnected?reference.element:reference.selector?$$(reference.selector).find(element=>element.checkVisibility()):null;
- return element&&!element.matches(':disabled')&&element.checkVisibility()?element:availableFocus(reference.summary);
+ const element=root.contains(reference.element)?reference.element:reference.selector?[...root.querySelectorAll(reference.selector)].find(element=>element.checkVisibility()):null;
+ return element&&!element.matches(':disabled')&&element.checkVisibility()?element:availableFocus(reference.summary,root);
 }
 function rememberDialogFocus(dialog){if(!dialogFocus.has(dialog))dialogFocus.set(dialog,{reference:focusReference(document.activeElement)||lastOutsideFocus,epoch:dialogFocusEpoch});}
 document.addEventListener('beforetoggle',event=>{if(event.target instanceof HTMLDialogElement&&event.newState==='open')rememberDialogFocus(event.target);},true);
@@ -977,7 +977,7 @@ function finishHostedPasswordRecovery(){
  dialog.showModal();
 }
 let householdUI=installHousehold({
- state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,planningEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,
+ state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,planningEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,focusReference,availableFocus,
  loadMedia:media.load,
  householdScope:()=>householdStore?.data.household?.id,
  householdOperationPending:id=>householdStore?.data.queue.some(op=>op.operationId===id),

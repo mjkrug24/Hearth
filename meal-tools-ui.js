@@ -167,9 +167,9 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
   const tomorrow=dateKey(addDays(parseDay(today()),1));
   date.min=today();
   date.value=tomorrow===meal.due?dateKey(addDays(parseDay(tomorrow),1)):tomorrow;
-  $('#leftoversHelp').textContent=mode==='count'?'Enter the cooked servings currently available to plan.':
-   mode==='plan'?count+' servings available. These are already cooked.':
-   shouldReturn?'Return portions to the original batch if they are still available.':'Remove this meal from your plan.';
+  const help=$('#leftoversHelp');
+  help.textContent=mode==='plan'?count+' cooked servings available.':'';
+  help.classList.toggle('hidden',!help.textContent);
   leftoversDialog.showModal();
  }
 

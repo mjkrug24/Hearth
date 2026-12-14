@@ -9,6 +9,20 @@ async function setup(page,home={}){
 }
 const go=(page,tab)=>page.locator('[data-app='+tab+']').click();
 
+test('Home shortcuts open today’s food log and the Shopping list directly',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await setup(page);await go(page,'meals');
+ await page.fill('#macroDate','2026-09-14');await page.click('#mealTab-week');
+ await go(page,'shopping');await page.click('#shoppingTab-pantry');
+ await go(page,'home');await page.getByRole('button',{name:'Open food log'}).click();
+ await expect(page.locator('#mealTab-today')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#macroDate')).toHaveValue(day);
+ await expect(page.locator('#macroTracker')).toBeFocused();
+ await expect(page.locator('#macroHeading')).toBeInViewport();
+ await go(page,'home');await page.getByRole('button',{name:'Open shopping list'}).click();
+ await expect(page.locator('#shoppingTab-list')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#shoppingTab-list')).toBeFocused();
+});
+
 test('Sections remember dates, filters, scroll and drafts; reload starts Meals on Today',async({page})=>{
  await page.setViewportSize({width:390,height:844});await setup(page);await go(page,'meals');
  await expect(page.locator('#mealTab-today')).toHaveAttribute('aria-selected','true');

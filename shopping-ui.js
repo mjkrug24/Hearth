@@ -9,7 +9,7 @@ import {installStaples} from './staple-ui.js';
 const $=selector=>document.querySelector(selector);
 const today=()=>dateKey(new Date());
 
-export function installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow,button,toast,readProducts,saveProducts,readRules,saveRules,getScope}){
+export function installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow,renderRegion,button,toast,readProducts,saveProducts,readRules,saveRules,getScope}){
  const unitOptions=pantryUnitOptions();
  const findProduct=code=>rememberedProduct(code,readProducts());
  function remember(records){
@@ -22,11 +22,11 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
  }
 
  $('#pantryForm').insertAdjacentHTML('beforeend','<label class="compact-field">Expiration (optional)<input name="expires" type="date" aria-label="Pantry expiration date"></label>');
- $('#pantryList').insertAdjacentHTML('beforebegin','<div class="pantry-filters"><label>Search pantry<input id="pantrySearch" type="search" placeholder="Find an ingredient" aria-controls="pantryList"></label><label>Sort by<select id="pantrySort" aria-controls="pantryList"><option value="expires">Soonest expiration</option><option value="name">Name</option></select></label></div><p id="pantryCount" class="muted pantry-count" role="status"></p><div id="useSoon" class="notice hidden"></div>');
+ $('#pantryList').insertAdjacentHTML('beforebegin','<div class="pantry-filters"><label>Search pantry<input id="pantrySearch" type="search" aria-controls="pantryList"></label><label>Sort by<select id="pantrySort" aria-controls="pantryList"><option value="expires">Soonest expiration</option><option value="name">Name</option></select></label></div><p id="pantryCount" class="muted pantry-count" role="status"></p><div id="useSoon" class="notice hidden"></div>');
  $('#pantrySearch').oninput=renderShopping;$('#pantrySort').onchange=renderShopping;
  const groceryOptions=document.createElement('div');groceryOptions.className='grocery-options';groceryOptions.innerHTML=`<div class="grocery-fields"><label class="compact-field">Quantity<input name="amount" type="number" min="0" max="100000" step="0.01" placeholder="e.g. 2" aria-label="Grocery quantity"></label><label class="compact-field">Unit<select name="unit" aria-label="Grocery unit">${unitOptions}</select></label></div>`;
- const groceryNote=document.createElement('label');groceryNote.className='compact-field grocery-note';groceryNote.append('Notes (optional)', $('#groceryForm [name=quantity]'));
- const notes=document.createElement('details');notes.className='grocery-notes';notes.innerHTML='<summary>Notes (optional)</summary>';notes.append(groceryNote);groceryOptions.append(notes);$('#groceryForm').append(groceryOptions);
+ const groceryNote=document.createElement('div');groceryNote.className='grocery-note';groceryNote.append($('#groceryForm [name=quantity]'));
+ const notes=document.createElement('details');notes.className='grocery-notes';notes.innerHTML='<summary>Notes</summary>';notes.append(groceryNote);groceryOptions.append(notes);$('#groceryForm').append(groceryOptions);
  $('#pantryForm [name=unit]').innerHTML=unitOptions;
  const pantryForm=$('#pantryForm'),pantryName=pantryForm.elements.name,pantryUnit=pantryForm.elements.unit,pantryAmount=pantryForm.elements.amount;
  let pantryUnitChosen=false;
@@ -51,7 +51,11 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
  itemEditor.root.classList.add('hidden');
  editUnit.addEventListener('change',itemEditor.updateUnit);
  editDialog.addEventListener('close',()=>{if(!editDialog.open)itemEditor.cancel();});
- $('#groceryList').insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put purchased items in pantry','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
+ const groceryList=$('#groceryList'),groceryName=$('#groceryForm [name=name]');
+ groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
+ groceryList.innerHTML='<div id="activeGroceries"></div><details class="purchased hidden"><summary>Purchased</summary><div id="purchasedGroceries"></div></details><div id="groceryEmpty" class="empty empty-illustrated hidden"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>No groceries on the list.</p></div>';
+ const purchased=groceryList.querySelector('.purchased'),purchasedSummary=purchased.querySelector('summary');
+ let renderedScope;
  const staples=installStaples({homeItems,readRules,saveRules,showPreview,toast,getScope});
 
  function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),aisles=[...new Set(active.map(i=>i.aisle||aisleFor(i.name)))].sort();
@@ -64,14 +68,26 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
    const sources=[...(mealSources.get(ingredientKey(item))||[])];
    return sources.length?'For '+sources.join(', '):'Added for meal plans';
   };
-  $('#shoppingProgress').textContent=`${done.length} of ${groceries.length} picked up · ${active.length} remaining`;
+  const progress=$('#shoppingProgress'),status=groceries.length?`${active.length} ${active.length===1?'item':'items'} to pick up`:'';
+  if(progress.textContent!==status)progress.textContent=status;
   $('#transferPurchased').disabled=!done.length;$('#transferPurchased').classList.toggle('hidden',!done.length);$('#transferPurchased').textContent='Put away purchased items ('+done.length+')';
-  $('#groceryList').innerHTML=aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${active.filter(i=>(i.aisle||aisleFor(i.name))===a).map(i=>renderRow(i,'groceries',groceryNote(i))).join('')}</section>`).join('')+(done.length?`<details class="purchased"><summary>Purchased (${done.length})</summary>${done.map(i=>renderRow(i,'groceries')).join('')}</details>`:'')||'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><strong>You’re all stocked up.</strong><p>Add an item or build a list from your meals.</p></div>';
+  const scope=getScope();
+  if(renderedScope!==scope){purchased.open=false;renderedScope=scope;}
+  const focusPurchased=purchased.contains(document.activeElement);
+  purchased.classList.toggle('hidden',!done.length);
+  const summary=`Purchased (${done.length})`;
+  if(purchasedSummary.textContent!==summary)purchasedSummary.textContent=summary;
+  $('#groceryEmpty').classList.toggle('hidden',groceries.length>0);
+  renderRegion($('#activeGroceries'),aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${active.filter(i=>(i.aisle||aisleFor(i.name))===a).map(i=>renderRow(i,'groceries',groceryNote(i))).join('')}</section>`).join(''),groceryName);
+  renderRegion($('#purchasedGroceries'),done.map(i=>renderRow(i,'groceries')).join(''),done.length?purchasedSummary:groceryName);
+  if(focusPurchased&&!done.length&&groceryName.checkVisibility())groceryName.focus({preventScroll:true});
   const pantry=homeItems('pantry'),query=$('#pantrySearch').value.trim().toLowerCase(),sort=$('#pantrySort').value;
   const filtered=pantry.filter(item=>String(item.name).toLowerCase().includes(query)).sort((a,b)=>(sort==='expires'?(Number(a.amount<=0)-Number(b.amount<=0))||(isDateKey(a.expires)?a.expires:'9999-12-31').localeCompare(isDateKey(b.expires)?b.expires:'9999-12-31'):0)||a.name.localeCompare(b.name));
-  $('#pantryCount').textContent=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+' pantry items':'';
-  $('#pantryList').innerHTML=filtered.map(i=>renderRow(i,'pantry',i.nutrition?'Nutrition saved':'')).join('')||(query?'<p class="muted">No pantry items match this search.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p class="muted">Add what’s in your kitchen to get useful meal matches.</p></div>');
-  const soon=useSoon(pantry);$('#useSoon').classList.toggle('hidden',!soon.length);$('#useSoon').innerHTML='<strong>Use soon</strong><p>'+soon.map(i=>esc(i.name)+' · '+(i.expires<today()?'date passed':esc(i.expires))).join('<br>')+'</p>'+button('Find meals to use these','id="findUseSoon"','text-button');
+  const count=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+' pantry items':'';
+  if($('#pantryCount').textContent!==count)$('#pantryCount').textContent=count;
+  renderRegion($('#pantryList'),filtered.map(i=>renderRow(i,'pantry',i.nutrition?'Nutrition saved':'')).join('')||(query?'<p class="muted">No pantry items match.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>Pantry is empty.</p></div>'),$('#pantrySearch'));
+  const soon=useSoon(pantry);$('#useSoon').classList.toggle('hidden',!soon.length);
+  renderRegion($('#useSoon'),soon.length?'<strong>Use soon</strong><p>'+soon.map(i=>esc(i.name)+' · '+(i.expires<today()?'date passed':esc(i.expires))).join('<br>')+'</p>'+button('Find meals to use these','id="findUseSoon"','text-button'):'',$('#pantrySearch'));
   staples.render();
  }
 
@@ -185,7 +201,7 @@ export function installShopping({homeItems,homeChange,allRecipes,showPreview,ren
   finally{button.disabled=false;}
  };
  $('#transferPurchased').onclick=()=>transfer(homeItems('groceries').filter(i=>i.done));
- document.body.insertAdjacentHTML('beforeend',`<dialog id="walmartDialog" aria-labelledby="walmartTitle"><div class="dialog-heading"><h2 id="walmartTitle">Shop at Walmart</h2><button type="button" class="icon" data-close aria-label="Close Walmart shopping">×</button></div><p class="muted">Copy your remaining groceries, or search for products below. Choose products and quantities in Walmart before adding them to your cart.</p><label for="walmartList">Your shopping list</label><textarea id="walmartList" rows="8" readonly></textarea><div class="dialog-actions"><button type="button" class="primary" id="copyWalmartList">Copy list</button><a class="button" href="https://www.walmart.com/" target="_blank" rel="noopener noreferrer">Open Walmart ↗</a></div><p id="walmartCopyStatus" role="status" aria-live="polite"></p><h3>Find individual items</h3><div id="walmartItems"></div></dialog>`);
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="walmartDialog" aria-labelledby="walmartTitle"><div class="dialog-heading"><h2 id="walmartTitle">Shop at Walmart</h2><button type="button" class="icon" data-close aria-label="Close Walmart shopping">×</button></div><label for="walmartList">Your shopping list</label><textarea id="walmartList" rows="8" readonly></textarea><div class="dialog-actions"><button type="button" class="primary" id="copyWalmartList">Copy list</button><a class="button" href="https://www.walmart.com/" target="_blank" rel="noopener noreferrer">Open Walmart ↗</a></div><p id="walmartCopyStatus" role="status" aria-live="polite"></p><h3>Find items</h3><div id="walmartItems"></div></dialog>`);
  $('#shopWalmart').onclick=()=>{
   const items=homeItems('groceries').filter(i=>!i.done);if(!items.length)return toast('Your grocery list is clear!');
   const clean=value=>String(value??'').replace(/\s+/g,' ').trim();

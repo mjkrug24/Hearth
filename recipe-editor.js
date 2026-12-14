@@ -125,8 +125,8 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
    </div>
    <button type="button" class="icon remove-ing-btn" aria-label="Remove ingredient">×</button>
    <details class="ingredient-nutrition">
-     <summary>${nutrition?'Ingredient nutrition entered':'Add ingredient nutrition'}</summary>
-     <p class="muted">Enter the amount and unit shown on the label or reference. Use the same unit or compatible weight or volume units.</p>
+     <summary>${nutrition?'Ingredient nutrition':'Add ingredient nutrition'}</summary>
+     <p class="muted">Use the amount and unit from the label or reference.</p>
      <div class="ingredient-nutrition-fields">
        <label>Based on amount<input data-ingredient-basis type="number" min="0.0001" max="100000" step="any" placeholder="e.g. 100" value="${esc(String(nutrition?.amount??''))}"></label>
        <label>Basis unit<select data-ingredient-unit>${ingredientUnitOptions(nutrition?.unit||'g')}</select></label>
@@ -144,8 +144,6 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
  }
  $('#customRecipeProtein').closest('.form-grid').insertAdjacentHTML('afterbegin','<label>Calories per serving (optional)<input id="customRecipeCalories" type="number" min="0" max="9000" step="1" placeholder="Calculate from macros"></label>');
  const recipeNutritionFields=$('#customRecipeProtein').closest('fieldset');
- recipeNutritionFields.querySelector('legend').textContent='Nutrition per serving';
- recipeNutritionFields.querySelector('p').innerHTML='Leave these totals blank to calculate from complete ingredient nutrition. For reference values, see <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">USDA FoodData Central</a>.';
  recipeNutritionFields.querySelector('.form-grid').insertAdjacentHTML('afterend','<label>Source of entered totals<select id="customRecipeMacroSource"><option value="entered">Entered values</option><option value="label">Package label</option><option value="reference">Reference values</option><option value="estimate">Estimate</option></select></label><p class="muted" id="ingredientNutritionPreview" aria-live="polite"></p>');
  const recipePictures=installRecipeImages();
 
@@ -158,7 +156,7 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
    const macros=Object.fromEntries([...fields.querySelectorAll('[data-ingredient-macro]')].map(input=>[input.dataset.ingredientMacro,input.value]));
    try{
     const nutrition=normalizeIngredientNutrition({amount:get('[data-ingredient-basis]'),unit:get('[data-ingredient-unit]'),source:get('[data-ingredient-source]'),reference:get('[data-ingredient-reference]'),macros});
-    fields.querySelector('summary').textContent=nutrition?'Ingredient nutrition entered':'Add ingredient nutrition';
+    fields.querySelector('summary').textContent=nutrition?'Ingredient nutrition':'Add ingredient nutrition';
     return {name,amount,unit,...(nutrition?{nutrition}:{})};
    }catch(error){
     fields.querySelector('summary').textContent='Review ingredient nutrition';
@@ -173,7 +171,7 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
   try{
    const portions=readRecipeIngredients(),entered=normalizeMacros(readRecipeMacros(),{optional:true});
    if(entered){
-    message='The entered totals will be used. Review them after changing ingredients or servings.';
+    message='Entered totals override calculated nutrition.';
    }else if(portions.some(portion=>portion.nutrition)){
     const calculated=recipeIngredientNutrition(portions.map(portion=>({...portion,name:portion.name||'Unnamed ingredient'})),$('#customRecipeServings').value);
     if(calculated.macros){
@@ -192,10 +190,10 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
  function openCustomRecipeModal(recipe=null,imported=null){
   editingCustomRecipeId=recipe?.id||null;
   customRecipeSourceUrl=imported?.sourceUrl||recipe?.sourceUrl||'';
-  $('#customRecipeHeading').textContent=imported?'Review imported recipe':recipe?'Edit recipe':'Add your own recipe';
+  $('#customRecipeHeading').textContent=imported?'Review imported recipe':recipe?'Edit recipe':'Add recipe';
   const review=$('#customRecipeImportReview');
-  review.classList.toggle('hidden',!imported);
-  review.textContent=imported?['Check the ingredients and directions before saving.',...imported.warnings].join(' '):'';
+  review.textContent=imported?.warnings.join(' ')||'';
+  review.classList.toggle('hidden',!review.textContent);
   const entered=recipe?.macroSource==='ingredients'?null:recipe?.macros;
   $('#customRecipeName').value=recipe?.name||'';recipePictures.reset(recipe);$('#customRecipeCalories').value=entered?.calories??'';
   $('#customRecipeMinutes').value=recipe?.minutes??30;

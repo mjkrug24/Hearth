@@ -45,7 +45,7 @@ export function installPantryLog({homeItems,scope,saveLog,saveStock,toast}){
   try{
    const {macros}=pantryPortion(draft.item,amount.valueAsNumber);
    $('#pantryLogSummary').textContent=`${macroCalories(macros)} kcal · ${macros.protein} g protein · ${macros.carbs} g carbs · ${macros.fat} g fat`;
-  }catch{$('#pantryLogSummary').textContent='Enter the amount for a nutrition preview.';}
+  }catch{$('#pantryLogSummary').textContent='';}
  }
 
  function open(item){

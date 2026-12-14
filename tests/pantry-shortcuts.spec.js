@@ -38,6 +38,35 @@ test('Pantry background refresh preserves filters and drafts; signing out resets
  await expect(page.locator('#pantrySearch')).toHaveValue('');await expect(page.locator('#pantrySort')).toHaveValue('expires');await expect(page.getByLabel('Pantry ingredient',{exact:true})).toHaveValue('');
 });
 
+test('Shopping refresh keeps Purchased open and preserves focus while updating stock rows',async({page})=>{
+ const picked={id:crypto.randomUUID(),kind:'groceries',name:'Lemons',amount:3,unit:'each',done:true};
+ let items=[picked,...Array.from({length:14},(_,index)=>({id:crypto.randomUUID(),kind:'groceries',name:`Grocery ${index+1}`,aisle:'Produce'}))],snapshots=0;
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>localStorage.setItem('hearth-pb-auth',JSON.stringify({token:'test-token',record:{id:'owner',email:'owner@example.com'}})));
+ await page.route('**/api/realtime*',route=>route.abort());
+ await page.route('**/api/hearth/settings',route=>route.fulfill({json:{}}));
+ await page.route('**/api/hearth/snapshot',route=>{
+  snapshots++;
+  return route.fulfill({json:{household:{id:'shared-home',name:'Home',owner:'owner'},members:[{id:'owner',email:'owner@example.com'}],items,events:[],settings:{}}});
+ });
+ await setup(page);await expect(page.locator('#homeStatus')).toHaveText('Household synced');await go(page,'shopping');
+ const purchased=page.locator('#groceryList .purchased'),edit=purchased.getByRole('button',{name:'Edit Lemons'});
+ await purchased.locator('summary').click();await edit.focus();
+ const workspace=page.locator('#homeWorkspace'),scroll=await workspace.evaluate(el=>el.scrollTop);
+ expect(scroll).toBeGreaterThan(0);
+ const control=await edit.elementHandle();
+ const before=snapshots;await page.clock.fastForward(16000);await expect.poll(()=>snapshots).toBeGreaterThan(before);
+ expect(await control.evaluate(el=>el.isConnected)).toBe(true);
+ await expect(edit).toBeFocused();
+
+ items=items.map(row=>row.id===picked.id?{...row,amount:4}:row);
+ await page.clock.fastForward(16000);
+ await expect(purchased).toContainText('4 each');
+ await expect(purchased).toHaveAttribute('open','');
+ await expect(edit).toBeFocused();
+ expect(await workspace.evaluate(el=>el.scrollTop)).toBe(scroll);
+});
+
 test('Moving a meal a day later preserves cooking, shopping quantities and personal food logs',async({page})=>{
  const meals=[false,true].map(done=>({id:crypto.randomUUID(),kind:'meals',name:done?'Cooked lunch':'Planned lunch',recipeId:recipes[2].id,recipeSnapshot:recipes[2],due:day,servings:2,done}));
  const logs=[{id:crypto.randomUUID(),mealId:meals[1].id,recipeId:recipes[2].id,name:'Cooked lunch',date:day,servings:1,macros:{protein:15,carbs:3,fat:12},perServing:{protein:15,carbs:3,fat:12}}];

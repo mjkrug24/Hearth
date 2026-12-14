@@ -8,10 +8,20 @@ async function setup(page,home={}){
 }
 const go=(page,app)=>page.locator('[data-app='+app+']').click();
 
-test('Today and the next three cooking days include the right dates and cooking statuses',async({page})=>{
- const meals=[['Today cooked',day,true],['Today uncooked',day,false],['Tomorrow','2026-09-16',false],['Third day','2026-09-17',false],['Outside window','2026-09-18',false]].map(([name,due,done])=>({id:crypto.randomUUID(),kind:'meals',name,due,done,servings:2,recipeId:recipes[2].id,recipeSnapshot:recipes[2]}));
- await setup(page,{meals});await expect(page.locator('.dinner-card h2')).toHaveText('Today’s meals');await expect(page.locator('.home-cooking')).toContainText('Tomorrow');await expect(page.locator('.home-cooking')).not.toContainText('Today cooked');await go(page,'meals');
- await expect(page.locator('#todayMealList')).toContainText('Today cooked');await expect(page.locator('#todayMealList')).not.toContainText('Tomorrow');await expect(page.locator('#upcomingCookingList .upcoming-meal')).toHaveCount(3);await expect(page.locator('#upcomingCookingList')).not.toContainText('Outside window');
+test('Each meal has one cooking action over Today and the following two days',async({page})=>{
+ const meals=[['Today cooked',day,true],['Today uncooked',day,false],['Tomorrow','2026-09-16',false],['Tomorrow cooked','2026-09-16',true],['Third day','2026-09-17',false],['Outside window','2026-09-18',false]].map(([name,due,done])=>({id:crypto.randomUUID(),kind:'meals',name,due,done,servings:2,recipeId:recipes[2].id,recipeSnapshot:recipes[2]}));
+ await setup(page,{meals});
+ const todayActions=`[data-start-meal="${meals[1].id}"]`,futureActions=['Tomorrow','Third day'];
+ await expect(page.locator('.dinner-card h2')).toHaveText('Today’s meals');
+ await expect(page.locator('.dinner-card').locator(todayActions)).toBeVisible();
+ await expect(page.locator('.home-cooking [data-start-meal]')).toHaveText(futureActions);
+ await go(page,'meals');
+ await expect(page.locator('#todayMealList')).toContainText('Today cooked');
+ await expect(page.locator('#todayMealList').locator(todayActions)).toBeVisible();
+ await expect(page.locator('#upcomingCookingList [data-start-meal]')).toHaveText(futureActions);
+ await page.click('#macroDayNext');
+ await expect(page.locator('#todayMealList').locator(`[data-start-meal="${meals[2].id}"]`)).toBeVisible();
+ await expect(page.locator('#upcomingCookingList [data-start-meal]')).toHaveText(['Third day','Outside window']);
  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await go(page,'shopping');await expect(page.locator('#shoppingMode')).toHaveCount(0);
 });
 

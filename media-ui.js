@@ -1,14 +1,14 @@
 import {escapeHTML as esc} from './calendar-model.js';
 
 const requestCopy={
- setup:'Request status is waiting for setup.',
- unavailable:'Overseerr is unavailable. Try refreshing or open Overseerr.',
+ setup:'Overseerr setup required.',
+ unavailable:'Overseerr is unavailable.',
  empty:'No recent requests.'
 };
 const watchingCopy={
- setup:'Continue Watching is waiting for setup.',
- unavailable:'Plex is unavailable. Try refreshing or open Plex.',
- empty:'Nothing to resume in Plex.'
+ setup:'Plex setup required.',
+ unavailable:'Plex is unavailable.',
+ empty:'Nothing to resume.'
 };
 
 function safeLink(value){
@@ -27,7 +27,7 @@ function renderRows(node,result,copy){
  node.innerHTML=entries.map(item=>{
   const progress=Number.isInteger(item.progress)&&item.progress>=0&&item.progress<=100?item.progress:null;
   return `<li><a class="media-feed-link" href="${esc(safeLink(item.href))}" target="_blank" rel="noopener noreferrer">
-   <span class="media-feed-title"><strong>${esc(item.title)}</strong><small>${esc(item.detail)}</small>
+   <span class="media-feed-title"><strong>${esc(item.title)}</strong>${item.detail?`<small>${esc(item.detail)}</small>`:''}
    ${progress===null?'':`<progress max="100" value="${progress}" aria-label="${progress}% watched"></progress>`}</span>
    ${item.status?`<span class="media-feed-badge">${esc(item.status)}</span>`:'<span aria-hidden="true">↗</span>'}
   </a></li>`;
@@ -47,7 +47,7 @@ export function installMedia({account,request}){
   pending=null;
   button.disabled=false;
   button.classList.toggle('hidden',!account());
-  status.textContent=account()?'':'Sign in to see your requests and viewing progress.';
+  status.textContent=account()?'':'Sign in for media activity.';
   panels.classList.add('hidden');
   requests.replaceChildren();
   watching.replaceChildren();
@@ -70,7 +70,7 @@ export function installMedia({account,request}){
    panels.classList.remove('hidden');
   }catch(error){
    if(pending!==controller||account()!==owner)return;
-   status.textContent=error.status===403?'Media activity is private to its configured Hearth account.':
+   status.textContent=error.status===403?'Media activity is restricted to the configured account.':
     error.status===401?'Sign in again to see media activity.':'Could not load media activity. Try refreshing.';
   }finally{
    if(pending===controller){pending=null;button.disabled=false;}

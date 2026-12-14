@@ -23,7 +23,7 @@ export function installPantryNutrition(host,{stockUnit,onProduct=()=>{},findProd
    ${Object.entries(labels).map(([key,label])=>`<label>${label}<input type="number" min="0" max="${key==='calories'?9000:1000}" step="any" data-label-macro="${key}"></label>`).join('')}
   </div>
   <details class="pantry-serving"><summary>Serving weight or volume (optional)</summary>
-   <p class="muted">Use the equivalence printed on the label, such as 1 slice equals 28 g.</p>
+   <p class="muted">For example, 1 slice = 28 g.</p>
    <div class="form-grid">
     <label>Serving count<input type="number" min="0.000001" max="100000" step="any" data-count-amount></label>
     <label>Serving unit<select data-count-unit>${pantryUnitOptions(ingredientUnits.filter(unit=>!measured(unit)))}</select></label>
