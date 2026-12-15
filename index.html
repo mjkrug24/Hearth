@@ -205,6 +205,50 @@
     </details>
   </form>
 </div>
+<dialog id="workoutDialog" class="workout-dialog" aria-labelledby="workoutDialogTitle">
+  <form id="workoutSessionForm" novalidate>
+   <header class="workout-session-header">
+    <div class="dialog-heading"><h2 id="workoutDialogTitle" tabindex="-1">Log workout</h2><button type="button" class="icon" data-close aria-label="Close workout">×</button></div>
+    <div id="workoutMode" class="workout-mode hidden">
+     <div class="workout-session-meter"><p id="workoutSetProgress" role="status" tabindex="-1"></p><progress id="workoutSetMeter" max="1" value="0" aria-label="Sets logged"></progress></div>
+     <button type="button" class="button" id="workoutToggleMode">Log one set at a time</button>
+    </div>
+   </header>
+   <div class="workout-session-body">
+    <label class="workout-date-label">Workout date<input id="workoutDate" type="date" required></label>
+    <p id="workoutSessionNotes" class="muted hidden"></p>
+    <div id="workoutRest" class="workout-rest" role="group" aria-label="Rest timer">
+     <div class="workout-rest-clock"><label for="workoutRestDuration">Rest</label><span id="workoutRestTime" role="timer" aria-label="Rest time remaining">1:30</span></div>
+     <select id="workoutRestDuration" aria-label="Rest duration"><option value="60">1 min</option><option value="90" selected>1 min 30 s</option><option value="120">2 min</option><option value="180">3 min</option></select>
+     <button type="button" class="button" id="workoutRestStart">Start rest</button>
+     <button type="button" class="text-button hidden" id="workoutRestReset">Reset</button>
+     <span id="workoutRestStatus" class="sr-only" role="status"></span>
+    </div>
+    <p id="workoutSessionFeedback" class="workout-session-feedback" role="status" tabindex="-1"></p>
+    <div id="workoutSessionExercises"></div>
+    <div id="workoutRateSet" class="workout-rate-set hidden">
+     <div class="workout-set-actions"><button type="button" class="primary" id="workoutLogUnrated">Log set</button><button type="button" class="text-button" id="workoutSkipSet">Skip set</button></div>
+     <fieldset><legend>Or log with effort</legend><div class="workout-effort-buttons">
+      <button type="button" class="button" data-rate-set="1" aria-label="Rate effort 1 of 10">1</button><button type="button" class="button" data-rate-set="2" aria-label="Rate effort 2 of 10">2</button><button type="button" class="button" data-rate-set="3" aria-label="Rate effort 3 of 10">3</button><button type="button" class="button" data-rate-set="4" aria-label="Rate effort 4 of 10">4</button><button type="button" class="button" data-rate-set="5" aria-label="Rate effort 5 of 10">5</button><button type="button" class="button" data-rate-set="6" aria-label="Rate effort 6 of 10">6</button><button type="button" class="button" data-rate-set="7" aria-label="Rate effort 7 of 10">7</button><button type="button" class="button" data-rate-set="8" aria-label="Rate effort 8 of 10">8</button><button type="button" class="button" data-rate-set="9" aria-label="Rate effort 9 of 10">9</button><button type="button" class="button" data-rate-set="10" aria-label="Rate effort 10 of 10">10</button>
+     </div><div class="workout-effort-scale"><span>Easy</span><span>Maximum effort</span></div></fieldset>
+     <p id="workoutNextSet" class="workout-next-set muted"></p>
+    </div>
+    <div class="workout-session-finished hidden" id="workoutSessionFinished"></div>
+    <div class="workout-add-row"><select id="workoutAddExercise" aria-label="Choose another exercise"></select><button type="button" class="button" id="workoutAddExerciseBtn">Add exercise</button></div>
+    <details class="workout-custom"><summary>Custom exercise</summary><div class="workout-custom-fields">
+     <label>Movement name<input id="workoutCustomName" maxlength="80"></label>
+     <label>Movement type<select id="workoutCustomPattern"><option value="squat">Knee-dominant</option><option value="hinge">Hip-dominant</option><option value="push">Push</option><option value="pull">Pull</option><option value="core">Core</option></select></label>
+     <label>Measure<select id="workoutCustomMeasure"><option value="reps">Reps</option><option value="seconds">Seconds</option></select></label>
+     <button type="button" class="button" id="workoutAddCustomBtn">Add movement</button>
+    </div></details>
+    <details class="workout-effort-help"><summary>How to rate effort</summary><p class="muted">An effort of 7 means you could do about three more reps. 10 means none. Stop if you lose form or feel pain.</p></details>
+   </div>
+   <footer class="workout-session-footer">
+    <p id="workoutSessionError" class="error" role="alert"></p>
+    <div class="dialog-actions"><button type="button" class="danger hidden" id="workoutDelete">Delete log</button><button type="button" class="text-button danger hidden" id="workoutDiscard">Discard draft</button><span class="dialog-spacer"></span><button type="button" class="button" data-close>Cancel</button><button type="submit" class="primary">Save completed sets</button></div>
+   </footer>
+  </form>
+ </dialog>
 <div id="undoBar" class="hidden" role="status"><span></span><button class="button" id="undoDelete">Undo</button></div>
 <div id="toast" class="hidden" role="status"></div><script type="module" src="app.js"></script>
 </body></html>

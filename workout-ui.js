@@ -1,7 +1,8 @@
 import {escapeHTML as esc,isDateKey} from './calendar-model.js';
 import {nextWorkoutTime} from './calendar-availability.js';
 import {EQUIPMENT,LIMITATIONS,getExercise,dayKey,addDay,normalizeProfile,normalizeSessions,inferredLimitations,effectiveLimitations,eligibleExercises,recommendSchedule,recommendWorkout,recommendShortWorkout,plannedSets,exerciseKey,exerciseName,isCompletedWorkoutSet} from './workout-model.js';
-import {exerciseDrawing} from './exercise-drawings.js';
+import {exerciseHelp} from './exercise-help.js';
+import {createRestTimer} from './rest-timer.js';
 import {normalizeTemplates,templateIssues} from './workout-templates-model.js';
 import {settingsEqual} from './settings-merge.js';
 import {installWorkoutTemplates} from './workout-templates.js';
@@ -66,100 +67,10 @@ export function installWorkouts(ctx){
  $('#workoutEditSetup').onclick=()=>{setupOpen=true;showSection('plan');profileCard.querySelector('h2').focus();};
  $('#workoutCancelSetup').onclick=()=>{profileDirty=false;setupOpen=false;renderProfile(current().profile);$('#workoutProfileStatus').textContent='';showSection('plan');$('#workoutEditSetup').focus();};
 
- document.body.insertAdjacentHTML('beforeend',`<dialog id="workoutDialog" class="workout-dialog" aria-labelledby="workoutDialogTitle">
-  <form id="workoutSessionForm" novalidate>
-   <header class="workout-session-header">
-    <div class="dialog-heading"><h2 id="workoutDialogTitle" tabindex="-1">Log workout</h2><button type="button" class="icon" data-close aria-label="Close workout">×</button></div>
-    <div id="workoutMode" class="workout-mode hidden">
-     <div class="workout-session-meter"><p id="workoutSetProgress" role="status" tabindex="-1"></p><progress id="workoutSetMeter" max="1" value="0" aria-label="Sets logged"></progress></div>
-     <button type="button" class="button" id="workoutToggleMode">Log one set at a time</button>
-    </div>
-   </header>
-   <div class="workout-session-body">
-    <label class="workout-date-label">Workout date<input id="workoutDate" type="date" required></label>
-    <p id="workoutSessionNotes" class="muted hidden"></p>
-    <div id="workoutRest" class="workout-rest" role="group" aria-label="Rest timer">
-     <div class="workout-rest-clock"><label for="workoutRestDuration">Rest</label><span id="workoutRestTime" role="timer" aria-label="Rest time remaining">1:30</span></div>
-     <select id="workoutRestDuration" aria-label="Rest duration"><option value="60">1 min</option><option value="90" selected>1 min 30 s</option><option value="120">2 min</option><option value="180">3 min</option></select>
-     <button type="button" class="button" id="workoutRestStart">Start rest</button>
-     <button type="button" class="text-button hidden" id="workoutRestReset">Reset</button>
-     <span id="workoutRestStatus" class="sr-only" role="status"></span>
-    </div>
-    <p id="workoutSessionFeedback" class="workout-session-feedback" role="status" tabindex="-1"></p>
-    <div id="workoutSessionExercises"></div>
-    <div id="workoutRateSet" class="workout-rate-set hidden">
-     <div class="workout-set-actions"><button type="button" class="primary" id="workoutLogUnrated">Log set</button><button type="button" class="text-button" id="workoutSkipSet">Skip set</button></div>
-     <fieldset><legend>Or log with effort</legend><div class="workout-effort-buttons">
-      ${Array.from({length:10},(_,i)=>`<button type="button" class="button" data-rate-set="${i+1}" aria-label="Rate effort ${i+1} of 10">${i+1}</button>`).join('')}
-     </div><div class="workout-effort-scale"><span>Easy</span><span>Maximum effort</span></div></fieldset>
-     <p id="workoutNextSet" class="workout-next-set muted"></p>
-    </div>
-    <div class="workout-session-finished hidden" id="workoutSessionFinished"></div>
-    <div class="workout-add-row"><select id="workoutAddExercise" aria-label="Choose another exercise"></select><button type="button" class="button" id="workoutAddExerciseBtn">Add exercise</button></div>
-    <details class="workout-custom"><summary>Custom exercise</summary><div class="workout-custom-fields">
-     <label>Movement name<input id="workoutCustomName" maxlength="80"></label>
-     <label>Movement type<select id="workoutCustomPattern"><option value="squat">Knee-dominant</option><option value="hinge">Hip-dominant</option><option value="push">Push</option><option value="pull">Pull</option><option value="core">Core</option></select></label>
-     <label>Measure<select id="workoutCustomMeasure"><option value="reps">Reps</option><option value="seconds">Seconds</option></select></label>
-     <button type="button" class="button" id="workoutAddCustomBtn">Add movement</button>
-    </div></details>
-    <details class="workout-effort-help"><summary>How to rate effort</summary><p class="muted">An effort of 7 means you could do about three more reps. 10 means none. Stop if you lose form or feel pain.</p></details>
-   </div>
-   <footer class="workout-session-footer">
-    <p id="workoutSessionError" class="error" role="alert"></p>
-    <div class="dialog-actions"><button type="button" class="danger hidden" id="workoutDelete">Delete log</button><button type="button" class="text-button danger hidden" id="workoutDiscard">Discard draft</button><span class="dialog-spacer"></span><button type="button" class="button" data-close>Cancel</button><button type="submit" class="primary">Save completed sets</button></div>
-   </footer>
-  </form>
- </dialog>`);
  const dialog=$('#workoutDialog');
  const pauseButton=dialog.querySelector('.dialog-actions [data-close]');
- let restInterval=null,restDeadline=0,restRemaining=90;
- const restDuration=$('#workoutRestDuration'),restStart=$('#workoutRestStart'),restReset=$('#workoutRestReset');
- function updateRest(){
-  const running=restInterval!==null;
-  const full=restRemaining===Number(restDuration.value);
-  const clock=$('#workoutRestTime'),time=`${Math.floor(restRemaining/60)}:${String(restRemaining%60).padStart(2,'0')}`;
-  const action=running?'Pause rest':restRemaining>0&&!full?'Resume rest':'Start rest';
-  if(clock.textContent!==time)clock.textContent=time;
-  if(restStart.textContent!==action)restStart.textContent=action;
-  $('#workoutRest').classList.toggle('rest-running',running);
-  restReset.classList.toggle('hidden',full&&!running);
-  restDuration.disabled=running;
- }
- function stopRest(){clearInterval(restInterval);restInterval=null;}
- function resetRest(){
-  stopRest();
-  restDeadline=0;
-  restRemaining=Number(restDuration.value);
-  $('#workoutRestStatus').textContent='';
-  updateRest();
- }
- function updateRestClock(){
-  restRemaining=Math.max(0,Math.ceil((restDeadline-Date.now())/1000));
-  if(!restRemaining){stopRest();$('#workoutRestStatus').textContent='Rest complete.';}
-  updateRest();
- }
- function runRest(deadline){
-  stopRest();
-  $('#workoutRestStatus').textContent='';
-  restDeadline=deadline;
-  restInterval=setInterval(updateRestClock,250);
-  updateRestClock();
- }
- restDuration.addEventListener('change',()=>{resetRest();saveDraft();});
- restReset.onclick=()=>{restStart.focus();resetRest();saveDraft();};
- restStart.onclick=()=>{
-  if(restInterval!==null){
-   restRemaining=Math.max(0,Math.ceil((restDeadline-Date.now())/1000));
-   stopRest();
-   restDeadline=0;
-  }else{
-   if(!restRemaining)restRemaining=Number(restDuration.value);
-   runRest(Date.now()+restRemaining*1000);
-  }
-  updateRest();
-  saveDraft();
- };
- dialog.addEventListener('close',()=>{if(!dialog.open){restDuration.value='90';resetRest();activeDraft=null;storedDraft=null;}});
+ const restTimer=createRestTimer({onChange:()=>saveDraft()});
+ dialog.addEventListener('close',()=>{if(!dialog.open){restTimer.restore(null);activeDraft=null;storedDraft=null;}});
  dialog.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>dialog.close());
  dialog.addEventListener('close',()=>{if(editorAccount!==key())return;const original=returnFocus?.element,replacement=returnFocus?.id?document.getElementById(returnFocus.id):returnFocus?.start?workspace.querySelector(`[data-workout-start="${returnFocus.start}"]`):returnFocus?.template?[...workspace.querySelectorAll('[data-template-id]')].find(card=>card.dataset.templateId===returnFocus.template)?.querySelector('[data-template-action=start]'):returnFocus?.edit?[...workspace.querySelectorAll('[data-workout-edit]')].find(button=>button.dataset.workoutEdit===returnFocus.edit):null;const target=original?.isConnected&&original.checkVisibility()?original:replacement?.checkVisibility()?replacement:$('#workoutLogToday');target?.focus({preventScroll:true});});
 
@@ -173,45 +84,6 @@ export function installWorkouts(ctx){
 
  function showInferred(notes){const inferred=inferredLimitations(notes),names=inferred.map(id=>LIMITATIONS.find(x=>x.id===id)?.label.toLowerCase());$('#workoutInferred').textContent=names.length?'Notes also exclude: '+names.join(', ')+'.':String(notes).trim()?'This note does not map to a movement exclusion. Choose areas or movements to avoid before using the plan.':'';}
 
- function exerciseHelp(exercise,planKey=''){
-  const setups={
- 'chair-squat':'Place a sturdy chair behind you. Lower onto it with your feet planted, then stand up.',
- 'band-squat':'Stand on the middle of a suitable long band and hold its ends at your shoulders. Squat down and stand back up.',
- 'goblet-squat':'Hold a dumbbell upright at your chest. Sit down between your hips, then press through your feet to stand.',
- 'kettlebell-squat':'Hold the kettlebell at your chest with both hands. Lower into a squat, then stand.',
- 'barbell-squat':'Set up inside a rack with safety bars. Support the bar across your upper back, squat, and stand.',
- 'leg-press':'Adjust the machine so your back stays supported. Place your feet on the platform, press away, and return slowly.',
- 'glute-bridge':'Lie on your back with knees bent and feet on the floor. Raise your hips, pause, and lower.',
- 'band-hip-hinge':'Stand on a long band and hold the ends. With soft knees, send your hips back, then stand tall.',
- 'dumbbell-hip-hinge':'Hold dumbbells in front of your thighs. Send your hips backward as the weights lower close to your legs, then stand.',
- 'kettlebell-deadlift':'Place a kettlebell between your feet. Bend at your hips and knees to grip it, stand up, then lower it with control.',
- 'barbell-deadlift':'Set the bar over midfoot. Brace your trunk, grip the bar, push through your feet to stand, then lower close to your legs.',
- 'hamstring-curl':'Adjust the seat and pads to fit your legs. Bend your knees against the pad, then straighten them slowly.',
- 'wall-pushup':'Place your palms on a wall at chest height. Step back, bend your elbows toward the wall, then push away.',
- 'bench-pushup':'Place your palms on a stable bench. Keep your body in one line, lower your chest, then push up.',
- 'band-chest-press':'Secure a band behind you at chest height. With a staggered stance, press the handles forward and return slowly.',
- 'dumbbell-floor-press':'Lie on the floor with knees bent, holding dumbbells above your chest. Lower until your upper arms gently touch the floor, then press up.',
- 'dumbbell-shoulder-press':'Hold dumbbells near shoulder height. Press overhead without leaning back, then lower slowly.',
- 'barbell-bench-press':'Lie on a bench inside a rack with safeties or a spotter. Lower the bar toward your chest, then press upward.',
- 'chest-press-machine':'Adjust the seat so handles are near chest height. Keep your back supported, press forward, and return slowly.',
- 'cable-chest-press':'Set cable handles around chest height. Face away with a staggered stance, press forward, and return slowly.',
- 'prone-w-raise':'Lie face down with elbows bent into a W. Gently lift your arms a small distance, pause, and lower.',
- 'band-row':'Sit tall with legs forward and a band secured around your feet. Pull the ends toward your ribs, then reach forward slowly.',
- 'dumbbell-row':'Support one hand and knee on a stable bench. Pull the dumbbell toward your hip, lower it, then change sides.',
- 'kettlebell-row':'Support one hand on a stable bench. Pull the kettlebell toward your hip, lower it, then change sides.',
- 'barbell-row':'Hold the bar and hinge forward with soft knees. Pull toward your lower ribs, then lower without swinging your torso.',
- 'seated-row-machine':'Adjust the machine and sit with your chest supported if a pad is provided. Pull handles toward your ribs and return.',
- 'cable-row':'Sit with feet braced and grasp the handle. Pull toward your waist without rocking, then extend your arms slowly.',
- 'dead-bug':'Lie on your back with arms upward and hips and knees bent. Slowly extend one arm and the opposite leg, return, then alternate.',
- 'side-plank':'Lie on your side with your elbow below your shoulder. Raise your hips and hold, using bent knees for a shorter lever if needed. Repeat on the other side.',
- 'bird-dog':'Start on hands and knees. Reach one arm forward and the opposite leg back without rotating, return, then alternate.',
- 'pallof-press-band':'Secure a band at chest height and stand sideways to it. Hold at your chest, press straight forward without rotating, return, then switch sides.',
- 'pallof-press-cable':'Set a cable at chest height and stand sideways. Hold the handle at your chest, press straight forward, return, then switch sides.'};
- const descriptions={squat:'Bend and straighten your knees and hips to train your legs. Keep your feet supported and move without bouncing.',hinge:'Train the back of your legs and hips. Keep the movement controlled and avoid forcing your lower back.',push:'Push resistance away from your body to train your chest, shoulders, or arms. Keep your wrists comfortable and return slowly.',pull:'Draw the resistance toward you to train your back and arms. Avoid shrugging or jerking the weight.',core:'Keep your trunk steady while you hold a position or move your limbs. Breathe throughout the movement.'};
-  const video='https://www.youtube.com/results?search_query='+encodeURIComponent(exercise.name+' exercise proper form tutorial');
-  const helpKey=planKey?` data-workout-help="${esc(planKey)}"`:'',videoKey=planKey?` data-workout-video="${esc(planKey)}"`:'',libraryKey=planKey?` data-workout-reference="${esc(planKey)}"`:'';
-  return `<details class="exercise-help"><summary${helpKey}>How to do it / videos</summary>`+exerciseDrawing(exercise)+'<p>'+esc(setups[exercise.id]||descriptions[exercise.pattern])+'</p><p><strong>Technique:</strong> '+esc(exercise.cue)+'</p><p><strong>Equipment:</strong> '+esc(exercise.requires.map(id=>EQUIPMENT.find(item=>item.id===id)?.label).join(', '))+'</p><a href="'+esc(video)+'" target="_blank" rel="noopener noreferrer"'+videoKey+'>Find '+esc(exercise.name)+' demo videos</a><br><a href="https://www.acefitness.org/resources/everyone/exercise-library/" target="_blank" rel="noopener noreferrer"'+libraryKey+'>ACE exercise technique library</a></details>';
- }
  function exerciseOptions(entry,profile,index=null,planKey=''){
   const exercise=getExercise(entry.exerciseId),id=exerciseKey(entry),name=esc(exerciseName(entry)),pattern=exercise?.pattern||entry.pattern;
   const alternatives=eligibleExercises(profile).filter(item=>item.pattern===pattern&&item.id!==id);
@@ -451,7 +323,7 @@ export function installWorkouts(ctx){
    checkDraft();
    if(!draft.some(entry=>entry.sets.length)){clearDraft();return;}
    const saved={...activeDraft,date:$('#workoutDate').value,entries:draft,revision:crypto.randomUUID(),
-    rest:{duration:Number(restDuration.value),seconds:restRemaining,deadline:restDeadline}};
+    rest:restTimer.snapshot()};
    if(write(draftKey(),saved)===false)throw Error('Could not save this workout draft on this device.');
    storedDraft=saved;
    renderResume();
@@ -543,7 +415,7 @@ export function installWorkouts(ctx){
   if(!skipped){
    const timed=(getExercise(entry.exerciseId)?.measure||entry.measure)==='seconds';
    entry.sets[setIndex]=completedSet({...set,effort,completed:true},timed);
-   runRest(Date.now()+Number(restDuration.value)*1000);
+   restTimer.start();
   }else set.skipped=true;
   $('#workoutSessionError').textContent='';
   renderDraft();saveDraft(true);
@@ -609,7 +481,7 @@ export function installWorkouts(ctx){
   const wasLogged=rating&&isCompletedWorkoutSet(entry?.sets[Number(input.closest('[data-workout-set]').dataset.workoutSet)]);
   readDraftFields();
   if(rating){
-   if(input.value&&!wasLogged&&activeDraft)runRest(Date.now()+Number(restDuration.value)*1000);
+   if(input.value&&!wasLogged&&activeDraft)restTimer.start();
    renderActiveSet();
   }
   saveDraft(true);
@@ -646,10 +518,7 @@ export function installWorkouts(ctx){
   populateExercisePicker(current().profile);
   $('#workoutSessionFeedback').textContent='';
   $('#workoutCustomName').value='';$('#workoutCustomPattern').value='squat';$('#workoutCustomMeasure').value='reps';$('#workoutSessionNotes').textContent=record.notes;$('#workoutSessionNotes').classList.toggle('hidden',!record.notes);
-  restDuration.value=[60,90,120,180].includes(record.rest?.duration)?String(record.rest.duration):'90';
-  resetRest();
-  if(record.rest?.deadline>0)runRest(record.rest.deadline);
-  else if(Number.isFinite(record.rest?.seconds)){restRemaining=record.rest.seconds;updateRest();}
+  restTimer.restore(record.rest);
   renderDraft();dialog.showModal();dialog.scrollTop=0;saveDraft();
  }
 
@@ -722,7 +591,7 @@ export function installWorkouts(ctx){
   }else{
    const timed=(getExercise(entry.exerciseId)?.measure||entry.measure)==='seconds';
    entry.sets[setIndex]=completedSet({...set,completed:true},timed);
-   if(activeDraft)runRest(Date.now()+Number(restDuration.value)*1000);
+   if(activeDraft)restTimer.start();
   }
   $('#workoutSessionError').textContent='';
   renderActiveSet();saveDraft(true);
