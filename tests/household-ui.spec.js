@@ -258,3 +258,12 @@ test('Tasks show on their due day in the calendar and can be completed there',as
  await expect(page.locator('.cal-task.done').filter({hasText:'Pay rent'})).toHaveCount(1);await expect(page.locator('#eventDialog')).not.toBeVisible();
  await page.selectOption('#taskFilter','done');await expect(page.getByLabel('Complete Pay rent',{exact:true})).toBeChecked();
 });
+test('Clicking a calendar day can add a task due that day',async({page})=>{
+ await local(page,{tasks:[]});await go(page,'Calendar');await page.selectOption('#viewSelect','month');
+ await page.locator('[data-new-day="2026-09-22"].day-cell').click({position:{x:60,y:60}});
+ await expect(page.locator('#eventDialog')).toBeVisible();await page.locator('#eventAsTask').click();
+ await expect(page.locator('#eventError')).toContainText('Add a title');
+ await page.locator('#eventTitle').fill('Renew passport');await page.locator('#eventAsTask').click();
+ await expect(page.locator('#eventDialog')).not.toBeVisible();
+ await expect(page.locator('[data-new-day="2026-09-22"] .cal-task').filter({hasText:'Renew passport'})).toHaveCount(1);
+});

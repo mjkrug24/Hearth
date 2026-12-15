@@ -407,7 +407,7 @@ function openEvent(e=null,day=dateKey(state.date),time='10:00',preset={}){
  $('#eventRepeat').value=e?.repeat||'none';$('#eventRepeatCount').value=e?.repeatCount||12;$('#eventConflicts').classList.add('hidden');
  $('#eventInfo').textContent=readOnly?'This event is read-only here. Open it in Google for more options.':e?.recurringEventId||e?.localParentId?'Changes apply to this occurrence only. Create a new series to use a different repeat pattern.':e?'The event stays on its original calendar.':'All-day end dates include the selected last day.';
  for(const input of $$('#eventForm input, #eventForm textarea, #eventForm select'))input.disabled=readOnly;
- $('#eventCalendar').disabled=!!e||readOnly;$('#eventRepeat').disabled=$('#eventRepeatCount').disabled=!!e||readOnly;$('#deleteBtn').classList.toggle('hidden',!e||readOnly);$('#saveEventBtn').classList.toggle('hidden',readOnly);
+ $('#eventCalendar').disabled=!!e||readOnly;$('#eventRepeat').disabled=$('#eventRepeatCount').disabled=!!e||readOnly;$('#deleteBtn').classList.toggle('hidden',!e||readOnly);$('#eventAsTask').classList.toggle('hidden',!!e);$('#saveEventBtn').classList.toggle('hidden',readOnly);
  $('#googleEventLink').classList.toggle('hidden',!e?.htmlLink);$('#googleEventLink').href=e?.htmlLink?.startsWith('https://')?e.htmlLink:'#';
  toggleAllDay();$('#eventDialog').showModal();$('#eventTitle').focus();
  return true;
@@ -509,6 +509,8 @@ $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.m
 $('#viewSelect').onchange=e=>{state.view=e.target.value;month.reset();$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=7*60-12;sync();};
 const calendarCreate=$('#createBtn');calendarCreate.className='primary calendar-create';calendarCreate.textContent='Add event';$('.toolbar').append(calendarCreate);
 $('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
+// A new event can become a task due that day instead; the task form saves it.
+$('#eventAsTask').onclick=()=>{const name=$('#eventTitle').value.trim(),form=$('#taskForm');if(!name){$('#eventError').textContent='Add a title to save it as a task.';$('#eventTitle').focus();return;}form.reset();form.elements.name.value=name;form.elements.due.value=$('#eventDate').value;$('#eventDialog').close();form.requestSubmit();};
 function signInForCalendar(button){
  if(hostedCalendar)return signInWithHostedGoogle(button,button.id==='signInBtn'?$('#accountStatus'):$('#syncStatus'));
  if(!hosted)location.assign('/auth/google');
