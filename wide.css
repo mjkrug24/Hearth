@@ -138,9 +138,6 @@
 
  /* Recipes: a tidy filter bar and a photo grid that adds columns as the window grows. */
  #homeWorkspace[data-screen=meals] .home-grid{gap:var(--gap);align-items:start}
- #homeWorkspace[data-screen=meals] .home-grid>.meal-balance{justify-self:start;width:min(100%,640px)}
- #homeWorkspace[data-screen=meals] .home-grid>.meal-balance:not([open]){width:auto}
- #homeWorkspace[data-screen=meals] .meal-balance #mealInput{display:block;width:100%}
  #homeWorkspace[data-screen=meals] #recipesPanel>.card-heading{margin-bottom:4px}
  #homeWorkspace[data-screen=meals] #recipeRecommendationHint{margin:0;font-size:13px}
  #homeWorkspace[data-screen=meals] .recipe-filters{gap:10px;margin:20px 0 22px}
@@ -181,11 +178,8 @@
  #homeWorkspace[data-screen=meals] #mealTodayPanel>#macroTracker{grid-column:2;grid-row:2/span 2}
 }
 
-/* Recipes: meal balance becomes a side panel beside the recipe grid. */
+/* Recipes: wider cards on very wide screens. */
 @media(min-width:1600px){
- #homeWorkspace[data-screen=meals] .home-grid{grid-template-columns:minmax(0,1fr) clamp(280px,20vw,380px)}
- #homeWorkspace[data-screen=meals] .home-grid>#recipesPanel{grid-column:1;grid-row:1}
- #homeWorkspace[data-screen=meals] .home-grid>.meal-balance.meal-balance{grid-column:2;grid-row:1;justify-self:stretch;width:auto;position:sticky;top:0}
  #homeWorkspace[data-screen=meals] #recipeList{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
 }
 

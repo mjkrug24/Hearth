@@ -66,7 +66,7 @@ export function installHousehold(ctx){
  $$('[data-media-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.mediaIcon);});
  $('.brand').innerHTML='<img src="/icon.svg" alt="" width="38" height="38">Hearth';
  $('.brand').onclick=e=>{e.preventDefault();navigate('home');};
- const grid=$('.home-grid'),taskCard=$('#taskForm').closest('article'),groceryCard=$('#groceryForm').closest('article'),pantryCard=$('#pantryForm').closest('article'),recipeCard=$('#recipeList').closest('article'),balanceCard=$('#mealForm').closest('article');
+ const taskCard=$('#taskForm').closest('article'),groceryCard=$('#groceryForm').closest('article'),pantryCard=$('#pantryForm').closest('article'),recipeCard=$('#recipeList').closest('article');
  taskCard.classList.add('calendar-tasks','hidden');$('#calendarContent').after(taskCard);
  const calendarActions=document.createElement('div');calendarActions.className='calendar-actions';$('.calendar-create').before(calendarActions);
  calendarActions.innerHTML=button(icon('tasks')+'<span>Tasks</span>','id="tasksToggle" aria-controls="tasksPanel" aria-pressed="false" title="Show tasks"','button tasks-toggle');calendarActions.append($('.calendar-create'));
@@ -77,7 +77,6 @@ export function installHousehold(ctx){
  groceryCard.dataset.destination='shopping';pantryCard.dataset.destination='shopping';recipeCard.dataset.destination='meals';
  $('.week-plan').dataset.destination='meals';$('#dashboard').dataset.destination='home';
  $('#macroDate').value=today();
- const balance=document.createElement('details');balance.className='card meal-balance';balance.dataset.destination='meals';balance.innerHTML='<summary>Explore meal balance</summary>';balance.append(balanceCard);grid.append(balance);
  const mealNav=$('.meal-shortcuts');mealNav.className='section-tabs';mealNav.id='mealSections';mealNav.setAttribute('role','tablist');
  mealNav.innerHTML=[['today','Today','mealTodayPanel'],['week','Week','mealWeekPanel'],['recipes','Recipes','recipesPanel']].map(([view,label,panel])=>button(label,`id="mealTab-${view}" role="tab" data-meal-view="${view}" aria-controls="${panel}"`)).join('');
  const todayPanel=document.createElement('section');todayPanel.id='mealTodayPanel';todayPanel.dataset.destination='meals';todayPanel.tabIndex=-1;
@@ -152,13 +151,13 @@ export function installHousehold(ctx){
   if(scroll)scroll.scrollTop=top;
  }
  function applySections(){
-  todayPanel.classList.toggle('hidden',state.app!=='meals'||sections.meals!=='today');$('#mealWeekPanel').classList.toggle('hidden',state.app!=='meals'||sections.meals!=='week');recipeCard.classList.toggle('hidden',state.app!=='meals'||sections.meals!=='recipes');balance.classList.toggle('hidden',state.app!=='meals'||sections.meals!=='recipes');
+  todayPanel.classList.toggle('hidden',state.app!=='meals'||sections.meals!=='today');$('#mealWeekPanel').classList.toggle('hidden',state.app!=='meals'||sections.meals!=='week');recipeCard.classList.toggle('hidden',state.app!=='meals'||sections.meals!=='recipes');
   groceryCard.classList.toggle('hidden',state.app!=='shopping'||sections.shopping!=='list');pantryCard.classList.toggle('hidden',state.app!=='shopping'||sections.shopping!=='pantry');
   for(const [name,selector] of [['meals','[data-meal-view]'],['shopping','[data-shopping-view]']])for(const tab of $$(selector)){const active=state.app===name&&(tab.dataset.mealView||tab.dataset.shoppingView)===sections[name];tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;}
  }
  function chooseSection(name,view){if(!(['today','week','recipes'].includes(view)&&name==='meals'||['list','pantry'].includes(view)&&name==='shopping'))return;rememberScroll();sections[name]=view;applySections();renderFoodActivity();scrollElement(state.app).scrollTop=scrollPositions.get(scrollKey())||0;}
  for(const nav of [mealNav,shoppingNav])nav.addEventListener('keydown',event=>{const tabs=[...nav.querySelectorAll('[role=tab]')],index=tabs.indexOf(document.activeElement);if(index<0||!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[next].click();tabs[next].focus();});
- function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';shoppingUI.resetForms();for(const form of ['taskForm','mealForm'])$('#'+form).reset();checklists.resetCreate();$('#mealResult').textContent='';$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';for(const id of ['recipeSearch','pickerSearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
+ function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';shoppingUI.resetForms();$('#taskForm').reset();checklists.resetCreate();$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';for(const id of ['recipeSearch','pickerSearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
  function navigate(destination,refresh=true){
   rememberScroll();
   if(destination==='tasks'){tasksOpen=true;destination='calendar';}
