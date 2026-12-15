@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 test.use({serviceWorkers:'block'});
 

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 test('one hosted Google sign-in loads calendars and household sync',async({page,baseURL})=>{
  const project='https://hearth-test.supabase.co';

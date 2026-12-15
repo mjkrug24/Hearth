@@ -1,9 +1,8 @@
 import {installCookingMode} from './cooking-mode.js';
 import {createTodayBoard} from './today-board.js';
-import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,occursOn,friendlyDay} from './calendar-model.js';
+import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {recipes,hasIngredient,recipeSourceUrl} from './recipes.js';
 import {installWorkouts} from './workout-ui.js';
-import {workoutFocusNames} from './workout-board.js';
 import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
@@ -11,8 +10,7 @@ import {installMealTools} from './meal-tools-ui.js';
 import {remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
-import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
-import {stableUUID,normalizedFood} from './planning.js';
+import {stableUUID} from './planning.js';
 import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity} from './household-model.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -30,7 +28,7 @@ const today=()=>dateKey(new Date());
 const options=(list,value='')=>list.map(x=>`<option value="${esc(x)}" ${x===value?'selected':''}>${esc(x)}</option>`).join('');
 
 export function installHousehold(ctx){
- const {state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,openCustomRecipeModal,sync}=ctx;
+ const {state,settings,read,write,homeItems,homeChange,allRecipes,outbox,enqueue,flushQueue,loadHome,toast,person,chip,displayEvents,openCustomRecipeModal,sync}=ctx;
  const cooking=installCookingMode();
  let selectedRecipe=null,selectedMeal=null,pickerDay=today(),preview=null,macroEditor=null,deletedMacro=null,macroTargetsDirty=false,macroTargetsBefore=null,autoShoppingSignature='',autoShoppingBusy=false;
  let recipeIntent='plan',viewAccount=state.homeAccount,weekDay=today(),cookingMeal=null,foodUndoBusy=false,recipePlanBefore=null;

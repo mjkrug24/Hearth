@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 const milk={id:'shopping-milk',kind:'groceries',name:'Milk',amount:2,unit:'carton',quantity:'Organic',aisle:'Dairy & eggs',planAmount:1,done:false};
 const purchased={...milk,id:'purchased-milk',amount:1,done:true};

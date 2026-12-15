@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 const firstDate='2026-12-14',nextDate='2026-12-21';
 const chore='Kitchen reset';

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 test('Review a staple restock without duplicating groceries and retain the staple on reload',async({page})=>{
  await page.addInitScript(({pantry,groceries})=>{

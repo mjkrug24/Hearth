@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-static.mjs",
-    "check": "node scripts/check-syntax.mjs",
+    "check": "node scripts/check-syntax.mjs && eslint . --max-warnings 0",
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node --test tests/*.test.js",
@@ -15,10 +15,13 @@
     "setup:pb": "node scripts/setup-pocketbase.mjs",
     "test:pb": "node scripts/test-pocketbase.mjs",
     "test:pb:legacy": "node scripts/test-pocketbase.mjs --legacy",
-    "test:supabase": "node scripts/test-supabase.mjs"
+    "test:supabase": "node scripts/test-supabase.mjs",
+    "lint": "eslint . --max-warnings 0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0"
+    "@playwright/test": "^1.63.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",

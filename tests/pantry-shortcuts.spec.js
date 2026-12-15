@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
-import {openList,openApp} from './navigation.js';
+import {openApp} from './navigation.js';
 
 const day='2026-09-15';
 const item=(name,expires='',amount=1)=>({id:crypto.randomUUID(),kind:'pantry',name,expires,amount,unit:'each'});

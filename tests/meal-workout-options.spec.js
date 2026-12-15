@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
-import {openList,openApp} from './navigation.js';
+import {openApp} from './navigation.js';
 const day='2026-09-15';
 async function setup(page,home={}){
  await page.clock.install({time:new Date(day+'T14:00:00Z')});

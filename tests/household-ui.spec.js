@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 async function recipeOption(page,id){if(!await page.locator('#recipeOptions').evaluate(element=>element.open))await page.locator('#recipeOptions summary').click();await page.click('#'+id);}
 import {recipes} from '../recipes.js';
-import {openList,openApp} from './navigation.js';
+import {openApp} from './navigation.js';
 const day='2026-09-15';
 const id=()=>crypto.randomUUID();
 const meal=(extra={})=>({id:id(),kind:'meals',name:recipes[2].name,recipeId:recipes[2].id,recipeSnapshot:recipes[2],servings:2,due:day,done:false,...extra});
@@ -204,7 +204,7 @@ test('Legacy shared meals acquire stable snapshots without importing local recip
  const store=sharedStore([{id:id(),kind:'meals',name:recipes[2].name,recipeId:2,servings:2,due:day}]);await sharedSetup(page,store);await expect.poll(()=>store.items.find(item=>item.kind==='meals').recipeSnapshot?.name).toBe(recipes[2].name);expect(store.items.find(item=>item.kind==='meals').recipeId).toBe(recipes[2].id);expect(store.items.filter(i=>i.kind==='recipes')).toHaveLength(0);
 });
 test('Re-completing an older chore preserves its already-completed successor',async({page})=>{
- await local(page,{tasks:[{id:id(),kind:'tasks',name:'Laundry',due:day,scheduledDue:day,repeat:'weekly',done:false}]});await go(page,'Tasks');await page.getByLabel('Complete Laundry',{exact:true}).click();await page.getByLabel('Complete Laundry',{exact:true}).click();await page.selectOption('#taskFilter','all');const boxes=page.getByLabel('Complete Laundry',{exact:true});const older=page.locator('#taskList .list-row').filter({hasText:'Today'}).locator('input[type=checkbox]');await older.click();await older.click();const tasks=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).tasks);expect(tasks).toHaveLength(3);expect(tasks.filter(t=>t.done)).toHaveLength(2);
+ await local(page,{tasks:[{id:id(),kind:'tasks',name:'Laundry',due:day,scheduledDue:day,repeat:'weekly',done:false}]});await go(page,'Tasks');await page.getByLabel('Complete Laundry',{exact:true}).click();await page.getByLabel('Complete Laundry',{exact:true}).click();await page.selectOption('#taskFilter','all');const older=page.locator('#taskList .list-row').filter({hasText:'Today'}).locator('input[type=checkbox]');await older.click();await older.click();const tasks=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).tasks);expect(tasks).toHaveLength(3);expect(tasks.filter(t=>t.done)).toHaveLength(2);
 });
 test('Event options expand for keyboard validation and dialogs keep focus',async({page})=>{
  await local(page);await go(page,'Calendar');await page.click('#createBtn');await expect(page.locator('#eventTitle')).toBeFocused();await expect(page.locator('#eventMore')).not.toHaveAttribute('open','');await page.fill('#eventTitle','A quiet evening');await page.locator('#eventMore summary').click();await page.selectOption('#eventRepeat','weekly');await page.fill('#eventRepeatCount','0');await page.locator('#eventMore summary').click();await page.click('#saveEventBtn');await expect(page.locator('#eventMore')).toHaveAttribute('open','');await expect(page.locator('#eventRepeatCount')).toBeFocused();await page.keyboard.press('Escape');await expect(page.locator('#eventDialog')).not.toBeVisible();

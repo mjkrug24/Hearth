@@ -4,7 +4,7 @@ import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
 import {createMonthView} from './calendar-month.js';
-import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,monthDates,isDateKey} from './calendar-model.js';
+import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,isDateKey} from './calendar-model.js';
 import {recipes,mealGroups} from './recipes.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';

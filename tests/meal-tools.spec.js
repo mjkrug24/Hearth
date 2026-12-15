@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 const today='2026-09-15',tomorrow='2026-09-16';
 const recipe=recipes[0];

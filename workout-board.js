@@ -46,7 +46,7 @@ function renderSelectedDay(day,{next,today,canSchedule,renderExercises}){
 }
 
 function renderSchedule(options){
- const {schedule,selected,today,trainingDays,target}=options;
+ const {schedule,selected,trainingDays,target}=options;
  return `<section class="card workout-week" aria-labelledby="workoutWeekHeading">
   <h2 id="workoutWeekHeading">Schedule</h2>
   <div class="workout-date-strip" role="group" aria-label="Next seven days">${schedule.map(day=>{

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {HouseholdStore,versions} from '../household-store.js';
+import {HouseholdStore} from '../household-store.js';
 import {parseQuickAdd} from '../quick-add.js';
 const storage=()=>{const map=new Map();return {getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};};
 const client=(id='a')=>({getUrl:()=> 'https://test.example',user:()=>({id}),snapshot:async()=>({household:{id:'home'},items:[],events:[],settings:{}}),saveSettings:async()=>{}});

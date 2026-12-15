@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 test('Sync details retries unconfirmed household and personal changes independently',async({page})=>{
  const items=[],receipts=new Map(),attempts=[];

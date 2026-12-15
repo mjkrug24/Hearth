@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 test('Log a pantry portion with calories and optionally deduct household stock',async({page})=>{
  const item={id:'yogurt',kind:'pantry',name:'Greek yogurt',amount:400,unit:'g',

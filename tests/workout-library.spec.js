@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList,openApp} from './navigation.js';
+import {openApp} from './navigation.js';
 
 const profile={equipment:['dumbbells'],days:3,minutes:35};
 const routine={id:'home-routine',name:'Home strength',notes:'Rest 90 seconds.',entries:[{exerciseId:'dumbbell-floor-press',sets:[{reps:12,load:25},{reps:10,load:25}]}]};

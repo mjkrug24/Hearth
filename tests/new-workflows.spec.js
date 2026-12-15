@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
-import {openList,openApp} from './navigation.js';
+import {openList} from './navigation.js';
 
 test('Quick Add finds saved food, recipes, and workouts and opens their usual editors',async({page})=>{
  const mealName=recipes[2].name;
