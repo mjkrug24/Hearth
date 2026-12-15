@@ -275,3 +275,15 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 .recipe-restore{margin:16px 0 0;text-align:center}
 .recipe-restore .text-button{display:inline-flex;min-height:36px;padding:6px 10px;color:var(--muted)}
 .recipe-restore .text-button:hover,.recipe-restore .text-button:focus-visible{color:var(--brand)}
+
+/* Recipe photos on planned meal cards (Meals Today and Week) */
+.planned-meal-photo{display:block;object-fit:cover;background:var(--page)}
+.today-meals>.planned-meal.has-photo{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:16px;align-items:start}
+.today-meals>.planned-meal.has-photo>*{grid-column:2}
+.today-meals>.planned-meal.has-photo>.planned-meal-photo{grid-column:1;grid-row:1/span 4;width:76px;height:76px;border-radius:12px}
+.meal-day .planned-meal-photo{width:100%;height:auto;aspect-ratio:16/9;border-radius:10px;margin:0 0 8px}
+@media(max-width:900px){
+ .meal-day .planned-meal.has-photo{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:14px;align-items:start}
+ .meal-day .planned-meal.has-photo>*{grid-column:2}
+ .meal-day .planned-meal.has-photo>.planned-meal-photo{grid-column:1;grid-row:1/span 4;width:76px;height:76px;aspect-ratio:auto;margin:0;border-radius:12px}
+}

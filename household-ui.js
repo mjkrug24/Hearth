@@ -295,7 +295,7 @@ export function installHousehold(ctx){
   catch(error){if(account===state.homeAccount)toast(error.message||'Could not move this meal.');}
   finally{button.disabled=false;if(account===state.homeAccount){const summary=$$('[data-meal-menu]').find(item=>item.dataset.mealMenu===meal.id&&item.checkVisibility());(summary||$('#mealTab-'+sections.meals)).focus({preventScroll:true});}}
  }
- function plannedMealCard(meal){return '<div class="planned-meal">'+button(esc(meal.name),`data-planned-meal="${meal.id}"`,'text-button')+'<small>'+esc(countText(Number(meal.servings)))+'</small>'+mealActions(meal)+'</div>';}
+ function plannedMealCard(meal){const image=(meal.recipeSnapshot||recipeFor(meal,allRecipes()))?.image;return '<div class="planned-meal'+(image?' has-photo':'')+'">'+(image?'<img class="planned-meal-photo" src="'+esc(image)+'" alt="" loading="lazy">':'')+button(esc(meal.name),`data-planned-meal="${meal.id}"`,'text-button')+'<small>'+esc(countText(Number(meal.servings)))+'</small>'+mealActions(meal)+'</div>';}
  function cookingRows(start){
   const end=dateKey(addDays(parseDay(start),2));
   const upcoming=homeItems('meals').filter(meal=>!meal.done&&meal.due>start&&meal.due<=end).sort((a,b)=>a.due.localeCompare(b.due)||bySlot(a,b));
@@ -721,6 +721,8 @@ export function installHousehold(ctx){
    if(result&&sameScope(scope))toast((result.pending?'Week planned. Waiting to sync.':additions.length?'Week planned and shopping list updated.':'Week planned.'));
   }catch(error){if(sameScope(scope))toast(error.message);}
  };
+ // A recipe picture that fails to load (offline, or a host the app does not allow) is dropped, not shown broken.
+ document.addEventListener('error',event=>{const image=event.target;if(!image?.matches?.('.planned-meal-photo,.dinner-thumb,.recipe-thumb'))return;image.closest('.has-photo')?.classList.remove('has-photo');image.remove();},true);
  document.addEventListener('click',async event=>{
   const prep=event.target.closest('[data-prep-meal]');
   if(prep){const meal=homeItems('meals').find(item=>item.id===prep.dataset.prepMeal);if(meal){openMeal(meal,'plan');$('#recipePrep').open=true;$('#recipePrep summary').focus();}return;}
