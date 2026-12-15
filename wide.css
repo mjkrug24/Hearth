@@ -173,12 +173,12 @@
 
 /* Today board: planned and upcoming meals on the left, macros and the food log beside them. */
 @media(min-width:1180px){
- #homeWorkspace[data-screen=meals] #mealTodayPanel{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);grid-template-rows:auto auto auto auto 1fr;align-items:start}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);align-items:start}
  #homeWorkspace[data-screen=meals] #mealTodayPanel>.today-meal-heading{grid-column:1/-1;grid-row:1}
  #homeWorkspace[data-screen=meals] #mealTodayPanel>#todayMealList{grid-column:1;grid-row:2}
  #homeWorkspace[data-screen=meals] #mealTodayPanel>#upcomingCooking{grid-column:1;grid-row:3;margin:0}
  #homeWorkspace[data-screen=meals] #mealTodayPanel>#leftoversPanel{grid-column:1;grid-row:4;margin:0}
- #homeWorkspace[data-screen=meals] #mealTodayPanel>#macroTracker{grid-column:2;grid-row:2/-1}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#macroTracker{grid-column:2;grid-row:2/span 2}
 }
 
 /* Recipes: meal balance becomes a side panel beside the recipe grid. */
@@ -207,11 +207,11 @@
 
 /* Very wide: Today splits into three columns, upcoming cooking in the middle. */
 @media(min-width:2200px){
- #homeWorkspace[data-screen=meals] #mealTodayPanel{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr);grid-template-rows:auto auto auto 1fr}
- #homeWorkspace[data-screen=meals] #mealTodayPanel>#todayMealList{grid-column:1;grid-row:2/-1}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr)}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#todayMealList{grid-column:1;grid-row:2/span 2}
  #homeWorkspace[data-screen=meals] #mealTodayPanel>#upcomingCooking{grid-column:2;grid-row:2}
  #homeWorkspace[data-screen=meals] #mealTodayPanel>#leftoversPanel{grid-column:2;grid-row:3}
- #homeWorkspace[data-screen=meals] #mealTodayPanel>#macroTracker{grid-column:3;grid-row:2/-1}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#macroTracker{grid-column:3;grid-row:2/span 2}
  #homeWorkspace[data-screen=meals] #recipeList{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 }
 

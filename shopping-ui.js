@@ -1,4 +1,4 @@
-import {dateKey,isDateKey,escapeHTML as esc} from './calendar-model.js';
+import {dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {ingredientUnits} from './nutrition.js';
 import {aisleFor,foodKey,groceryMatches,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
 import {preferredPantryUnit} from './pantry-model.js';
@@ -138,7 +138,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   if($('#pantryCount').textContent!==count)$('#pantryCount').textContent=count;
   renderRegion($('#pantryList'),filtered.map(i=>renderRow(i,'pantry',i.nutrition?'Nutrition saved':'')).join('')||(query?'<p class="muted">No pantry items match.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>Pantry is empty.</p></div>'),$('#pantrySearch'));
   const soon=useSoon(pantry);$('#useSoon').classList.toggle('hidden',!soon.length);
-  renderRegion($('#useSoon'),soon.length?'<strong>Use soon</strong><p>'+soon.map(i=>esc(i.name)+' · '+(i.expires<today()?'date passed':esc(i.expires))).join('<br>')+'</p>'+button('Find meals to use these','id="findUseSoon"','text-button'):'',$('#pantrySearch'));
+  renderRegion($('#useSoon'),soon.length?'<strong>Use soon</strong><p>'+soon.map(i=>esc(i.name)+' · '+(i.expires<today()?'date passed':esc(friendlyDay(i.expires,today())))).join('<br>')+'</p>'+button('Find meals to use these','id="findUseSoon"','text-button'):'',$('#pantrySearch'));
   staples.render();
  }
 
