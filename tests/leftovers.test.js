@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyChanges,plannedShoppingChanges} from '../household-model.js';
-import {planLeftovers,remainingLeftovers,removeLeftoverPlan,setLeftoverServings} from '../leftovers.js';
+import {planLeftovers,planPrepPortions,prepBatchIssue,prepServingsAvailable,remainingLeftovers,removeLeftoverPlan,reservedServings,setLeftoverServings} from '../leftovers.js';
 
 const recipe={id:'soup',name:'Tomato soup',servings:2,portions:[{name:'Tomatoes',amount:2,unit:'can'}],
  steps:['Heat the soup.'],macros:{protein:3,carbs:8,fat:2,calories:62}};
@@ -63,4 +63,46 @@ test('Removed leftover plans return portions only on request to the original bat
  assert.throws(()=>removeLeftoverPlan(plan,{...source,id:'other-batch'},{returnPortions:true}),/original cooked batch/);
  assert.throws(()=>removeLeftoverPlan(plan,{...source,leftoverServings:20},{returnPortions:true}),/quarter-serving/);
  assert.throws(()=>removeLeftoverPlan(source),/planned leftover meal/);
+});
+
+test('Meal prep reserves portions from an uncooked batch without adding shopping',()=>{
+ const sunday={id:'chili',kind:'meals',recipeId:recipe.id,recipeSnapshot:recipe,name:'Chili',due:'2026-12-13',mealSlot:'dinner',servings:6,done:false};
+ const days=['2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18'];
+ const changes=planPrepPortions(sunday,{days,servings:1,mealSlot:'lunch',ids:days.map(day=>'lunch-'+day),meals:[sunday]});
+ assert.equal(changes.length,5);
+ const home=applyChanges({meals:[sunday],pantry:[],groceries:[]},changes);
+ const portions=home.meals.filter(meal=>meal.leftoverSourceId==='chili');
+ assert.deepEqual(portions.map(meal=>[meal.due,meal.mealSlot,meal.servings,meal.done]),days.map(day=>[day,'lunch',1,true]));
+ assert.equal(reservedServings(sunday,home.meals),5);
+ assert.equal(prepServingsAvailable(sunday,home.meals),1);
+ // Shopping still buys the six-serving batch once: two servings per recipe batch, so three times the tomatoes.
+ const shopping=plannedShoppingChanges(home.meals,[recipe],[],[]);
+ assert.equal(shopping.length,1);
+ assert.equal(shopping[0].item.amount,6);
+ assert.throws(()=>planPrepPortions(sunday,{days:['2026-12-19','2026-12-20'],servings:1,mealSlot:'lunch',ids:['a','b'],meals:home.meals}),/need 2 servings, but only 1 is available/);
+ assert.throws(()=>planPrepPortions(sunday,{days:['2026-12-14'],servings:1,mealSlot:'lunch',ids:['c'],meals:home.meals}),/already planned for lunch on 2026-12-14/);
+ assert.throws(()=>planPrepPortions(sunday,{days:['2026-12-12'],servings:1,mealSlot:'lunch',ids:['d'],meals:home.meals}),/on or after the day the batch is cooked/);
+ assert.throws(()=>planPrepPortions(sunday,{days:['2026-12-13'],servings:1,mealSlot:'dinner',ids:['e'],meals:home.meals}),/already fills that meal/);
+ // Removing a portion before cooking returns its serving to the batch.
+ const removed=applyChanges(home,removeLeftoverPlan(portions[0],sunday));
+ assert.equal(prepServingsAvailable(sunday,removed.meals),2);
+});
+
+test('Meal prep after cooking uses the counted leftovers',()=>{
+ const cooked=setLeftoverServings({...batch,recipeSnapshot:recipe},3,[recipe]);
+ const changes=planPrepPortions(cooked,{days:['2026-12-11','2026-12-12'],servings:1.5,mealSlot:'lunch',ids:['x','y'],meals:[cooked]});
+ const home=applyChanges({meals:[cooked]},changes);
+ assert.equal(remainingLeftovers(home.meals.find(meal=>meal.id===batch.id)),0);
+ assert.equal(home.meals.filter(meal=>meal.leftoverSourceId===batch.id).length,2);
+});
+
+test('Batch edits keep prepped portions valid',()=>{
+ const sunday={id:'chili',kind:'meals',recipeId:recipe.id,recipeSnapshot:recipe,name:'Chili',due:'2026-12-13',servings:6,done:false};
+ const meals=[sunday,...planPrepPortions(sunday,{days:['2026-12-14','2026-12-15'],servings:2,mealSlot:'lunch',ids:['p1','p2'],meals:[sunday]}).map(change=>change.item)];
+ assert.equal(prepBatchIssue(sunday,{...sunday,servings:8},meals),'');
+ assert.match(prepBatchIssue(sunday,{...sunday,servings:3},meals),/4 servings are reserved/);
+ assert.match(prepBatchIssue(sunday,{...sunday,recipeId:'other'},meals),/before changing this recipe/);
+ assert.match(prepBatchIssue(sunday,{...sunday,due:'2026-12-15'},meals),/on or before that day/);
+ assert.match(prepBatchIssue(sunday,null,meals),/Remove the 2 prepped portions first/);
+ assert.equal(prepBatchIssue({...sunday,id:'other'},null,meals),'');
 });

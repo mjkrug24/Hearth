@@ -1,7 +1,7 @@
 import {dateKey,parseDay,addDays,isDateKey,escapeHTML as esc} from './calendar-model.js';
 import {dinnerAvailability} from './calendar-availability.js';
 import {draftMeals} from './meal-draft.js';
-import {planLeftovers,remainingLeftovers,removeLeftoverPlan,setLeftoverServings} from './leftovers.js';
+import {planLeftovers,planPrepPortions,prepServingsAvailable,remainingLeftovers,removeLeftoverPlan,reservedServings,setLeftoverServings} from './leftovers.js';
 import {fingerprint,itemSignature,plannedShoppingChanges} from './household-model.js';
 
 const $=selector=>document.querySelector(selector);
@@ -201,5 +201,73 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
   finally{if(leftovers===reviewed)button.disabled=false;}
  };
  leftoversDialog.addEventListener('close',()=>{if(!leftoversDialog.open)leftovers=null;});
- return {openDraft,openLeftovers};
+ // Meal prep: spread one batch across several days.
+ const prepDialog=$('#prepDialog'),prepForm=$('#prepForm');
+ let prep;
+ const servingText=count=>count+' '+(count===1?'serving':'servings');
+ function prepSelection(){
+  return {days:[...prepForm.querySelectorAll('#prepDays input:checked')].map(input=>input.value),
+   servings:$('#prepServings').valueAsNumber,mealSlot:$('#prepMealSlot').value};
+ }
+ function renderPrepDays(){
+  if(!prep)return;
+  const current=home(),batch=current.meals.find(item=>item.id===prep.mealId);if(!batch)return;
+  const slot=$('#prepMealSlot').value,checked=new Set(prepSelection().days);
+  const batchSlot=batch.mealSlot||'dinner',start=batch.done&&batch.due<today()?today():batch.due;
+  $('#prepDays').innerHTML='<legend>Eat it on</legend>'+Array.from({length:8},(_,index)=>dateKey(addDays(parseDay(start),index))).map(date=>{
+   const others=current.meals.filter(meal=>meal.due===date&&(meal.mealSlot||'dinner')===slot&&meal.id!==batch.id);
+   const own=others.find(meal=>meal.leftoverSourceId===batch.id);
+   const blocked=own||(date===batch.due&&slot===batchSlot);
+   const note=own?'already prepped':date===batch.due&&slot===batchSlot?'cooking day':others.length?'also: '+others.map(meal=>meal.name).join(', '):'';
+   return `<label class="check"><input type="checkbox" name="prepDay" value="${date}" ${checked.has(date)&&!blocked?'checked':''} ${blocked?'disabled':''}> ${esc(dateLabel(date))}${note?` <small class="muted">${esc(note)}</small>`:''}</label>`;
+  }).join('');
+  renderPrepSummary();
+ }
+ function renderPrepSummary(){
+  if(!prep)return;
+  const {days,servings}=prepSelection(),needed=days.length*(Number.isFinite(servings)?servings:0);
+  const over=needed>prep.available,button=$('#savePrep');
+  $('#prepSummary').textContent=days.length?`${days.length} ${days.length===1?'portion':'portions'} · ${servingText(needed)} of ${servingText(prep.available)} available`:'Choose the days you will eat this.';
+  $('#prepSummary').classList.toggle('error',over);
+  button.disabled=!days.length||over||!$('#prepServings').validity.valid;
+  button.textContent=days.length?`Plan ${days.length} ${days.length===1?'portion':'portions'}`:'Plan portions';
+ }
+ function openPrep(meal){
+  const current=home(),available=prepServingsAvailable(meal,current.meals);
+  if(available===null)return toast(meal.done?'Count the leftovers before planning portions.':'This meal cannot be prepped.');
+  prep={mealId:meal.id,account:scope(),signature:itemSignature(meal),reserved:reservedServings(meal,current.meals),available};
+  prepForm.reset();
+  $('#prepName').textContent=meal.name;
+  const reserved=prep.reserved;
+  $('#prepHelp').textContent=meal.done?`Cooked. ${servingText(available)} left to plan.`:
+   `Cooking ${servingText(Number(meal.servings))} on ${dateLabel(meal.due)}${reserved?`, ${servingText(reserved)} already prepped`:''}. Shopping covers the whole batch once.`;
+  $('#prepError').textContent='';
+  renderPrepDays();
+  prepDialog.showModal();
+ }
+ $('#prepMealSlot').addEventListener('change',renderPrepDays);
+ prepForm.addEventListener('input',renderPrepSummary);
+ prepForm.onsubmit=async event=>{
+  event.preventDefault();
+  const reviewed=prep,button=$('#savePrep');
+  if(!reviewed||scope()!==reviewed.account)return;
+  const current=home(),batch=current.meals.find(item=>item.id===reviewed.mealId);
+  if(!batch||itemSignature(batch)!==reviewed.signature||reservedServings(batch,current.meals)!==reviewed.reserved){
+   $('#prepError').textContent='This meal changed. Close and reopen meal prep to check the latest servings.';
+   return;
+  }
+  const {days,servings,mealSlot}=prepSelection();
+  button.disabled=true;
+  try{
+   const changes=planPrepPortions(batch,{days,servings,mealSlot,ids:days.map(()=>crypto.randomUUID()),meals:current.meals,recipes:recipes()});
+   const title=`Prepped ${batch.name} for ${days.length} ${days.length===1?'meal':'meals'}`;
+   const result=await save(title,changes);
+   if(!result||prep!==reviewed||scope()!==reviewed.account||!prepDialog.open)return;
+   prepDialog.close();
+   toast(title+(result.pending?'. Waiting to sync.':'.'));
+  }catch(error){if(prep===reviewed&&prepDialog.open)$('#prepError').textContent=error.message;}
+  finally{if(prep===reviewed)renderPrepSummary();}
+ };
+ prepDialog.addEventListener('close',()=>{if(!prepDialog.open)prep=null;});
+ return {openDraft,openLeftovers,openPrep};
 }

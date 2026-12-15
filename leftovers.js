@@ -54,3 +54,63 @@ export function removeLeftoverPlan(plan,source,{returnPortions=false}={}){
  }
  return [{item:setLeftoverServings(source,available+count)},removal];
 }
+
+// Meal prep: one cooked batch feeds several planned meals.
+// Portions link to their batch like planned leftovers, so they add no shopping or cooking work.
+export const prepPortions=(batch,meals=[])=>meals.filter(meal=>batch?.id&&meal?.leftoverSourceId===batch.id&&meal.id!==batch.id);
+export function reservedServings(batch,meals=[]){
+ return prepPortions(batch,meals).reduce((total,meal)=>total+(servingCount(meal.servings)??0),0);
+}
+
+// Before cooking, every planned serving not yet reserved is available.
+// After cooking, the explicit leftover count decides, as for ordinary leftovers.
+export function prepServingsAvailable(batch,meals=[]){
+ if(!batch||batch.leftoverSourceId)return null;
+ if(batch.done===true)return remainingLeftovers(batch);
+ const planned=servingCount(batch.servings);
+ return planned===null?null:Math.max(0,planned-reservedServings(batch,meals));
+}
+
+export function planPrepPortions(batch,{days,servings,mealSlot,ids,meals=[],recipes=[]}){
+ if(!batch?.id||batch.kind!=='meals'||batch.leftoverSourceId)throw Error('Choose a planned meal to prep.');
+ const each=servingCount(servings);
+ if(each===null||each<0.25)throw Error('Choose at least a quarter serving for each portion.');
+ if(!mealSlots.includes(mealSlot))throw Error('Choose a meal slot for the portions.');
+ const dates=[...new Set(Array.isArray(days)?days:[])];
+ if(!dates.length)throw Error('Choose at least one day for the portions.');
+ if(!Array.isArray(ids)||ids.length!==dates.length||ids.some(id=>typeof id!=='string'||!id||id===batch.id)){
+  throw Error('Could not identify the new portions.');
+ }
+ const batchSlot=mealSlots.includes(batch.mealSlot)?batch.mealSlot:'dinner';
+ for(const date of dates){
+  if(!isDateKey(date))throw Error('Choose valid days for the portions.');
+  if(isDateKey(batch.due)&&date<batch.due)throw Error('Portions must be on or after the day the batch is cooked.');
+  if(date===batch.due&&mealSlot===batchSlot)throw Error('The batch already fills that meal. Choose a different day or slot.');
+ }
+ const taken=prepPortions(batch,meals).find(meal=>dates.includes(meal.due)&&(meal.mealSlot||'dinner')===mealSlot);
+ if(taken)throw Error(`A portion is already planned for ${mealSlot} on ${taken.due}.`);
+ const available=prepServingsAvailable(batch,meals),needed=each*dates.length;
+ if(available===null)throw Error(batch.done?'Count the leftovers before planning portions.':'Set the batch servings before planning portions.');
+ if(needed>available)throw Error(`These portions need ${needed} servings, but only ${available} ${available===1?'is':'are'} available.`);
+ const recipe=batch.recipeSnapshot||recipeFor(batch,recipes);
+ if(!recipe)throw Error('This batch needs a saved recipe before it can be prepped.');
+ const source=batch.done?setLeftoverServings(batch,available-needed,recipes):batch;
+ const portions=dates.map((due,index)=>({
+  id:ids[index],kind:'meals',name:batch.name,recipeId:batch.recipeId??recipe.id,recipeSnapshot:structuredClone(recipe),
+  servings:each,due,mealSlot,done:true,leftoverSourceId:batch.id
+ }));
+ return [...(source===batch?[]:[{item:source}]),...portions.map(item=>({item}))];
+}
+
+// Edits to a batch must keep its planned portions valid.
+export function prepBatchIssue(batch,next,meals=[]){
+ const portions=prepPortions(batch,meals);
+ if(!portions.length)return '';
+ const reserved=reservedServings(batch,meals);
+ if(!next)return `Remove the ${portions.length} prepped ${portions.length===1?'portion':'portions'} first, or remove them together.`;
+ if((next.recipeId??null)!==(batch.recipeId??null))return 'Remove the prepped portions before changing this recipe.';
+ if(!next.done&&servingCount(next.servings)!==null&&next.servings<reserved)return `${reserved} servings are reserved for prepped portions. Plan at least that many.`;
+ const first=portions.map(meal=>meal.due).filter(isDateKey).sort()[0];
+ if(first&&isDateKey(next.due)&&next.due>first)return `A prepped portion is planned for ${first}. Cook the batch on or before that day.`;
+ return '';
+}

@@ -111,6 +111,18 @@
   <div id="mealDraftRows"></div><p class="error" id="mealDraftError" role="alert"></p>
   <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button type="button" class="button" id="refreshMealDraft">Refresh suggestions</button><button type="submit" class="primary" id="saveMealDraft">Confirm plan</button></div>
 </form></dialog>
+<dialog id="prepDialog" aria-labelledby="prepTitle"><form id="prepForm">
+  <div class="dialog-heading"><h2 id="prepTitle">Meal prep</h2><button type="button" class="icon" data-close aria-label="Close meal prep">×</button></div>
+  <p><strong id="prepName"></strong></p><p class="muted" id="prepHelp"></p>
+  <div class="form-grid">
+    <label>Meal slot<select id="prepMealSlot"><option value="breakfast">Breakfast</option><option value="lunch" selected>Lunch</option><option value="dinner">Dinner</option></select></label>
+    <label>Servings per portion<input type="number" id="prepServings" min="0.25" max="20" step="0.25" value="1" required></label>
+  </div>
+  <fieldset id="prepDays" class="meal-draft-slots prep-days"><legend>Eat it on</legend></fieldset>
+  <p id="prepSummary" role="status"></p>
+  <p class="error" id="prepError" role="alert"></p>
+  <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="primary" id="savePrep">Plan portions</button></div>
+</form></dialog>
 <dialog id="leftoversDialog" aria-labelledby="leftoversTitle"><form id="leftoversForm">
   <div class="dialog-heading"><h2 id="leftoversTitle">Leftovers</h2><button type="button" class="icon" data-close aria-label="Close leftovers">×</button></div>
   <p><strong id="leftoversName"></strong></p><p class="muted" id="leftoversHelp"></p>

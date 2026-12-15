@@ -6,7 +6,7 @@ import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
-import {remainingLeftovers} from './leftovers.js';
+import {remainingLeftovers,prepPortions,reservedServings,prepBatchIssue} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
@@ -239,28 +239,34 @@ export function installHousehold(ctx){
  const countText=count=>count+' '+(count===1?'serving':'servings');
  const mealSlot=meal=>mealSlots.includes(meal.mealSlot)?meal.mealSlot:'dinner';
  const slotLabel=meal=>mealSlot(meal).replace(/^./,letter=>letter.toUpperCase());
+ const prepDayText=date=>{const day=friendlyDay(date,today());return ['Today','Tomorrow','Yesterday'].includes(day)?day.toLowerCase():'on '+day;};
  const bySlot=(a,b)=>mealSlots.indexOf(mealSlot(a))-mealSlots.indexOf(mealSlot(b));
  function mealActions(meal){
   const eaten=macroLogs().filter(entry=>entry.mealId===meal.id),count=eaten.reduce((total,entry)=>total+(Number(entry.servings)||1),0);
   const primary=meal.done?button(count?'Log another portion':'Log eaten',`data-eaten-meal="${meal.id}"`,'primary'):button('Start cooking',`data-start-meal="${meal.id}"`,'primary');
-  const stage=meal.leftoverSourceId?'Leftovers':meal.done?'Cooked':cookingMeal===meal.id?'Cooking':'Planned';
-  const logged=count?` · Eaten: ${quantity(count)} servings logged by you`:'';
+  const meals=homeItems('meals'),source=meal.leftoverSourceId?meals.find(item=>item.id===meal.leftoverSourceId):null;
+  const stage=meal.leftoverSourceId?(source&&!source.done?'From meal prep '+prepDayText(source.due):'Leftovers'):meal.done?'Cooked':cookingMeal===meal.id?'Cooking':'Planned';
+  const prepped=meal.leftoverSourceId?[]:prepPortions(meal,meals),preppedText=prepped.length?` · ${countText(reservedServings(meal,meals))} prepped for ${prepped.length} ${prepped.length===1?'meal':'meals'}`:'';
+  const logged=count?` · Eaten: ${quantity(count)} ${count===1?'serving':'servings'} logged by you`:'';
   const warning=recipeFor(meal,allRecipes())?'':'<small class="error">Choose a replacement recipe.</small>';
   const remaining=remainingLeftovers(meal);
   const portionStatus=remaining===null?'':` · ${countText(remaining)} left`;
   const leftovers=meal.done&&!meal.leftoverSourceId?button('Count leftovers',`data-count-leftovers="${esc(meal.id)}"`,'text-button')+
    (remaining>=1?button('Plan leftovers',`data-plan-leftovers="${esc(meal.id)}"`,'text-button'):''):'';
-  const remove=meal.leftoverSourceId?`data-remove-leftovers="${esc(meal.id)}"`:`data-delete-item="${esc(meal.id)}" data-kind="meals"`;
-  return '<div class="meal-flow"><small class="meal-stage">'+slotLabel(meal)+' &middot; '+stage+portionStatus+logged+'</small>'+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
+  const remove=meal.leftoverSourceId?`data-remove-leftovers="${esc(meal.id)}"`:prepped.length?`data-delete-batch="${esc(meal.id)}"`:`data-delete-item="${esc(meal.id)}" data-kind="meals"`;
+  const prepAction=!meal.done&&!meal.leftoverSourceId?button('Meal prep',`data-prep-meal="${esc(meal.id)}"`,'text-button'):'';
+  return '<div class="meal-flow"><small class="meal-stage">'+slotLabel(meal)+' &middot; '+stage+preppedText+portionStatus+logged+'</small>'+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+prepAction+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
  }
  async function moveMealLater(button){
   const meal=homeItems('meals').find(item=>item.id===button.dataset.moveMeal);if(!meal)return;
-  const account=state.homeAccount,due=dateKey(addDays(parseDay(meal.due||today()),1));button.disabled=true;
+  const account=state.homeAccount,due=dateKey(addDays(parseDay(meal.due||today()),1));
+  const prepIssue=prepBatchIssue(meal,{...meal,due},homeItems('meals'));if(prepIssue)return toast(prepIssue);
+  button.disabled=true;
   try{await homeChange('meals',{...meal,due});if(account!==state.homeAccount)return;toast('Meal moved to '+parseDay(due).toLocaleDateString(undefined,{month:'short',day:'numeric'}));}
   catch(error){if(account===state.homeAccount)toast(error.message||'Could not move this meal.');}
   finally{button.disabled=false;if(account===state.homeAccount){const summary=$$('[data-meal-menu]').find(item=>item.dataset.mealMenu===meal.id&&item.checkVisibility());(summary||$('#mealTab-'+sections.meals)).focus({preventScroll:true});}}
  }
- function plannedMealCard(meal){return '<div class="planned-meal">'+button(esc(meal.name),`data-planned-meal="${meal.id}"`,'text-button')+'<small>'+meal.servings+' servings</small>'+mealActions(meal)+'</div>';}
+ function plannedMealCard(meal){return '<div class="planned-meal">'+button(esc(meal.name),`data-planned-meal="${meal.id}"`,'text-button')+'<small>'+esc(countText(Number(meal.servings)))+'</small>'+mealActions(meal)+'</div>';}
  function cookingRows(start){
   const end=dateKey(addDays(parseDay(start),2));
   const upcoming=homeItems('meals').filter(meal=>!meal.done&&meal.due>start&&meal.due<=end).sort((a,b)=>a.due.localeCompare(b.due)||bySlot(a,b));
@@ -386,7 +392,7 @@ export function installHousehold(ctx){
  }
  function foodChangeDescription(before,after){
   const item=after||before;
-  if(item.kind==='meals')return item.name+' · '+(item.done?'Cooked':item.servings+' servings on '+item.due);
+  if(item.kind==='meals')return item.name+' · '+(item.done?'Cooked':countText(Number(item.servings))+' on '+item.due);
   const amount=row=>row?`${Number(row.amount)||0} ${row.unit||'each'}`:'—';
   return `${item.name} · ${item.kind==='pantry'?'Pantry':'Shopping'} · ${amount(before)} → ${amount(after)}`;
  }
@@ -618,6 +624,7 @@ export function installHousehold(ctx){
     throw Error('Move this meal to a new date or update its leftover count.');
    }
    const meal={...original,id:original?.id||crypto.randomUUID(),kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:structuredClone(recipe),servings,due,mealSlot,done:original?.done||false};
+   const prepIssue=original?prepBatchIssue(original,meal,allMeals):'';if(prepIssue)throw Error(prepIssue);
    const shopping=plannedShoppingChanges([...allMeals.filter(item=>item.id!==meal.id),meal],allRecipes(),homeItems('pantry'),homeItems('groceries'));
    const result=await saveFoodChange((original?'Updated ':'Planned ')+meal.name,[{item:meal},...shopping]);
    if(!result||!sameScope(scope))return;
@@ -660,7 +667,18 @@ export function installHousehold(ctx){
  const tools=installMealTools({home:currentHome,recipes:allRecipes,targets:macroTargets,logs:macroLogs,favorites,scope:activityKey,save:saveFoodChange,planningEvents:ctx.planningEvents,toast});
  $('#draftTodayMeals').onclick=()=>tools.openDraft(macroDate());
  $('#draftWeekMeals').onclick=()=>tools.openDraft(weekDay);
- document.addEventListener('click',event=>{
+ document.addEventListener('click',async event=>{
+  const prep=event.target.closest('[data-prep-meal]');
+  if(prep){const meal=homeItems('meals').find(item=>item.id===prep.dataset.prepMeal);if(meal)tools.openPrep(meal);return;}
+  const removal=event.target.closest('[data-delete-batch]');
+  if(removal){
+   const meals=homeItems('meals'),batch=meals.find(item=>item.id===removal.dataset.deleteBatch);if(!batch)return;
+   const portions=prepPortions(batch,meals),scope=activityKey();
+   if(!confirm(`Remove ${batch.name} and its ${portions.length} prepped ${portions.length===1?'meal':'meals'}?`))return;
+   try{const result=await saveFoodChange('Removed '+batch.name+' meal prep',[batch,...portions].map(item=>({item,remove:true})));if(result&&sameScope(scope))toast('Meal prep removed.'+(result.pending?' Waiting to sync.':''));}
+   catch(error){if(sameScope(scope))toast(error.message);}
+   return;
+  }
   const button=event.target.closest('[data-count-leftovers],[data-plan-leftovers],[data-remove-leftovers]');
   if(!button)return;
   const {countLeftovers,planLeftovers,removeLeftovers}=button.dataset;
