@@ -225,3 +225,45 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 /* Recipe picture: upload, paste or drop a photo, or find one by title. */
 .recipe-picture-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 #recipePictures.drop-target{outline:2px dashed var(--brand);outline-offset:4px;border-radius:12px}
+
+/* Motion: short, quiet and purposeful. Things fade and settle into place as they appear,
+   and controls respond to touch. Animations end with no transform left behind (fill-mode
+   backwards), so they never affect layout, sticky headers or fixed menus. Everything here
+   is switched off when the system asks for reduced motion (see warm.css). */
+:root{--ease-out:cubic-bezier(.2,.8,.2,1);--motion-fast:.14s;--motion-base:.22s;--motion-slow:.34s}
+@keyframes hearth-enter{from{opacity:0;transform:translateY(6px)}}
+@keyframes hearth-fade{from{opacity:0}}
+@keyframes hearth-dialog{from{opacity:0;transform:translateY(10px) scale(.985)}}
+@keyframes hearth-toast{from{opacity:0;transform:translate(-50%,8px)}}
+
+/* Pages and sections settle in when they are opened. */
+#calendarWorkspace:not(.hidden),#workoutWorkspace:not(.hidden),#mediaWorkspace:not(.hidden),
+#homeWorkspace .home-grid>:not(.hidden),#homeWorkspace .home-heading,
+#dashboard:not(.hidden),#tasksPanel:not(.hidden){animation:hearth-enter var(--motion-slow) var(--ease-out) backwards}
+#homeWorkspace .home-grid>:nth-child(2){animation-delay:40ms}
+#homeWorkspace .home-grid>:nth-child(3){animation-delay:80ms}
+#homeWorkspace .home-grid>:nth-child(n+4){animation-delay:120ms}
+
+/* Dialogs rise gently over a fading backdrop; closing stays instant. */
+dialog[open]{animation:hearth-dialog var(--motion-base) var(--ease-out) backwards}
+dialog[open]::backdrop{animation:hearth-fade var(--motion-base) ease-out backwards}
+#toast:not(.hidden),#undoBar:not(.hidden){animation:hearth-toast var(--motion-base) var(--ease-out) backwards}
+
+/* Disclosures and menus fade their contents in. */
+details[open]>:not(summary){animation:hearth-fade var(--motion-base) ease-out backwards}
+details>summary::marker,details>summary::-webkit-details-marker{transition:transform var(--motion-fast) var(--ease-out)}
+
+/* Controls respond smoothly to hover, focus and press. */
+button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.list-row{transition:background-color var(--motion-fast) ease-out,border-color var(--motion-fast) ease-out,color var(--motion-fast) ease-out,box-shadow var(--motion-fast) ease-out,opacity var(--motion-fast) ease-out,transform var(--motion-fast) var(--ease-out)}
+:is(button,.button):not(:disabled):not(.timed-event):active{transform:scale(.97)}
+/* Calendar events follow the pointer exactly while dragged or resized. */
+.timed-event{transition-property:background-color,border-color,color,box-shadow}
+:is(.event-chip,.cal-task,.recipe-button):active{transform:scale(.99)}
+
+/* Cards you can open lift slightly under the pointer. */
+@media(hover:hover){
+ .recipe-button{transition:transform var(--motion-base) var(--ease-out),box-shadow var(--motion-base) var(--ease-out)}
+ .recipe-button:hover{transform:translateY(-2px);box-shadow:0 10px 28px #1d241f1f}
+ .recipe-button img{transition:transform .5s var(--ease-out)}
+ .recipe-button:hover img{transform:scale(1.03)}
+}
