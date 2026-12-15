@@ -1,7 +1,7 @@
 // Today page: one timeline of events and meals, a to-do list, and summary cards.
 import {dateKey,parseDay,addDays,escapeHTML as esc,occursOn,friendlyDay} from './calendar-model.js';
 import {workoutFocusNames} from './workout-board.js';
-import {macroCalories,dayCalories,dayMacros} from './nutrition.js';
+import {macroNames,macroCalories,dayCalories,dayMacros} from './nutrition.js';
 import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
 import {recipeFor,useSoon,quantity} from './household-model.js';
 
