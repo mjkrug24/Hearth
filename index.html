@@ -42,9 +42,9 @@
     </div>
   </section>
   <section id="workoutWorkspace" class="hidden" aria-labelledby="workoutHeading">
-    <div class="workout-heading"><div><h1 id="workoutHeading">Workouts</h1></div><button type="button" class="primary" id="workoutLogToday">Log a workout</button></div>
+    <div class="workout-heading"><div><h1 id="workoutHeading">Workouts</h1></div><button type="button" class="button" id="workoutLogToday">Blank workout</button></div>
     <div class="workout-layout">
-      <article class="card workout-profile-card"><div class="card-heading"><h2>Your setup</h2><span class="muted" id="workoutStorage">Saved on this device</span></div>
+      <article class="card workout-profile-card"><div class="card-heading"><h2>Training setup</h2><span class="muted" id="workoutStorage">Saved on this device</span></div>
         <form id="workoutProfileForm">
           <div class="workout-profile-grid"><label>Strength days per week<select id="workoutDays"><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option></select></label><label>Time per workout<select id="workoutMinutes"><option value="20">20 minutes</option><option value="35">35 minutes</option><option value="50">50 minutes</option></select></label></div>
           <fieldset id="workoutEquipment"><legend>Equipment you can use</legend></fieldset>
@@ -55,8 +55,8 @@
           <button type="submit" class="primary">Save setup</button><p id="workoutProfileStatus" class="muted" role="status"></p>
         </form>
       </article>
-      <article class="card workout-plan-card"><div class="card-heading"><div><h2>Your plan</h2></div><span id="workoutPlanSummary" class="workout-summary-pill"></span></div><div id="workoutPlan" aria-live="polite"></div><p class="muted workout-guidance">Aim for strength work across major muscle groups at least twice a week as your ability allows. Start with manageable effort and progress gradually. Stop an exercise that causes pain and ask a qualified clinician about injury-specific restrictions. <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html" target="_blank" rel="noopener noreferrer">CDC activity guidance</a> · <a href="https://acsm.org/resistance-training-guidelines-update-2026/" target="_blank" rel="noopener noreferrer">ACSM strength guidance</a></p></article>
-      <article class="card workout-history-card"><div class="card-heading"><h2>Recent workouts</h2></div><div id="workoutHistory"></div></article>
+      <section class="workout-plan-card"><span id="workoutPlanSummary" class="sr-only" role="status"></span><div id="workoutPlan"></div><p class="muted workout-guidance">Start with manageable effort. Stop if a movement causes pain and ask a qualified clinician about injury-specific restrictions. <a href="https://www.cdc.gov/physical-activity-basics/guidelines/adults.html" target="_blank" rel="noopener noreferrer">CDC activity guidance</a> · <a href="https://acsm.org/resistance-training-guidelines-update-2026/" target="_blank" rel="noopener noreferrer">ACSM strength guidance</a></p></section>
+      <article class="card workout-history-card"><div class="card-heading"><h2>Progress</h2></div><div id="workoutHistory"></div></article>
     </div>
   </section>
   <section id="mediaWorkspace" class="hidden" aria-labelledby="mediaTitle">

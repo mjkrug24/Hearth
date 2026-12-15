@@ -27,7 +27,7 @@ export const LIMITATIONS = [
   {id:'core', label:'Core or floor work'},
 ];
 
-// Reps and cues are starting points. Users record actual reps and effort for each set.
+// Reps and cues are starting points. Users record the reps and any effort rating for each completed set.
 export const EXERCISES = [
   {id:'chair-squat',name:'Chair squat',pattern:'squat',requires:['bodyweight'],avoid:['knee','hip','ankle'],reps:'8–12',cue:'Sit back toward a chair and stand with control.'},
   {id:'band-squat',name:'Band squat',pattern:'squat',requires:['bands'],avoid:['knee','hip','ankle'],reps:'8–12',cue:'Keep the movement within a comfortable range.'},
@@ -100,17 +100,55 @@ export function inferredLimitations(notes=''){
 
 export function effectiveLimitations(profile){const p=normalizeProfile(profile);return [...new Set([...p.limitations,...inferredLimitations(p.notes)])];}
 
+const blankEffort=value=>value==null||typeof value==='string'&&!value.trim();
+function setEffort(set){
+ const value=set?.effort;
+ if(typeof value!=='number'&&typeof value!=='string')return null;
+ const effort=Number(value);
+ return Number.isFinite(effort)&&effort>=1&&effort<=10?effort:null;
+}
+
+export function isCompletedWorkoutSet(set){
+ return setEffort(set)!==null||set?.completed===true&&blankEffort(set.effort);
+}
+
+export function averageSetEffort(sets){
+ let count=0,total=0;
+ for(const set of sets){
+  const effort=setEffort(set);
+  if(effort===null)continue;
+  count++;total+=effort;
+ }
+ return count?total/count:null;
+}
+
+function normalizeWorkoutEntry(entry){
+ if(!entry||!Array.isArray(entry.sets))return null;
+ const exercise=getExercise(entry.exerciseId),custom=entry.exerciseId==='custom',name=String(entry.name||'').trim();
+ if(!exercise&&!(custom&&name))return null;
+ const timed=(exercise?.measure||entry.measure)==='seconds';
+ const sets=entry.sets.flatMap(set=>{
+  if(!isCompletedWorkoutSet(set))return [];
+  const reps=Number(set.reps),effort=setEffort(set),load=Number(set.load);
+  if(!Number.isInteger(reps)||reps<1)return [];
+  return [{reps:Math.min(reps,timed?3600:200),...(timed?{unit:'seconds'}:{}),...(effort!==null?{effort}:{}),
+   load:Number.isFinite(load)&&load>=0?Math.min(load,10000):0,...(set.completed===true?{completed:true}:{})}];
+ });
+ if(!sets.length)return null;
+ return {exerciseId:entry.exerciseId,...(custom?{name:name.slice(0,80),pattern:patternIds.has(entry.pattern)?entry.pattern:'core',...(timed?{measure:'seconds'}:{})}:{}),sets};
+}
+
 export function normalizeSessions(value=[],limit=200){
  if(!Array.isArray(value))return [];
  return value.filter(s=>s&&typeof s==='object'&&isDateKey(s.date)&&Array.isArray(s.entries)).map(s=>({
   id:String(s.id||''),date:s.date,recordedAt:String(s.recordedAt||''),
-  entries:s.entries.filter(e=>e&&(getExercise(e.exerciseId)||e.exerciseId==='custom'&&String(e.name||'').trim())&&Array.isArray(e.sets)).map(e=>({exerciseId:e.exerciseId,...(e.exerciseId==='custom'?{name:String(e.name).trim().slice(0,80),pattern:patternIds.has(e.pattern)?e.pattern:'core',...(e.measure==='seconds'?{measure:'seconds'}:{})}:{}),sets:e.sets.filter(set=>set&&Number.isInteger(Number(set.reps))&&Number(set.reps)>0&&Number.isFinite(Number(set.effort))&&Number(set.effort)>=1&&Number(set.effort)<=10).map(set=>({reps:clamp(Number(set.reps),1,(getExercise(e.exerciseId)?.measure||e.measure)==='seconds'?3600:200),...((getExercise(e.exerciseId)?.measure||e.measure)==='seconds'?{unit:'seconds'}:{}),effort:clamp(Number(set.effort),1,10),load:Number.isFinite(Number(set.load))&&Number(set.load)>=0?Math.min(Number(set.load),10000):0}))})).filter(e=>e.sets.length)
+  entries:s.entries.map(normalizeWorkoutEntry).filter(Boolean),
  })).filter(s=>s.entries.length).sort((a,b)=>b.date.localeCompare(a.date)||b.recordedAt.localeCompare(a.recordedAt)).slice(0,limit);
 }
 
 export function eligibleExercises(profile){const p=normalizeProfile(profile),limitations=effectiveLimitations(p);return EXERCISES.filter(e=>!p.excludedExercises.includes(e.id)&&e.requires.every(x=>p.equipment.includes(x))&&!limitations.includes(e.pattern)&&!e.avoid.some(x=>limitations.includes(x)));}
 export function sessionSets(session){return session.entries.flatMap(e=>e.sets.map(set=>({...set,pattern:getExercise(e.exerciseId)?.pattern||e.pattern,exerciseId:e.exerciseId})));}
-export function averageEffort(sessions,after,before){const sets=normalizeSessions(sessions).filter(s=>s.date>=after&&s.date<=before).flatMap(sessionSets);return sets.length?sets.reduce((sum,set)=>sum+set.effort,0)/sets.length:0;}
+export function averageEffort(sessions,after,before){return averageSetEffort(normalizeSessions(sessions).filter(s=>s.date>=after&&s.date<=before).flatMap(sessionSets))??0;}
 
 function setsByExerciseDay(sessions,id){
  const days=new Map();
@@ -128,7 +166,7 @@ export function exerciseHistory(sessions,id){
   count:sets.length,
   reps:Math.max(...sets.map(set=>set.reps)),
   load:Math.max(...sets.map(set=>set.load)),
-  effort:sets.reduce((total,set)=>total+set.effort,0)/sets.length,
+  effort:averageSetEffort(sets),
  }));
 }
 
@@ -139,7 +177,7 @@ function progressionTarget(exercise,sessions,date){
  if(days.length<2||days.some(day=>daysBetween(day.date,date)>28||day.sets.length<2))return null;
  const sets=days.flatMap(day=>day.sets),load=sets[0].load;
  const bodyweight=exercise.requires.every(id=>['bodyweight','bench'].includes(id));
- if((!bodyweight&&load<=0)||!sets.every(set=>set.load===load&&set.effort<=6))return null;
+ if((!bodyweight&&load<=0)||!sets.every(set=>set.load===load&&typeof set.effort==='number'&&set.effort<=6))return null;
  const [min,max]=exercise.reps.match(/\d+/g).map(Number);
  const completed=Math.min(...sets.map(set=>set.reps));
  if(completed<min)return null;
@@ -153,23 +191,27 @@ function progressionTarget(exercise,sessions,date){
 }
 
 function patternStats(sessions,date){
- const stats={};for(const p of ['squat','hinge','push','pull','core'])stats[p]={load:0,last:null,recentEffort:0,recentSets:0};
- for(const s of normalizeSessions(sessions)){
-  const age=daysBetween(s.date,date);if(age<0||age>14)continue;
+ const stats=Object.fromEntries([...patternIds].map(pattern=>[pattern,{load:0,recentEffort:0,recentRatings:0}]));
+ for(const s of sessions){
+  const age=daysBetween(s.date,date);if(age>7)continue;
   for(const set of sessionSets(s)){
    const row=stats[set.pattern];if(!row)continue;
-   if(age<=7)row.load+=(0.5+set.effort/10)*Math.max(0.2,1-age/8);
-   if(age<=3){row.recentEffort+=set.effort;row.recentSets++;}
-   if(!row.last||s.date>row.last)row.last=s.date;
+   const effort=set.effort;
+   row.load+=(0.5+(effort===undefined?0:effort/10))*Math.max(0.2,1-age/8);
+   if(age<=3&&effort!==undefined){row.recentEffort+=effort;row.recentRatings++;}
   }
  }
  return stats;
 }
 
 export function recommendWorkout(profile,sessions,date){
- const p=normalizeProfile(profile),options=eligibleExercises(p),stats=patternStats(sessions,date);
+ const p=normalizeProfile(profile),options=eligibleExercises(p);
  const actual=normalizeSessions(sessions).filter(session=>session.date<=date);
- const previous=new Set(actual.filter(s=>daysBetween(s.date,date)<=3).flatMap(s=>s.entries.map(e=>e.exerciseId)));
+ const stats=patternStats(actual,date),eligibleById=new Map(options.map(exercise=>[exercise.id,exercise])),recentByPattern=new Map();
+ for(const session of actual)for(const entry of session.entries){
+  const exercise=eligibleById.get(entry.exerciseId);
+  if(exercise&&!recentByPattern.has(exercise.pattern))recentByPattern.set(exercise.pattern,exercise);
+ }
  const focusPatterns={full:['squat','hinge','push','pull','core'],upper:['push','pull','core'],lower:['squat','hinge','core'],core:['core']}[p.focus];
  const patterns=[...new Set(options.map(x=>x.pattern))].filter(pattern=>focusPatterns.includes(pattern));
  const rotation=dayNumber(date)%5;
@@ -177,17 +219,16 @@ export function recommendWorkout(profile,sessions,date){
  const count=p.minutes===20?3:p.minutes===35?4:5;
  const chosen=patterns.slice(0,count).map(pattern=>{
   const list=options.filter(x=>x.pattern===pattern);
-  // Favor selected equipment, then avoid repeating yesterday's exact movement.
-  list.sort((a,b)=>Number(b.id===p.preferredExercises[pattern])-Number(a.id===p.preferredExercises[pattern])||Number(previous.has(a.id))-Number(previous.has(b.id))||Number(b.requires.some(x=>x!=='bodyweight'))-Number(a.requires.some(x=>x!=='bodyweight'))||EXERCISES.indexOf(a)-EXERCISES.indexOf(b));
-  const exercise=list[0],recent=stats[pattern],recentAverage=recent.recentSets?recent.recentEffort/recent.recentSets:0;
+  const exercise=list.find(item=>item.id===p.preferredExercises[pattern])||recentByPattern.get(pattern)||list.find(item=>item.requires.some(id=>id!=='bodyweight'))||list[0];
+  const recent=stats[pattern],recentAverage=recent.recentRatings?recent.recentEffort/recent.recentRatings:0;
   const progression=recentAverage<8.5?progressionTarget(exercise,actual,date):null;
   if(progression){
    const sideSuffix=exercise.reps.includes('/ side')?' / side':'';
    const weightLabel=progression.load?` at ${progression.load} lb`:'';
    return {exercise,sets:2,reps:`${progression.reps}${sideSuffix}${weightLabel}`,targetEffort:'6–7',reason:progression.reason,progression};
   }
-  const sets=recentAverage>=8.5?1:recentAverage&&recentAverage<=6?p.minutes===20?2:3:p.minutes===50?3:2;
-  return {exercise,sets,reps:exercise.reps,targetEffort:recentAverage>=8.5?'5–6':recentAverage&&recentAverage<=6?'6–7':'6–7',reason:recentAverage>=8.5?'Lighter volume after hard sets':recentAverage&&recentAverage<=6?'One extra set after easier effort':''};
+  const baseSets=p.minutes===50?3:2,sets=recentAverage>=8.5?1:recentAverage&&recentAverage<=6&&p.minutes===35?3:baseSets;
+  return {exercise,sets,reps:exercise.reps,targetEffort:recentAverage>=8.5?'5–6':'6–7',reason:sets<baseSets?'Lighter volume after hard sets':sets>baseSets?'One extra set after easier effort':''};
  });
  const lastAverage=averageEffort(sessions,addDay(date,-3),date);
  return {date,exercises:chosen,light:lastAverage>=8.5,missing:focusPatterns.filter(pattern=>!patterns.includes(pattern))};
@@ -225,7 +266,7 @@ export function recommendSchedule(profile,sessions,startDate){
  return days;
 }
 
-// Prefills are suggestions. Only sets with an entered effort become completed sets.
+// Prefills contain targets, and never carry forward completion or effort.
 export function plannedSets(exerciseId,count,sessions,date,templateSets=null,{name='',measure='reps',progression=null}={}){
  const exercise=getExercise(exerciseId),timed=(exercise?.measure||measure)==='seconds';
  const id=exerciseKey({exerciseId,name,measure});

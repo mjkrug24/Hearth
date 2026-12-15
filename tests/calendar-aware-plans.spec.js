@@ -100,7 +100,7 @@ test('Shorten today fits a smaller calendar gap and logs only rated sets from th
  await expect(page.locator('#eventTime')).toHaveValue('15:00');
  await expect(page.locator('#eventEnd')).toHaveValue('15:20');
  await page.keyboard.press('Escape');
- await next.getByRole('button',{name:'Log this workout'}).click();
+ await next.getByRole('button',{name:'Start workout'}).click();
  await expect(page.locator('#workoutDialogTitle')).toHaveText('Log short workout');
  await expect(page.locator('#workoutSessionExercises [data-workout-entry]')).toHaveCount(3);
  await expect(page.locator('#workoutSessionExercises .workout-effort').first()).toHaveValue('');

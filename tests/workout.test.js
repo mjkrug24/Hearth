@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eligibleExercises,normalizeSessions,recommendSchedule,recommendWorkout,recommendShortWorkout,plannedSets} from '../workout-model.js';
+import {averageEffort,eligibleExercises,exerciseHistory,isCompletedWorkoutSet,normalizeSessions,recommendSchedule,recommendWorkout,recommendShortWorkout,plannedSets} from '../workout-model.js';
 
 const session=(date,effort,exerciseId='chair-squat')=>({id:`${date}-${effort}`,date,entries:[{exerciseId,sets:[{reps:10,effort,load:0}]}]});
 
@@ -51,6 +51,38 @@ test('future logs do not count as completed or change the current schedule',()=>
 test('invalid dates and empty sets are ignored, and timed holds retain seconds',()=>{
  const invalid=session('2026-02-30',7),timed=session('2026-12-02',7,'side-plank');timed.entries[0].sets=[null,{reps:240,effort:7,load:0}];
  const result=normalizeSessions([invalid,timed]);assert.equal(result.length,1);assert.deepEqual(result[0].entries[0].sets,[{reps:240,unit:'seconds',effort:7,load:0}]);
+});
+
+test('explicitly completed unrated sets survive normalization while unmarked prefills do not',()=>{
+ const workout=session('2026-12-02',7,'side-plank');
+ workout.entries[0].sets=[{reps:20,load:0,effort:''},{reps:35,load:0,completed:true,effort:null},
+  {reps:30,load:0,effort:7},{reps:15,load:0,completed:true,effort:'12'},{reps:0,load:0,completed:true}];
+ const normalized=normalizeSessions([workout]);
+ assert.deepEqual(normalized[0].entries[0].sets,[{reps:35,unit:'seconds',load:0,completed:true},{reps:30,unit:'seconds',effort:7,load:0}]);
+ assert.deepEqual(normalizeSessions(normalized),normalized);
+ assert.equal(isCompletedWorkoutSet({effort:'7'}),true);
+ assert.equal(isCompletedWorkoutSet({completed:true,effort:''}),true);
+ assert.equal(isCompletedWorkoutSet({completed:true,effort:0}),false);
+ assert.equal(isCompletedWorkoutSet({effort:''}),false);
+});
+
+test('unrated completed sets count toward training and volume without changing effort averages',()=>{
+ const unrated=session('2026-12-02',7),firstSet=unrated.entries[0].sets[0];
+ unrated.entries[0].sets=[{reps:11,load:15,completed:true},{reps:12,load:20,completed:true}];
+ const profile={days:3,focus:'lower',minutes:35};
+ const next=sessions=>recommendSchedule(profile,sessions,'2026-12-03').find(day=>day.type==='planned')?.date;
+ const workout=sessions=>recommendWorkout(profile,sessions,'2026-12-03').exercises.find(item=>item.exercise.pattern==='squat');
+ assert.equal(recommendSchedule(profile,[unrated],unrated.date)[0].type,'done');
+ assert.equal(next([unrated]),'2026-12-04');
+ assert.equal(workout([unrated]).sets,2);
+ assert.deepEqual(exerciseHistory(normalizeSessions([unrated]),'chair-squat'),[{date:unrated.date,count:2,reps:12,load:20,effort:null}]);
+
+ const hard={...unrated,entries:[{...unrated.entries[0],sets:[...unrated.entries[0].sets,{...firstSet,effort:9}]}]};
+ assert.equal(averageEffort([hard],unrated.date,unrated.date),9);
+ assert.equal(next([hard]),'2026-12-05');
+ assert.equal(workout([hard]).sets,1);
+ assert.deepEqual(exerciseHistory(normalizeSessions([hard]),'chair-squat'),[{date:unrated.date,count:3,reps:12,load:20,effort:9}]);
+ assert.deepEqual(plannedSets('chair-squat',1,[unrated],'2026-12-03'),[{reps:11,load:15,effort:''}]);
 });
 
 test('workout focus and preferred alternatives retain equipment and injury filtering',()=>{
@@ -111,10 +143,26 @@ test('generated targets progress after two comparable workout days with manageab
  assert.equal(weightTarget.load,27.5);
  assert.equal(target(previous,logged('2026-12-01',10,27.5)).progression,undefined);
  assert.equal(target(previous,logged('2026-12-01',10,25,9)).progression,undefined);
+ const incomplete=logged('2026-12-01',10,25);incomplete.entries[0].sets[1]={reps:10,load:25,completed:true};
+ assert.equal(target(previous,incomplete).progression,undefined);
  assert.equal(target(latest,latest).progression,undefined);
  assert.equal(target(logged('2026-11-26',12,0),logged('2026-12-01',12,0)).progression,undefined);
  assert.deepEqual(plannedSets(exerciseId,1,[previous,latest],day,null,{progression:repTarget}),[{reps:11,load:25,effort:''}]);
  assert.deepEqual(plannedSets(exerciseId,1,[previous,latest],day,[{reps:8,load:20}],{progression:repTarget}),[{reps:8,load:20,effort:''}]);
+});
+
+test('recommendations repeat the latest eligible movement and retain comparable progress',()=>{
+ const profile={equipment:['dumbbells','bench'],focus:'upper'};
+ const latest='dumbbell-shoulder-press',alternate='dumbbell-floor-press';
+ const sessions=[session('2026-12-01',6,alternate),...
+  ['2026-12-02','2026-12-04'].map(date=>({id:date,date,entries:[{exerciseId:latest,sets:[{reps:10,effort:6,load:20},{reps:10,effort:6,load:20}]}]}))];
+ const push=overrides=>recommendWorkout({...profile,...overrides},sessions,'2026-12-05').exercises.find(item=>item.exercise.pattern==='push');
+ assert.equal(push().exercise.id,latest);
+ assert.equal(push().progression.reps,11);
+ assert.equal(push({preferredExercises:{push:'bench-pushup'}}).exercise.id,'bench-pushup');
+ assert.equal(push({limitations:['overhead']}).exercise.id,alternate);
+ assert.equal(push({excludedExercises:[latest]}).exercise.id,alternate);
+ assert.equal(push({equipment:[]}).exercise.id,'wall-pushup');
 });
 
 test('an exact exercise exclusion takes priority over a saved preference',()=>{

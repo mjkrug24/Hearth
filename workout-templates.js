@@ -13,13 +13,15 @@ const initialSet=exercise=>({reps:Number(exercise?.reps?.match(/^\d+/)?.[0])||10
 export function installWorkoutTemplates({workspace,getData,saveData,startWorkout,toast}){
  const panel=document.createElement('section');
  panel.id='workoutLibraryPanel';panel.className='card workout-library-card hidden';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','workoutLibraryTab');
- panel.innerHTML='<div class="card-heading"><div><h2>My workouts</h2><p class="muted">Save a routine, then log what you complete.</p></div><button type="button" id="workoutTemplateAdd" class="primary">Create workout</button></div><div id="workoutTemplateList"></div>';
+ panel.innerHTML='<div class="card-heading"><h2>Saved routines</h2><button type="button" id="workoutTemplateAdd" class="primary">Create routine</button></div><label class="workout-routine-search hidden">Search routines<input id="workoutRoutineSearch" type="search"></label><div id="workoutTemplateList"></div>';
  (workspace.querySelector('.workout-layout')||workspace).append(panel);
  const dialog=document.createElement('dialog');dialog.id='workoutTemplateDialog';dialog.className='workout-dialog workout-template-dialog';dialog.setAttribute('aria-labelledby','workoutTemplateTitle');
  dialog.innerHTML='<form id="workoutTemplateForm"><div class="dialog-heading"><h2 id="workoutTemplateTitle">Create workout</h2><button type="button" class="icon" data-template-close aria-label="Close workout editor">&times;</button></div><label class="workout-notes-label">Workout name<input id="workoutTemplateName" maxlength="80" required autocomplete="off" placeholder="e.g. Upper body at home"></label><details class="workout-template-notes"><summary>Notes</summary><label class="workout-notes-label">Workout notes<textarea id="workoutTemplateNotes" maxlength="1000" rows="2" placeholder="Warm-up, rest periods, or reminders"></textarea></label></details><p class="muted">Set your planned reps or seconds and weight in pounds. Actual effort is entered when you log the workout.</p><div id="workoutTemplateEntries"></div><div class="workout-add-row"><select id="workoutTemplateExercise" aria-label="Exercise to add to workout"></select><button type="button" class="button" id="workoutTemplateAddExercise">Add exercise</button></div><details class="workout-custom"><summary>Add your own movement</summary><div class="workout-custom-fields"><label>Movement name<input id="workoutTemplateCustomName" maxlength="80" placeholder="e.g. Calf raise"></label><label>Movement type<select id="workoutTemplateCustomPattern">'+Object.entries(patterns).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')+'</select></label><label>Measure<select id="workoutTemplateCustomMeasure"><option value="reps">Reps</option><option value="seconds">Seconds</option></select></label><button type="button" class="button" id="workoutTemplateAddCustom">Add movement</button></div><p class="muted">Custom movements are your choices. Review them against your equipment and limitations; the app can only filter their selected movement type.</p></details><p id="workoutTemplateError" class="error" role="alert"></p><div class="dialog-actions"><button type="button" class="button" data-template-close>Cancel</button><button type="submit" class="primary">Save workout</button></div></form>';
  document.body.append(dialog);
  const $=selector=>dialog.querySelector(selector),list=panel.querySelector('#workoutTemplateList');
+ const search=panel.querySelector('#workoutRoutineSearch');
  let editingId=null,editingOriginal=null,draft=[],returnFocus=null,revision=0;
+ let listMarkup=null;
  const restoreFocus=()=>{
   if(!returnFocus)return;
   const card=returnFocus.id?panel.querySelector('[data-template-id="'+CSS.escape(returnFocus.id)+'"]'):null;
@@ -33,12 +35,30 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
 
  function render(){
   const data=getData(),templates=normalizeTemplates(data.templates);
-  list.innerHTML=templates.length?templates.map(template=>{
+  const query=search.value.trim().toLowerCase();
+  search.closest('label').classList.toggle('hidden',!templates.length);
+  const filtered=templates.filter(template=>[template.name,...template.entries.map(entryName)].some(value=>value.toLowerCase().includes(query)));
+  const markup=filtered.length?filtered.map(template=>{
    const issues=templateIssues(template,data.profile),count=template.entries.reduce((sum,entry)=>sum+entry.sets.length,0),summary=template.entries.map(entry=>entryName(entry)).join(' \u00b7 ');
    return '<article class="workout-template-card" data-template-id="'+esc(template.id)+'"><div><h3>'+esc(template.name)+'</h3><p class="muted">'+template.entries.length+' movements \u00b7 '+count+' sets</p><p class="workout-template-summary">'+esc(summary)+'</p>'+(template.notes?'<p class="muted workout-template-note">'+esc(template.notes)+'</p>':'')+'</div>'+(issues.length?'<p class="workout-alert">'+esc(issues[0])+(issues.length>1?' '+(issues.length-1)+' more movement'+(issues.length>2?'s':'')+' need review.':'')+'</p>':'')+'<div class="workout-template-actions"><button type="button" class="primary" data-template-action="start" '+(issues.length?'disabled':'')+'>Start workout</button><details class="meal-menu"><summary aria-label="More actions for '+esc(template.name)+'">More</summary><div><button type="button" data-template-action="edit">Edit workout</button><button type="button" data-template-action="duplicate">Duplicate</button><button type="button" data-template-action="delete">Delete</button></div></details></div></article>';
-  }).join(''):'<p class="muted workout-empty-draft">Your saved workouts will appear here. Build a routine with the exercises, sets, reps, and weights you want.</p>';
-  // An open editor is deliberately untouched during synchronization refreshes.
+  }).join(''):templates.length?'<p class="muted">No matching routines.</p>':'<p class="muted">Create a routine or save one from a workout in Progress.</p>';
+  if(markup===listMarkup)return;
+  const active=list.contains(document.activeElement)?document.activeElement:null;
+  const cardId=active?.closest('[data-template-id]')?.dataset.templateId;
+  const openCards=new Set([...list.querySelectorAll('details[open]')].map(details=>details.closest('[data-template-id]').dataset.templateId));
+  list.innerHTML=markup;listMarkup=markup;
+  for(const card of list.children){
+   const menu=card.querySelector('.meal-menu');
+   if(menu&&openCards.has(card.dataset.templateId))menu.open=true;
+  }
+  if(active){
+   const card=[...list.children].find(row=>row.dataset.templateId===cardId);
+   const action=active.dataset.templateAction;
+   const target=action?card?.querySelector(`[data-template-action="${CSS.escape(action)}"]`):card?.querySelector('summary');
+   (target?.checkVisibility()&&!target.disabled?target:search.checkVisibility()?search:panel.querySelector('#workoutTemplateAdd')).focus({preventScroll:true});
+  }
  }
+ search.oninput=render;
  function readDraft(){
   for(const node of $('#workoutTemplateEntries').querySelectorAll('[data-template-entry]')){
    const entry=draft[Number(node.dataset.templateEntry)];if(!entry)continue;
@@ -60,12 +80,16 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
  function open(template=null){
   const active=document.activeElement;returnFocus={element:active,id:active?.closest('[data-template-id]')?.dataset.templateId,action:active?.dataset.templateAction};
   editingId=template?.id||null;editingOriginal=template;draft=clone(template?.entries||[]);revision++;
-  $('#workoutTemplateTitle').textContent=template?'Edit workout':'Create workout';$('#workoutTemplateName').value=template?.name||'';$('#workoutTemplateNotes').value=template?.notes||'';$('.workout-template-notes').open=!!template?.notes;
+  $('#workoutTemplateTitle').textContent=editingId?'Edit routine':'Create routine';$('#workoutTemplateName').value=template?.name||'';$('#workoutTemplateNotes').value=template?.notes||'';$('.workout-template-notes').open=!!template?.notes;
   $('#workoutTemplateError').textContent='';$('#workoutTemplateCustomName').value='';$('#workoutTemplateCustomPattern').value='squat';$('#workoutTemplateCustomMeasure').value='reps';$('.workout-custom').open=false;
   $('#workoutTemplateExercise').innerHTML='<option value="">Choose an exercise...</option>'+eligibleExercises(getData().profile).map(exercise=>'<option value="'+exercise.id+'">'+esc(exercise.name)+'</option>').join('');
   renderEntries();dialog.showModal();$('#workoutTemplateName').focus();
  }
- panel.querySelector('#workoutTemplateAdd').onclick=()=>{if(normalizeTemplates(getData().templates).length>=TEMPLATE_LIMITS.workouts){toast('Your library can hold 100 workouts. Delete one before adding another.');return;}open();};
+ function create(defaults){
+  if(getData().templates.length>=TEMPLATE_LIMITS.workouts){toast('Your library can hold 100 routines. Delete one before adding another.');return;}
+  open(defaults);
+ }
+ panel.querySelector('#workoutTemplateAdd').onclick=()=>create();
  function start(id){
   const data=getData(),template=data.templates.find(item=>item.id===id);
   if(!template)throw Error('This saved workout is no longer available.');
@@ -125,6 +149,6 @@ export function installWorkoutTemplates({workspace,getData,saveData,startWorkout
   const token=revision,submit=event.submitter;submit?.setAttribute('disabled','');
   try{await saveData({...data,templates});if(token!==revision)return;dialog.close();render();toast('Workout saved.');}catch(caught){if(token===revision)error.textContent=caught.message||'Could not save this workout.';}finally{submit?.removeAttribute('disabled');}
  };
- function reset(){revision++;returnFocus=null;if(dialog.open)dialog.close();draft=[];editingId=null;$('#workoutTemplateForm').reset();$('#workoutTemplateEntries').innerHTML='';$('#workoutTemplateError').textContent='';}
- return {render,reset,start};
+ function reset(){revision++;returnFocus=null;if(dialog.open)dialog.close();draft=[];editingId=null;search.value='';listMarkup=null;list.replaceChildren();$('#workoutTemplateForm').reset();$('#workoutTemplateEntries').innerHTML='';$('#workoutTemplateError').textContent='';}
+ return {render,reset,start,create};
 }

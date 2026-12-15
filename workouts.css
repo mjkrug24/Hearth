@@ -65,11 +65,52 @@
 .workout-guidance-details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted)}
 .workout-guidance-details summary{cursor:pointer;min-height:28px;line-height:28px}
 .workout-guidance-details .workout-guidance{margin:4px 0 0!important;border:0;padding:0}
-.workout-history-row{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding:14px 0}
-.workout-history-row:last-child{border:0}
-.workout-history-row>div{min-width:0}
-.workout-history-row strong,.workout-history-row small{display:block}
-.workout-history-row small{font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.workout-progress-overview{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr);gap:14px;align-items:start}
+.workout-progress-overview:has(.workout-progress-exercise.hidden){grid-template-columns:minmax(0,480px)}
+.workout-progress-overview section{min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.workout-progress-overview h3,.workout-history-header h3{font-size:17px;line-height:1.35;margin:0}
+.workout-frequency-total{display:flex;align-items:baseline;gap:8px;margin:5px 0 12px;color:var(--muted);font-size:13px}
+.workout-frequency-total strong{font-size:27px;letter-spacing:-.03em;color:var(--text);font-variant-numeric:tabular-nums}
+.workout-frequency-chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0;margin:0;list-style:none;text-align:center}
+.workout-frequency-chart li{display:grid;gap:5px;justify-items:center;font-variant-numeric:tabular-nums}
+.workout-frequency-value{font-size:12px;font-weight:650;color:var(--text)}
+.workout-frequency-track{display:flex;align-items:end;width:min(100%,40px);height:68px;background:var(--soft);border-radius:7px;overflow:hidden}
+.workout-frequency-bar{width:100%;height:var(--chart-fill);background:var(--accent);border-radius:7px 7px 0 0}
+.workout-frequency-chart time{font-size:11px;line-height:1.2;white-space:nowrap;color:var(--muted)}
+.workout-progress-exercise-heading{display:flex;align-items:start;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.workout-progress-exercise-heading label,.workout-history-filters label{display:grid;gap:4px;min-width:0;font-size:12px;color:var(--muted)}
+.workout-progress-exercise-heading select,.workout-history-filters :is(input,select){width:100%;min-width:0}
+.workout-progress-exercise-heading label{flex:0 1 220px}
+.workout-progress-highlights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.workout-progress-highlights>div{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px;min-width:0}
+.workout-progress-highlights dt,.workout-progress-highlights time{display:block;font-size:12px;line-height:1.3;color:var(--muted)}
+.workout-progress-highlights dd{font-size:clamp(13px,1.6vw,17px);font-weight:700;margin:5px 0;overflow-wrap:anywhere}
+.workout-progress-exercise .workout-trends{margin:0;border:0;padding:0;background:transparent}
+.workout-progress-exercise .workout-trends summary{min-height:44px;display:flex;align-items:center;gap:6px;font-size:13px}
+.workout-progress-exercise .workout-trends summary::before,.workout-history-session>summary::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);flex-shrink:0;color:var(--muted)}
+.workout-progress-exercise .workout-trends[open]>summary::before,.workout-history-session[open]>summary::after{transform:rotate(45deg)}
+.workout-progress-exercise #workoutTrendTable>p{margin:2px 0;font-size:13px}
+.workout-history-header{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:22px 0 12px}
+.workout-history-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,140px);gap:8px;width:min(100%,395px)}
+#workoutHistory{display:grid;gap:9px;min-width:0}
+#workoutHistory>button{justify-self:start;margin-top:4px}
+.workout-history-session{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.workout-history-session>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 8px;align-items:center;gap:10px;padding:10px 13px;min-height:58px;cursor:pointer}
+.workout-history-summary{min-width:0;overflow-wrap:anywhere}
+.workout-history-summary small,.workout-history-count{display:block;font-size:12px;color:var(--muted)}
+.workout-history-sets{list-style:none;padding:0 13px;margin:0;display:grid;gap:8px}
+.workout-history-sets li{border-top:1px solid var(--line);padding:8px 0 0;font-size:13px;overflow-wrap:anywhere}
+.workout-history-sets li>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.workout-history-sets li>div>span{display:flex;align-items:baseline;gap:5px;border:1px solid var(--line);padding:4px 6px;border-radius:8px;background:var(--bg)}
+.workout-history-sets li small{font-size:11px;color:var(--muted)}
+.workout-history-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:12px 13px}
+@media(max-width:720px){
+ .workout-progress-overview{grid-template-columns:1fr}
+ .workout-progress-overview section{padding:12px}
+ .workout-history-header{align-items:start;flex-direction:column}
+ .workout-progress-exercise-heading label{flex:1 1 100%}
+ .workout-progress-highlights>div{padding:8px 6px}
+}
 .workout-dialog{width:min(820px,calc(100% - 24px))}
 .workout-previous{font-size:12px;line-height:1.6;padding:10px 12px;background:var(--selected);border-radius:8px;color:var(--muted);overflow-wrap:anywhere}
 .workout-dialog .dialog-heading{align-items:start}
@@ -110,6 +151,68 @@
 #workoutExcludedTitle{font-size:15px;margin:0 0 6px}
 #workoutExcludedList>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 #workoutExcludedList button{flex-shrink:0}
+
+#workoutWorkspace :is(.workout-heading,.workout-toolbar,.workout-layout,.workout-resume){max-width:1180px}
+#workoutWorkspace .workout-heading{margin-bottom:14px;align-items:center}
+#workoutWorkspace .workout-toolbar .section-tabs{min-width:0}
+#workoutPlan{grid-template-columns:minmax(0,1.65fr) minmax(285px,1fr);gap:16px}
+.workout-board-side{display:grid;min-width:0;gap:16px}
+#workoutPlan .workout-next{padding:0;overflow:hidden;border-color:var(--line);background:var(--bg)}
+.workout-session-banner{padding:clamp(18px,3.5vw,32px);background:linear-gradient(135deg,var(--selected),var(--bg) 105%);border-bottom:1px solid var(--line)}
+.workout-session-title p{font-size:13px;font-weight:650;margin:0 0 6px;color:var(--muted)}
+.workout-session-title h2{font-size:clamp(26px,3.2vw,43px);line-height:1.12;margin:0;letter-spacing:-.7px}
+.workout-session-stats{display:grid;grid-template-columns:1.35fr 1fr .75fr;gap:10px;margin:20px 0}
+.workout-session-stats>div{border-left:1px solid var(--line);padding-left:12px;min-width:0}
+.workout-session-stats>div:first-child{padding-left:0;border-left:0}
+.workout-session-stats dt{font-size:12px;color:var(--muted);margin-bottom:4px}
+.workout-session-stats dd{margin:0;font-size:clamp(14px,2vw,18px);font-weight:700;font-variant-numeric:tabular-nums}
+.workout-start-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.workout-start-actions :is(.primary,.button){font-size:13px;min-height:44px;width:auto}
+.workout-start-actions .primary{padding-inline:20px}
+.workout-start-actions [aria-disabled=true]{opacity:.72;cursor:wait}
+.workout-session-adjust{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-top:14px}
+.workout-once-focus{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--muted)}
+.workout-once-focus select{width:auto;min-height:44px;color:var(--text);background:var(--bg)}
+.workout-session-preview{padding:16px clamp(17px,3vw,26px)}
+.workout-session-preview h3,.workout-week h3{font:700 15px/1.3 system-ui,sans-serif;margin:0}
+#workoutPlan .workout-movements{margin:9px 0 0}
+#workoutPlan .workout-movements li{padding:12px 0;overflow-wrap:anywhere}
+.workout-movement-name strong{font-size:14px}
+.workout-movement-name .workout-movement-reason{color:var(--accent)}
+.workout-movement-actions{display:flex;flex-wrap:wrap;gap:2px 18px}
+.workout-movement-actions details{margin:0}
+.workout-movement-actions details[open]{flex-basis:100%;border:1px solid var(--line);padding:0 12px 10px;background:var(--surface);border-radius:10px;margin-top:5px}
+.workout-movement-actions summary{min-height:36px}
+#workoutPlan :is(.workout-week,.workout-quick-starts){padding:16px;min-width:0;background:var(--bg)}
+#workoutPlan :is(.workout-week,.workout-quick-starts) h2{font-size:20px;margin:0}
+.workout-date-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
+.workout-date{display:grid;gap:3px;place-items:center;padding:6px 0;min-height:52px;min-width:0;background:transparent;border:1px solid transparent;border-radius:10px;color:var(--text)}
+.workout-date span{font-size:10px;color:var(--muted)}
+.workout-date strong{font-size:15px}
+.workout-date[aria-pressed=true]{background:var(--selected);border-color:var(--accent)}
+.workout-date i{width:5px;height:5px;border-radius:50%}
+.workout-date[data-training-state=planned] i{border:1px solid var(--accent)}
+.workout-date[data-training-state=done] i{background:var(--accent)}
+#workoutPlan .workout-selected-day{padding:12px;border-color:var(--line);background:var(--surface)}
+.workout-selected-day .workout-start-actions{margin-top:8px}
+.workout-schedule-log{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.workout-week-target{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:8px;font-size:12px;margin-top:12px;color:var(--muted)}
+.workout-week-target strong{text-align:right;color:var(--text)}
+.workout-week-target progress{grid-column:1/-1;width:100%;height:8px;accent-color:var(--accent)}
+.workout-card-title{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.workout-quick-item{display:grid;gap:4px;text-align:left;width:100%;padding:12px 0;min-height:44px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:var(--text);overflow-wrap:anywhere}
+.workout-quick-item:hover strong{text-decoration:underline;text-underline-offset:3px}
+.workout-quick-item small{color:var(--muted)}
+.workout-routine-search{display:grid;gap:5px;font-size:13px;max-width:350px;margin:0 0 16px}
+.workout-routine-search input{min-height:44px;width:100%}
+@media(max-width:820px){#workoutWorkspace #workoutPlan{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){
+ .workout-toolbar .section-tabs{flex:1 1 auto;min-width:0}
+ .workout-toolbar .section-tabs button{padding-inline:10px}
+ .workout-session-banner .workout-start-actions>*{flex:1 1 auto}
+ .workout-session-adjust{justify-content:flex-start}
+}
+
 @media(max-width:1100px){.workout-layout{grid-template-columns:1fr}.workout-history-card{grid-column:auto}}
 @media(max-width:700px){#workoutWorkspace{padding:20px 16px 28px}.workout-heading{align-items:start;margin-bottom:16px;gap:10px}.workout-heading h1{font-size:28px}.workout-heading p{font-size:12px;line-height:1.4}.workout-heading .primary{font-size:12px;flex-shrink:0;padding:10px 12px}.workout-heading #workoutStorage{font-size:10px}.workout-toolbar{gap:8px;margin-bottom:14px}.workout-layout{gap:14px}.workout-plan-card,.workout-history-card{padding:16px}.workout-plan-card>.card-heading{flex-wrap:wrap;gap:0;margin-bottom:14px}.workout-plan-card .card-heading p{margin-bottom:8px}.workout-profile-grid{grid-template-columns:1fr 1fr}#workoutPlan{grid-template-columns:1fr}.workout-filter-note,.workout-alert{grid-column:auto}.workout-summary-pill{white-space:normal;padding:6px 9px}.workout-profile-card fieldset{grid-template-columns:1fr 1fr}.workout-dialog{padding:20px}.workout-set{grid-template-columns:44px minmax(65px,1fr) minmax(105px,1.3fr) 36px;gap:5px}.workout-set label:has(.workout-load){grid-column:2/4;grid-row:2}.workout-set label:has(.workout-load) input{max-width:180px}.workout-set .icon{grid-column:4;grid-row:1}.workout-custom-fields{grid-template-columns:1fr}.workout-add-row{flex-wrap:wrap}.workout-add-row select,.workout-add-row button{width:100%}}
 
@@ -123,27 +226,83 @@
 #workoutWorkspace .workout-resume{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;max-width:var(--content-width);margin:0 auto 14px;padding:14px 16px}
 .workout-resume h2{font-size:17px;margin:0 0 3px}
 .workout-resume p,.workout-mode p{font-size:13px;margin:0;overflow-wrap:anywhere}
-.workout-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+/* Workout logger. The header and save controls stay visible while sets scroll. */
+#workoutDialog{--session-inset:clamp(16px,3vw,28px);width:min(860px,calc(100% - 24px));padding:0;scroll-padding-block:112px 84px;background:var(--bg)}
+#workoutSessionForm{margin:0}
+.workout-session-header,.workout-session-footer{position:sticky;z-index:2;padding:12px var(--session-inset);background:var(--bg)}
+.workout-session-header{top:0;border-bottom:1px solid var(--line)}
+.workout-session-footer{bottom:0;border-top:1px solid var(--line)}
+#workoutDialog .dialog-heading,#workoutDialog .dialog-actions{margin:0}
+.workout-session-body{padding:16px var(--session-inset)}
+.workout-session-body>.workout-date-label{margin-bottom:10px}
+.workout-session-body input,.workout-session-body select{min-height:44px}
+.workout-session-body button,.workout-session-footer button{min-height:44px}
+.workout-mode{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
 .workout-mode button{font-size:13px}
-.workout-active-label{display:none}
-.workout-skipped{display:block;color:var(--muted);font-size:10px}
-.workout-focused .dialog-heading{margin-bottom:10px}
-.workout-focused :is(.workout-intro,.workout-effort-help,.workout-date-label,.workout-add-row,.workout-custom,.workout-previous,.workout-progression-note,[data-add-set],[data-remove-set],[data-remove-exercise],.workout-set>span,.workout-set label:has(.workout-effort)){display:none}
-.workout-focused .workout-set{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
-.workout-focused .workout-set label{grid-column:auto;grid-row:auto;margin:0}
-.workout-focused .workout-set label input{max-width:none}
-.workout-focused .workout-active-label{display:block;font-weight:600}
-.workout-focused .workout-set-list{margin:10px 0 0}
-.workout-rate-set{display:flex;align-items:end;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.workout-rate-set fieldset{min-width:0;flex:1 1 290px;margin:0;padding:0;border:0}
+.workout-session-meter{flex:1;min-width:0;color:var(--muted)}
+.workout-session-meter progress{display:block;width:100%;height:5px;margin-top:6px;accent-color:var(--accent)}
+#workoutDialog .workout-rest{margin:0 0 12px;padding:8px 10px;gap:6px;background:var(--surface)}
+.workout-rest-clock{display:flex;gap:8px;align-items:center;margin-right:auto;padding-inline:2px}
+.workout-rest-clock label{color:var(--muted)}
+.workout-rest-clock [role=timer]{font-size:19px;line-height:1}
+#workoutDialog .rest-running{border-color:var(--accent);background:var(--selected)}
+#workoutDialog .workout-rest select{font-size:12px;width:auto;min-width:0;padding-inline:6px}
+#workoutDialog .workout-rest button{font-size:12px;padding-inline:8px}
+#workoutDialog .workout-entry{margin:0 0 12px;background:var(--surface);padding:12px}
+#workoutDialog .workout-entry-head{align-items:center}
+#workoutDialog .workout-entry-head strong{font-size:clamp(17px,3vw,22px);overflow-wrap:anywhere}
+#workoutDialog .workout-entry-head small{margin:0 0 3px}
+#workoutDialog .workout-set-list{display:grid;gap:6px;margin:8px 0}
+#workoutDialog .workout-set{grid-template-columns:48px repeat(3,minmax(64px,1fr)) auto;gap:5px 8px;align-items:end;padding:8px 0;border-top:1px solid var(--line)}
+.workout-set-state{display:block;font-size:10px;color:var(--muted);font-weight:500}
+.workout-set-logged .workout-set-state{color:var(--accent)}
+#workoutDialog .workout-set-previous{grid-column:2/-1;grid-row:2;margin:0;padding:0;font-size:12px;color:var(--muted);line-height:1.4;background:none}
+.workout-set-previous span{font-weight:600;margin-right:6px}
+.workout-set-previous-empty{display:none}
+#workoutDialog .workout-set label{display:grid;grid-row:auto;grid-column:auto;gap:3px;margin:0;font-size:11px;font-weight:600}
+#workoutDialog .workout-set input,#workoutDialog .workout-set select{max-width:none;font-size:15px;font-variant-numeric:tabular-nums}
+.workout-set-tools{display:flex;gap:4px;align-items:center;justify-content:end}
+.workout-set-tools .button{white-space:nowrap;padding-inline:8px;font-size:12px}
+.workout-set-tools .icon{grid-row:auto;grid-column:auto}
+.workout-set-number{align-self:center}
+.workout-entry-options{display:flex;align-items:start;gap:0 12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:4px}
+.workout-entry-options summary{min-height:36px;align-content:center}
+.workout-entry-options details[open]{flex:1 0 100%}
+.workout-entry-options [data-add-set]{margin-left:auto}
+.workout-effort-help{font-size:13px;margin-top:8px}
+.workout-effort-help summary{padding:8px 0;cursor:pointer}
+.workout-effort-help p{margin:0;line-height:1.5}
+#workoutDialog .workout-custom-fields{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) auto auto}
+#workoutDialog.workout-focused :is(.workout-date-label,.workout-add-row,.workout-custom,[data-add-set],[data-remove-exercise],.workout-set-number,.workout-effort-field,.workout-set-tools){display:none}
+#workoutDialog.workout-focused .workout-entry{padding:14px}
+#workoutDialog.workout-focused .workout-set{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border:0;padding:0}
+#workoutDialog.workout-focused .workout-set-previous{display:block;grid-column:1/-1;grid-row:1;background:var(--selected);padding:7px 9px;border-radius:8px}
+#workoutDialog.workout-focused .workout-set input{font-size:20px;font-weight:650}
+.workout-set-actions{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.workout-set-actions .primary{flex:1}
+.workout-rate-set fieldset{min-width:0;margin:0;padding:0;border:0}
 .workout-rate-set legend{margin-bottom:6px;font-weight:600}
-.workout-effort-buttons{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-bottom:5px}
+.workout-effort-buttons{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-bottom:4px}
 .workout-effort-buttons button{min-width:0;min-height:44px;padding:0}
+.workout-effort-scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.workout-next-set{margin:8px 0 0;font-size:13px}
+.workout-next-set:empty,#workoutSessionError:empty{display:none}
+.workout-session-finished{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.workout-session-finished h3{margin:0 0 4px}
+.workout-session-finished p{margin:0;color:var(--muted)}
+#workoutSessionError{margin:0 0 8px}
 #workoutDiscard{color:var(--danger);font-size:13px;padding-inline:3px}
-@media(max-width:590px){
- .workout-focused{padding:16px}
+@media(max-width:700px){
+ #workoutDialog{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;inset:0;border:0;border-radius:0}
+ .workout-session-header{padding-top:calc(8px + env(safe-area-inset-top))}
+ .workout-session-footer{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ #workoutSessionForm{display:flex;flex-direction:column;min-height:100%}
+ .workout-session-body{flex:1}
+ #workoutDialog .dialog-spacer{display:none}
+ #workoutDialog .dialog-actions{justify-content:space-between;gap:4px}
+ #workoutDialog .dialog-actions .primary{flex:1}
+ #workoutDialog .workout-set{grid-template-columns:38px repeat(3,minmax(0,1fr))}
+ #workoutDialog .workout-set-tools{grid-column:2/-1;grid-row:3}
+ #workoutDialog .workout-custom-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
  .workout-effort-buttons{grid-template-columns:repeat(5,minmax(0,1fr))}
- .workout-focused .dialog-actions{margin-top:6px}
- .workout-focused .dialog-spacer{display:none}
- .workout-focused .dialog-actions .primary{width:100%}
 }

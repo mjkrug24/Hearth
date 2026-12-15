@@ -1,22 +1,25 @@
 import {test,expect} from '@playwright/test';
 
-async function startRoutine(page){
+async function startRoutine(page,{previous=false}={}){
  await page.setViewportSize({width:320,height:720});
  await page.clock.install({time:new Date('2026-12-11T17:00:00Z')});
- await page.addInitScript(()=>{
+ await page.addInitScript(previous=>{
   localStorage.setItem('hearth-guest','1');
   if(localStorage.getItem('hearth-workouts-device'))return;
   localStorage.setItem('hearth-workouts-device',JSON.stringify({
-   profile:{equipment:['dumbbells']},sessions:[],templates:[{
+   profile:{equipment:['dumbbells']},sessions:previous?[{id:'last-press',date:'2026-12-08',entries:[{
+    exerciseId:'dumbbell-floor-press',sets:[{reps:11,load:22.5,effort:8},{reps:9,load:22.5,effort:7}]
+   }]}]:[],templates:[{
     id:'active-routine',name:'At home',entries:[
      {exerciseId:'dumbbell-floor-press',sets:[{reps:12,load:25},{reps:10,load:27.5}]},
      {exerciseId:'side-plank',sets:[{reps:35,load:''}]}
     ]
    }]
   }));
- });
+ },previous);
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
+ await expect(page.locator('#quickAddBtn')).toBeVisible();
  await page.locator('[data-app=workouts]').click();
  await page.locator('#workoutLibraryTab').click();
  await page.locator('[data-template-action=start]').click();
@@ -34,7 +37,7 @@ test('Rate a single set, resume with the running rest timer, and save the sets a
  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
  await row.locator('.workout-reps').fill('13');
  await row.locator('.workout-reps').press('Enter');
- await expect(dialog.getByRole('button',{name:'Rate effort 1 of 10',exact:true})).toBeFocused();
+ await expect(dialog.getByRole('button',{name:'Log set',exact:true})).toBeFocused();
  await dialog.getByRole('button',{name:'Rate effort 7 of 10',exact:true}).click();
  await expect(row.locator('.workout-reps')).toHaveValue('10');
  await expect(row.locator('.workout-load')).toHaveValue('27.5');
@@ -65,6 +68,31 @@ test('Rate a single set, resume with the running rest timer, and save the sets a
  expect((await logs(page))[0].entries.map(entry=>entry.sets)).toEqual([
   [{reps:13,load:25,effort:7}],
   [{reps:35,load:0,effort:6,unit:'seconds'}]
+ ]);
+});
+
+test('Prior values follow the active set and only explicitly logged unrated sets are saved',async({page})=>{
+ await startRoutine(page,{previous:true});
+ const dialog=page.locator('#workoutDialog');
+ const current=dialog.locator('.workout-set:visible');
+ await expect(current.locator('.workout-set-previous')).toContainText('11 reps at 22.5 lb');
+ await expect(current.locator('.workout-load')).toHaveValue('25');
+ await current.locator('.workout-reps').fill('13');
+ await dialog.getByRole('button',{name:'Log set',exact:true}).click();
+ await expect(current.locator('.workout-set-previous')).toContainText('9 reps at 22.5 lb');
+ await expect(dialog.locator('#workoutSetMeter')).toHaveAttribute('value','1');
+ await dialog.getByRole('button',{name:'Show all sets'}).click();
+ await expect(current.first().locator('.workout-set-state')).toHaveText('Logged');
+ await expect(current.first().locator('.workout-effort')).toHaveValue('');
+
+ await current.nth(1).locator('.workout-effort').selectOption('8');
+ await dialog.getByRole('button',{name:'Undo log for set 2 of Dumbbell floor press'}).click();
+ await expect(current.nth(1).locator('.workout-effort')).toHaveValue('');
+ await current.last().locator('.workout-reps').fill('0');
+ await dialog.getByRole('button',{name:'Save completed sets'}).click();
+ await expect(dialog).toBeHidden();
+ expect((await logs(page))[0].entries).toEqual([
+  {exerciseId:'dumbbell-floor-press',sets:[{reps:13,load:25,completed:true}]}
  ]);
 });
 
