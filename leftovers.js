@@ -114,3 +114,45 @@ export function prepBatchIssue(batch,next,meals=[]){
  if(first&&isDateKey(next.due)&&next.due>first)return `A prepped portion is planned for ${first}. Cook the batch on or before that day.`;
  return '';
 }
+
+// Streamlined meal prep: the batch's plan names the days, and its portions follow.
+// cookDayServings is what the planned meal itself serves; the batch cooks that plus every portion.
+export function mealPrepPlan(batch,{days=[],servings=1,mealSlot='lunch',cookDayServings},meals=[],newId=()=>crypto.randomUUID()){
+ if(!batch?.id||batch.leftoverSourceId)throw Error('Choose a planned meal to prep.');
+ if(batch.done)throw Error('This batch is already cooked. Plan its leftovers instead.');
+ const own=servingCount(cookDayServings);
+ if(own===null||own<1)throw Error('Plan at least one serving for the cooking day.');
+ const dates=[...new Set(days)].sort(),existing=prepPortions(batch,meals);
+ if(!dates.length)return {batch:{...batch,servings:own},changes:existing.map(item=>({item,remove:true}))};
+ const each=servingCount(servings);
+ if(each===null||each<0.25)throw Error('Choose at least a quarter serving for each portion.');
+ if(!mealSlots.includes(mealSlot))throw Error('Choose a meal slot for the portions.');
+ const batchSlot=mealSlots.includes(batch.mealSlot)?batch.mealSlot:'dinner';
+ for(const date of dates){
+  if(!isDateKey(date))throw Error('Choose valid days for the portions.');
+  if(isDateKey(batch.due)&&date<batch.due)throw Error('Portions must be on or after the cooking day.');
+  if(date===batch.due&&mealSlot===batchSlot)throw Error('The cooking day already has this meal. Choose a different day or slot.');
+ }
+ const total=own+each*dates.length;
+ if(total>20)throw Error(`That is ${total} servings. Plan 20 or fewer in one batch.`);
+ const recipe=batch.recipeSnapshot;
+ if(!recipe)throw Error('This batch needs a saved recipe before it can be prepped.');
+ const kept=new Map(existing.filter(item=>dates.includes(item.due)&&(item.mealSlot||'dinner')===mealSlot).map(item=>[item.due,item]));
+ const changes=existing.filter(item=>kept.get(item.due)!==item).map(item=>({item,remove:true}));
+ for(const due of dates){
+  const current=kept.get(due);
+  const portion={...current,id:current?.id||newId(),kind:'meals',name:batch.name,recipeId:batch.recipeId??recipe.id,recipeSnapshot:structuredClone(recipe),
+   servings:each,due,mealSlot,done:true,leftoverSourceId:batch.id};
+  if(!current||current.servings!==each||current.name!==batch.name||current.recipeId!==portion.recipeId)changes.push({item:portion});
+ }
+ return {batch:{...batch,servings:total},changes};
+}
+
+// What the batch's plan view shows: the portion days, their slot and size, and the cooking-day share.
+export function mealPrepSettings(batch,meals=[]){
+ const portions=prepPortions(batch,meals);
+ if(!portions.length)return null;
+ const reserved=reservedServings(batch,meals);
+ return {days:portions.map(item=>item.due).sort(),mealSlot:portions[0].mealSlot||'lunch',servings:servingCount(portions[0].servings)??1,
+  cookDayServings:Math.max(1,(servingCount(batch.servings)??reserved+1)-reserved)};
+}

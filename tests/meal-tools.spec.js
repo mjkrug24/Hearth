@@ -102,37 +102,44 @@ test('Draft reserves leftovers for open slots and saves uncooked meals with thei
  expect(home.groceries.map(row=>row.name).sort()).toEqual(omelet.portions.map(row=>row.name).sort());
 });
 
-test('Meal prep spreads one cooked batch over several lunches and removes them together',async({page})=>{
- const batch={...meal(today),servings:6,mealSlot:'dinner'};
+test('Meal prep is planned with the batch: pick days, adjust them later, and remove them together',async({page})=>{
+ const batch={...meal(today),servings:1,mealSlot:'dinner'};
  await setup(page,{meals:[batch],groceries:[],pantry:[]});
  await page.locator('#todayMealList .meal-menu summary').click();
  await page.getByRole('button',{name:'Meal prep',exact:true}).click();
- await expect(page.locator('#prepHelp')).toContainText('Cooking 6 servings');
- await expect(page.locator('#savePrep')).toBeDisabled();
- // The cooking day's dinner is the batch itself.
- await page.locator('#prepMealSlot').selectOption('dinner');
- await expect(page.locator(`#prepDays input[value="${today}"]`)).toBeDisabled();
- await page.locator('#prepMealSlot').selectOption('lunch');
- const days=['2026-09-16','2026-09-17','2026-09-18','2026-09-19','2026-09-20','2026-09-21'];
- for(const day of days)await page.locator(`#prepDays input[value="${day}"]`).check();
- await expect(page.locator('#prepSummary')).toContainText('6 portions · 6 servings of 6 servings available');
- await page.locator('#prepServings').fill('1.5');
- await expect(page.locator('#prepSummary')).toHaveClass(/error/);
- await expect(page.locator('#savePrep')).toBeDisabled();
- await page.locator('#prepServings').fill('1');
- await page.locator(`#prepDays input[value="${days[5]}"]`).uncheck();
- await expect(page.locator('#savePrep')).toHaveText('Plan 5 portions');
- await page.locator('#savePrep').click();
- await expect(page.locator('#prepDialog')).toBeHidden();
+ await expect(page.locator('#recipeDialog')).toBeVisible();
+ await expect(page.locator('#recipePrep')).toHaveAttribute('open','');
+ // Today's dinner is the batch itself, so that day is unavailable for dinner portions.
+ await page.locator('#recipePrepSlot').selectOption('dinner');
+ await expect(page.locator(`[data-prep-day="${today}"]`)).toBeDisabled();
+ await page.locator('#recipePrepSlot').selectOption('lunch');
+ const days=['2026-09-16','2026-09-17','2026-09-18','2026-09-19','2026-09-20'];
+ for(const day of days)await page.locator(`[data-prep-day="${day}"]`).click();
+ await expect(page.locator(`[data-prep-day="${days[0]}"]`)).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#recipePrepSummary')).toHaveText('Cooking 6 servings · 5 lunches prepped');
+ await expect(page.locator('#recipeServingsLabel')).toHaveText('Servings on the cooking day');
+ await page.locator('#planRecipe').click();
+ await expect(page.locator('#recipeDialog')).toBeHidden();
  await expect(page.locator('#todayMealList')).toContainText('5 servings prepped for 5 meals');
- const home=await saved(page),portions=home.meals.filter(row=>row.leftoverSourceId===batch.id);
- expect(portions.map(row=>row.due).sort()).toEqual(days.slice(0,5));
- for(const portion of portions)expect(portion).toMatchObject({mealSlot:'lunch',servings:1,done:true,recipeSnapshot:recipe});
- await page.locator('#macroDate').fill(tomorrow);
+ let home=await saved(page);
+ expect(home.meals.find(row=>row.id===batch.id).servings).toBe(6);
+ expect(home.meals.filter(row=>row.leftoverSourceId===batch.id).map(row=>[row.due,row.mealSlot,row.servings,row.done]).sort())
+  .toEqual(days.map(day=>[day,'lunch',1,true]));
+ // Edit plan reopens the same days; dropping one removes just that portion.
+ await page.locator('#todayMealList .meal-menu summary').click();
+ await page.getByRole('button',{name:'Edit plan',exact:true}).click();
+ await expect(page.locator('#recipeServings')).toHaveValue('1');
+ await page.locator(`[data-prep-day="${days[0]}"]`).click();
+ await expect(page.locator('#recipePrepSummary')).toHaveText('Cooking 5 servings · 4 lunches prepped');
+ await page.locator('#planRecipe').click();
+ await expect(page.locator('#recipeDialog')).toBeHidden();
+ home=await saved(page);
+ expect(home.meals.find(row=>row.id===batch.id).servings).toBe(5);
+ expect(home.meals.filter(row=>row.leftoverSourceId===batch.id).map(row=>row.due).sort()).toEqual(days.slice(1));
+ await page.locator('#macroDate').fill('2026-09-17');
  await expect(page.locator('#todayMealList')).toContainText('Lunch · From meal prep today');
- await expect(page.locator('#todayMealList').getByRole('button',{name:'Log eaten',exact:true})).toBeVisible();
  await page.locator('#macroDate').fill(today);
- page.once('dialog',dialog=>{expect(dialog.message()).toContain('5 prepped meals');dialog.accept();});
+ page.once('dialog',dialog=>{expect(dialog.message()).toContain('4 prepped meals');dialog.accept();});
  await page.locator('#todayMealList .meal-menu summary').click();
  await page.getByRole('button',{name:'Remove from plan',exact:true}).click();
  await expect.poll(async()=>(await saved(page)).meals.length).toBe(0);

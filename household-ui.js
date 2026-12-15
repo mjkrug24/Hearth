@@ -6,7 +6,7 @@ import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
-import {remainingLeftovers,prepPortions,reservedServings,prepBatchIssue} from './leftovers.js';
+import {remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
@@ -352,14 +352,40 @@ export function installHousehold(ctx){
   const recipe=meal?.recipeSnapshot||allRecipes().find(row=>row.id===id)||recipeFor(meal||{recipeId:id},allRecipes());if(!recipe){openPicker(day,meal);toast('Choose a replacement recipe for this meal.');return;}
   selectedRecipe=recipe;selectedMeal=meal;recipeIntent=intent;$('#recipeTitle').textContent=recipe.name;$('#recipeServings').value=meal?.servings||recipe.servings;$('#recipeDate').value=day;
   $('#recipeSlot').value=meal?mealSlot(meal):'dinner';
+  const prep=meal&&!meal.done&&!meal.leftoverSourceId?mealPrepSettings(meal,homeItems('meals')):null;
+  prepDays=new Set(prep?.days||[]);$('#recipePrepSlot').value=prep?.mealSlot||'lunch';$('#recipePrepServings').value=String(prep?.servings||1);
+  if(prep)$('#recipeServings').value=prep.cookDayServings;$('#recipePrep').open=!!prep;
   recipePlanBefore=meal?itemSignature(homeItems('meals').find(row=>row.id===meal.id)):null;
   const macros=safeRecipeMacros(recipe);$('#recipeLogCalories').value=macros?.calories??'';$('#recipeLogDate').value=today();$('#recipeLogServings').value='1';$('#recipeLogError').textContent='';for(const name of macroNames)$('#recipeLog'+name[0].toUpperCase()+name.slice(1)).value=macros?.[name]??'';
   $('#recipeMacroDetails').open=!macros;$('#recipeMacroSummary').textContent=macros?nutritionSummary(macros,recipe):'Enter the macros for this food before logging.';$('#recipeOptions').open=false;renderRecipe();$('#recipeDialog').showModal();
  }
  function openMeal(meal,intent='plan'){openRecipe(meal.recipeId,meal.due,meal,intent);}
- function setRecipeIntent(intent){if(!['plan','cook','log'].includes(intent))return;recipeIntent=intent;if(intent==='cook'&&selectedMeal)$('#recipeServings').value=selectedMeal.servings;renderRecipe();}
+ function setRecipeIntent(intent){if(!['plan','cook','log'].includes(intent))return;recipeIntent=intent;if(selectedMeal)$('#recipeServings').value=intent==='plan'&&prepDays.size?mealPrepSettings(selectedMeal,homeItems('meals'))?.cookDayServings??selectedMeal.servings:selectedMeal.servings;renderRecipe();}
+ // Meal prep lives in the plan view: the batch's own servings plus one portion per chosen day.
+ let prepDays=new Set();
+ const canPrep=()=>recipeIntent==='plan'&&!selectedMeal?.done&&!selectedMeal?.leftoverSourceId;
+ const slotPlural=(slot,count)=>count===1?slot:slot==='lunch'?'lunches':slot+'s';
+ function prepState(){
+  const servings=Number($('#recipePrepServings').value),days=canPrep()?[...prepDays].sort():[];
+  return {days,servings:Number.isFinite(servings)&&servings>0?servings:1,mealSlot:$('#recipePrepSlot').value};
+ }
+ function renderPrep(){
+  const visible=canPrep(),base=$('#recipeDate').value;
+  $('#recipePrep').classList.toggle('hidden',!visible);
+  if(!visible||!isDateKey(base))return;
+  for(const day of prepDays)if(day<base)prepDays.delete(day);
+  const slot=$('#recipePrepSlot').value,cookSlot=$('#recipeSlot').value;
+  if(slot===cookSlot)prepDays.delete(base);
+  $('#recipePrepDays').innerHTML=Array.from({length:8},(_,index)=>dateKey(addDays(parseDay(base),index))).map(day=>{
+   const date=parseDay(day),blocked=day===base&&slot===cookSlot,label=friendlyDay(day,today());
+   return `<button type="button" class="prep-day" data-prep-day="${day}" aria-pressed="${prepDays.has(day)}" ${blocked?'disabled title="The cooking day already has this meal"':''} aria-label="${esc(label)}"><small>${esc(date.toLocaleDateString(undefined,{weekday:'short'}))}</small><strong>${date.getDate()}</strong></button>`;
+  }).join('');
+  const {days,servings}=prepState(),own=Number($('#recipeServings').value)||1,total=own+servings*days.length;
+  $('#recipeServingsLabel').textContent=days.length?'Servings on the cooking day':'Servings';
+  $('#recipePrepSummary').textContent=days.length?`Cooking ${quantity(total)} servings · ${days.length} ${slotPlural(slot,days.length)} prepped`:'Cook once, eat it on more days';
+ }
  function renderRecipe(){
-  if(!selectedRecipe)return;const recipe=selectedRecipe,count=Math.max(1,Math.min(20,Number($('#recipeServings').value)||recipe.servings)),values=safeRecipeMacros(recipe),expanded=$('#recipeMethod')?.open;
+  if(!selectedRecipe)return;renderPrep();const prepped=prepState(),recipe=selectedRecipe,count=Math.max(1,Math.min(20,(Number($('#recipeServings').value)||recipe.servings)+prepped.servings*prepped.days.length)),values=safeRecipeMacros(recipe),expanded=$('#recipeMethod')?.open;
   const macros=values?'<p class="recipe-macro-summary">'+esc(nutritionSummary(values,recipe))+'</p>':'<p class="muted">'+esc(nutritionDescription(recipe))+'. Enter values when you log a portion.</p>';
   const source=recipeSourceUrl(recipe.sourceUrl);
   const sourceLink=source?`<p><a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Original recipe</a></p>`:'';
@@ -611,6 +637,8 @@ export function installHousehold(ctx){
   if(event.target.closest('#jumpToFoodLog')){$('.macro-manual').open=true;$('#macroManualName').focus();}
  });
  $('#recipeServings').oninput=renderRecipe;
+ $('#recipePrepDays').addEventListener('click',event=>{const day=event.target.closest('[data-prep-day]');if(!day||day.disabled)return;const key=day.dataset.prepDay;if(prepDays.has(key))prepDays.delete(key);else prepDays.add(key);renderRecipe();$(`[data-prep-day="${key}"]`)?.focus();});
+ for(const id of ['#recipePrepSlot','#recipePrepServings','#recipeSlot'])$(id).addEventListener('input',renderRecipe);
  $('#recipeDate').onchange=renderRecipe;
  $('#favoriteRecipe').onclick=()=>{const list=favorites(),id=selectedRecipe.id,next=list.includes(id)?list.filter(x=>x!==id):[...list,id];if(write('hearth-favorites-'+state.homeAccount,next)===false)return toast('Could not save the favorite.');ctx.syncSettingsToPocketBase?.({favorites:next});renderRecipe();recipeCards();};
  $('#planRecipe').onclick=async()=>{
@@ -624,12 +652,16 @@ export function installHousehold(ctx){
     throw Error('Move this meal to a new date or update its leftover count.');
    }
    const meal={...original,id:original?.id||crypto.randomUUID(),kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:structuredClone(recipe),servings,due,mealSlot,done:original?.done||false};
-   const prepIssue=original?prepBatchIssue(original,meal,allMeals):'';if(prepIssue)throw Error(prepIssue);
-   const shopping=plannedShoppingChanges([...allMeals.filter(item=>item.id!==meal.id),meal],allRecipes(),homeItems('pantry'),homeItems('groceries'));
-   const result=await saveFoodChange((original?'Updated ':'Planned ')+meal.name,[{item:meal},...shopping]);
+   const prepping=canPrep()&&(prepDays.size>0||prepPortions(meal,allMeals).length>0),prep=prepState();
+   let planned=meal,prepChanges=[];
+   if(prepping)({batch:planned,changes:prepChanges}=mealPrepPlan(meal,{...prep,cookDayServings:servings},allMeals));
+   else{const prepIssue=original?prepBatchIssue(original,meal,allMeals):'';if(prepIssue)throw Error(prepIssue);}
+   const shopping=plannedShoppingChanges([...allMeals.filter(item=>item.id!==planned.id),planned],allRecipes(),homeItems('pantry'),homeItems('groceries'));
+   const result=await saveFoodChange((original?'Updated ':'Planned ')+meal.name,[{item:planned},...prepChanges,...shopping]);
    if(!result||!sameScope(scope))return;
    if(selectedRecipe===recipe&&selectedMeal===original)$('#recipeDialog').close();
-   toast(`${original?'Meal updated.':'Meal planned.'} ${shopping.length?`Updated ${shopping.length} shopping ${shopping.length===1?'item':'items'}.`:'Ingredients are covered.'}${result.pending?' Waiting to sync.':''}`);
+   const preppedCount=prepping?prep.days.length:0;
+   toast(`${original?'Meal updated.':'Meal planned.'}${preppedCount?` ${preppedCount} ${slotPlural(prep.mealSlot,preppedCount)} prepped.`:''} ${shopping.length?`Updated ${shopping.length} shopping ${shopping.length===1?'item':'items'}.`:'Ingredients are covered.'}${result.pending?' Waiting to sync.':''}`);
   }catch(error){if(sameScope(scope))toast(error.message);}finally{$('#planRecipe').disabled=false;}
  };
  $('#addIngredients').onclick=async()=>{try{await shoppingUI.previewNeeds([{recipeId:selectedRecipe.id,recipeSnapshot:selectedRecipe,servings:Number($('#recipeServings').value)||selectedRecipe.servings,due:$('#recipeDate').value}]);$('#recipeDialog').close();}catch(e){toast(e.message);}};
@@ -669,7 +701,7 @@ export function installHousehold(ctx){
  $('#draftWeekMeals').onclick=()=>tools.openDraft(weekDay);
  document.addEventListener('click',async event=>{
   const prep=event.target.closest('[data-prep-meal]');
-  if(prep){const meal=homeItems('meals').find(item=>item.id===prep.dataset.prepMeal);if(meal)tools.openPrep(meal);return;}
+  if(prep){const meal=homeItems('meals').find(item=>item.id===prep.dataset.prepMeal);if(meal){openMeal(meal,'plan');$('#recipePrep').open=true;$('#recipePrep summary').focus();}return;}
   const removal=event.target.closest('[data-delete-batch]');
   if(removal){
    const meals=homeItems('meals'),batch=meals.find(item=>item.id===removal.dataset.deleteBatch);if(!batch)return;

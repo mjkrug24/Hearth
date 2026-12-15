@@ -106,3 +106,27 @@ test('Batch edits keep prepped portions valid',()=>{
  assert.match(prepBatchIssue(sunday,null,meals),/Remove the 2 prepped portions first/);
  assert.equal(prepBatchIssue({...sunday,id:'other'},null,meals),'');
 });
+
+test('Planning meal prep from the batch adds, keeps and removes portions in one change',async()=>{
+ const {mealPrepPlan,mealPrepSettings}=await import('../leftovers.js');
+ let next=0;const id=()=>'new-'+(++next);
+ const sunday={id:'chili',kind:'meals',recipeId:recipe.id,recipeSnapshot:recipe,name:'Chili',due:'2026-12-13',mealSlot:'dinner',servings:1,done:false};
+ const first=mealPrepPlan(sunday,{days:['2026-12-14','2026-12-15','2026-12-16'],servings:1,mealSlot:'lunch',cookDayServings:1},[sunday],id);
+ assert.equal(first.batch.servings,4);
+ let home=applyChanges({meals:[sunday]},[{item:first.batch},...first.changes]);
+ const batch=home.meals.find(meal=>meal.id==='chili');
+ assert.deepEqual(mealPrepSettings(batch,home.meals),{days:['2026-12-14','2026-12-15','2026-12-16'],mealSlot:'lunch',servings:1,cookDayServings:1});
+ // Drop Monday, add Thursday, eat two on the cooking day: one removal, one addition, nothing else rewritten.
+ const second=mealPrepPlan(batch,{days:['2026-12-15','2026-12-16','2026-12-17'],servings:1,mealSlot:'lunch',cookDayServings:2},home.meals,id);
+ assert.equal(second.batch.servings,5);
+ assert.deepEqual(second.changes.map(change=>[change.item.due,!!change.remove]),[['2026-12-14',true],['2026-12-17',false]]);
+ home=applyChanges(home,[{item:second.batch},...second.changes]);
+ assert.deepEqual(home.meals.filter(meal=>meal.leftoverSourceId).map(meal=>meal.due).sort(),['2026-12-15','2026-12-16','2026-12-17']);
+ // Turning meal prep off removes every portion and keeps the cooking-day servings.
+ const off=mealPrepPlan(home.meals.find(meal=>meal.id==='chili'),{days:[],cookDayServings:2},home.meals,id);
+ assert.equal(off.batch.servings,2);
+ assert.equal(off.changes.filter(change=>change.remove).length,3);
+ assert.throws(()=>mealPrepPlan(sunday,{days:['2026-12-13'],mealSlot:'dinner',cookDayServings:1},[sunday],id),/already has this meal/);
+ assert.throws(()=>mealPrepPlan(sunday,{days:['2026-12-12'],mealSlot:'lunch',cookDayServings:1},[sunday],id),/on or after the cooking day/);
+ assert.throws(()=>mealPrepPlan({...sunday,done:true},{days:['2026-12-14'],cookDayServings:1},[sunday],id),/already cooked/);
+});
