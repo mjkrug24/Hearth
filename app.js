@@ -359,7 +359,7 @@ function renderTimeline(){
   const key=dateKey(day);
   const blocks=layoutEvents(visible,key).map(({event,start,end,lane,lanes})=>{
    const time=esc(timeLabel(event.time)+' – '+timeLabel(event.end));
-   return `<button class="timed-event" ${eventAttributes(event,key)} style="top:${start}px;height:${end-start}px;left:calc(${lane/lanes*100}% + 2px);width:calc(${100/lanes}% - 4px);${paint(event)}" title="${esc(event.title)} · ${time}"><b>${esc(event.title)}</b><small>${time}</small></button>`;
+   return `<button class="timed-event${end-start<45?' compact':''}" ${eventAttributes(event,key)} style="top:${start}px;height:${end-start}px;left:calc(${lane/lanes*100}% + 2px);width:calc(${100/lanes}% - 4px);${paint(event)}" title="${esc(event.title)} · ${time}"><b>${esc(event.title)}</b><small>${time}</small></button>`;
   }).join('');
   return `<div class="time-day" data-time-day="${key}">${blocks}${key===current?'<div class="now-line"></div>':''}</div>`;
  }).join('');
@@ -499,7 +499,7 @@ document.addEventListener('change',async e=>{if(e.target.dataset.calendar){const
 $('#todayBtn').onclick=()=>{state.date=new Date();state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();};
 $('#prevBtn').onclick=()=>navigate(-1);$('#nextBtn').onclick=()=>navigate(1);
 $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()-1,1);renderMini();};$('#miniNext').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()+1,1);renderMini();};
-$('#viewSelect').onchange=e=>{state.view=e.target.value;$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=420;sync();};
+$('#viewSelect').onchange=e=>{state.view=e.target.value;$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=7*60-12;sync();};
 const calendarCreate=$('#createBtn');calendarCreate.className='primary calendar-create';calendarCreate.textContent='Add event';$('.toolbar').append(calendarCreate);
 $('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
 function signInForCalendar(button){

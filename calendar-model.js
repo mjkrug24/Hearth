@@ -4,6 +4,13 @@ export const isDateKey = value => {if(typeof value!=='string'||!/^\d{4}-\d{2}-\d
 export const parseDay = s => new Date(s + 'T00:00:00');
 export const addDays = (d,n) => { const copy=new Date(d); copy.setDate(copy.getDate()+n); return copy; };
 export const clock = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// Short day names for lists: Today, Tomorrow, Yesterday, then "Fri, Sep 18" (with the year when it differs).
+export function friendlyDay(key,todayKey=dateKey(new Date())){
+ if(!isDateKey(key))return '';
+ const offset=Math.round((parseDay(key)-parseDay(todayKey))/86400000);
+ if(offset===0)return 'Today';if(offset===1)return 'Tomorrow';if(offset===-1)return 'Yesterday';
+ return parseDay(key).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',...(key.slice(0,4)!==todayKey.slice(0,4)?{year:'numeric'}:{})});
+}
 export const minute = s => Number(s.slice(0,2))*60+Number(s.slice(3,5));
 export const escapeHTML = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const safeColor = c => /^#[0-9a-f]{6}$/i.test(c||'') ? c : '#1967d2';
