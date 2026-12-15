@@ -9,7 +9,7 @@ const today=()=>dateKey(new Date());
 const dateLabel=date=>parseDay(date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 const slotLabel=slot=>slot.charAt(0).toUpperCase()+slot.slice(1);
 
-export function installMealTools({home,recipes,targets,logs,favorites,scope,save,toast,planningEvents}){
+export function installMealTools({home,recipes,hidden=()=>[],targets,logs,favorites,scope,save,toast,planningEvents}){
  const draftDialog=$('#mealDraftDialog'),leftoversDialog=$('#leftoversDialog');
  const draftForm=$('#mealDraftForm'),leftoversForm=$('#leftoversForm');
  $('#mealDraftSlots').insertAdjacentHTML('afterend',`<label class="check"><input type="checkbox" id="mealDraftUseCalendar"> Plan dinner around my calendar</label>
@@ -26,7 +26,7 @@ export function installMealTools({home,recipes,targets,logs,favorites,scope,save
   const current=home();
   const slots=new FormData(draftForm).getAll('mealSlots');
   draft.rows=draftMeals({startDate,servings:servingField.valueAsNumber,maxMinutes:Number($('#mealDraftMinutes').value)||Infinity,
-   recipes:recipes(),meals:current.meals,pantry:current.pantry,targets:targets(),logs:logs(),favorites:favorites(),
+   recipes:recipes(),hidden:hidden(),meals:current.meals,pantry:current.pantry,targets:targets(),logs:logs(),favorites:favorites(),
    selections:draft.selections,slots,asOf:today(),dinnerMinutes:draft.dinnerMinutes});
   draft.fingerprint=fingerprint(current);
   $('#mealDraftError').textContent='';

@@ -118,7 +118,7 @@ function applyPocketBaseSettings(data,previous,authoritative){
   write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();
  }
  if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}
- for(const [name,key] of [['favorites','favorites'],['macroLogs','macro-logs'],['rememberedProducts','remembered-products'],['stapleRules','staple-rules']]){
+ for(const [name,key] of [['favorites','favorites'],['hiddenRecipes','hidden-recipes'],['macroLogs','macro-logs'],['rememberedProducts','remembered-products'],['stapleRules','staple-rules']]){
   if(Array.isArray(data[name]))write('hearth-'+key+'-'+state.homeAccount,data[name]);
   else if(authoritative||removed(name))write('hearth-'+key+'-'+state.homeAccount,[]);
  }

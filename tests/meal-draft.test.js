@@ -99,3 +99,9 @@ test('Draft reserves compatible pantry units at full precision and ignores lots 
  assert.equal(draft[1].recipe,rice);
  assert.ok(!draft[1].reasons.includes('All ingredients in the pantry'));
 });
+
+test('draft never suggests deleted recipes',()=>{
+ const soup=recipe('Soup',[portion('carrots')]),rice=recipe('Rice',[portion('rice')]);
+ const draft=draftMeals({startDate,recipes:[soup,rice],hidden:['Rice']});
+ assert.ok(draft.every(row=>row.recipe===soup&&!row.options.includes(rice)));
+});

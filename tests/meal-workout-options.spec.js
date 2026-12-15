@@ -82,3 +82,28 @@ test('A recipe picture can be uploaded or pasted, and is stored as a small JPEG'
  expect(recipe.image).toMatch(/^data:image\/jpeg;base64,/);expect(recipe.imageCredit).toBe('Your photo');
  await expect(page.locator('#recipeList [data-recipe="'+recipe.id+'"] img')).toHaveAttribute('src',recipe.image);
 });
+
+test('Deleting a built-in recipe hides it from Recipes until restored, and planned meals keep it',async({page})=>{
+ const [first,second]=recipes;
+ const planned={id:crypto.randomUUID(),kind:'meals',name:first.name,recipeId:first.id,servings:2,due:day,done:false};
+ await setup(page,{meals:[planned]});await go(page,'meals');await page.click('#mealTab-recipes');
+ await expect(page.locator('#recipeRestore')).toBeHidden();
+ await page.locator(`#recipeList [data-recipe="${first.id}"]`).click();
+ await page.locator('#recipeOptions summary').click();
+ await expect(page.locator('#editRecipeBtn')).toBeHidden();
+ page.once('dialog',dialog=>{expect(dialog.message()).toContain(`Delete “${first.name}” from your recipes?`);dialog.accept();});
+ await page.locator('#deleteRecipeBtn').click();
+ await expect(page.locator('#recipeDialog')).toBeHidden();
+ await expect(page.locator(`#recipeList [data-recipe="${first.id}"]`)).toHaveCount(0);
+ await expect(page.locator(`#recipeList [data-recipe="${second.id}"]`)).toHaveCount(1);
+ await expect(page.locator('#restoreRecipes')).toHaveText('Restore 1 deleted recipe');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-hidden-recipes-device')))).toEqual([first.id]);
+ // The planned meal still shows its recipe.
+ await page.click('#mealTab-today');
+ await expect(page.locator('#todayMealList')).toContainText(first.name);
+ await expect(page.locator('#todayMealList')).not.toContainText('Choose a replacement recipe');
+ await page.click('#mealTab-recipes');
+ await page.locator('#restoreRecipes').click();
+ await expect(page.locator(`#recipeList [data-recipe="${first.id}"]`)).toHaveCount(1);
+ await expect(page.locator('#recipeRestore')).toBeHidden();
+});

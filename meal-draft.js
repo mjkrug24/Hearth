@@ -77,7 +77,7 @@ function reasonsFor(candidate){
  return reasons.slice(0,3);
 }
 
-export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,logs=[],favorites=[],maxMinutes=Infinity,servings=2,selections={},slots,asOf=startDate,dinnerMinutes}){
+export function draftMeals({startDate,recipes,hidden=[],meals=[],pantry=[],targets=null,logs=[],favorites=[],maxMinutes=Infinity,servings=2,selections={},slots,asOf=startDate,dinnerMinutes}){
  if(!isDateKey(startDate))throw Error('Choose a valid date for the meal plan.');
  const dateList=Array.from({length:3},(_,offset)=>dateKey(addDays(parseDay(startDate),offset)));
  const portions=Number(servings);
@@ -89,7 +89,9 @@ export function draftMeals({startDate,recipes,meals=[],pantry=[],targets=null,lo
  const selectedSlots=Array.isArray(slots)?mealSlots.filter(slot=>slots.includes(slot)):[null];
  const rowKeys=dateList.flatMap(date=>selectedSlots.map(mealSlot=>({date,mealSlot,key:mealSlot?`${date}:${mealSlot}`:date})));
  const occupied=new Map(dateList.map(date=>[date,meals.filter(meal=>meal?.due===date)]));
+ const hiddenIds=new Set(hidden);
  const candidates=recipes.flatMap(recipe=>{
+  if(hiddenIds.has(recipe?.id))return [];
   const minutes=Number(recipe?.minutes);
   if(recipe?.id==null||!recipe.name||!Number.isFinite(minutes)||minutes<1||minutes>duration)return [];
   const needed=requirements(recipe,portions);
