@@ -100,3 +100,40 @@ test('Recipe import route rejects cross-site requests and unsupported methods',a
  assert.equal(sameOrigin.code,400);
  assert.match(sameOrigin.body.error,/public/i);
 });
+
+test('Hosted recipe import requires a verified Hearth account before fetching a page',async t=>{
+ const project='https://hearth.example.test';
+ for(const [name,value] of Object.entries({HEARTH_BACKEND:'supabase',SUPABASE_URL:project,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture'})){
+  const previous=process.env[name];
+  process.env[name]=value;
+  t.after(()=>{if(previous===undefined)delete process.env[name];else process.env[name]=previous;});
+ }
+ let session='signed-out';
+ const calls=t.mock.method(globalThis,'fetch',async url=>{
+  assert.equal(url,project+'/auth/v1/user');
+  if(session==='unavailable')return new Response('',{status:500});
+  return session==='signed-in'?Response.json({id:'user-1'}):new Response('',{status:401});
+ });
+ const response=()=>({
+  headers:{},setHeader(key,value){this.headers[key]=value;},
+  status(code){this.code=code;return this;},json(body){this.body=body;return this;}
+ });
+ const request=(authorization)=>({method:'POST',headers:{'sec-fetch-site':'same-origin','content-type':'application/json',...authorization?{authorization}:{}},body:{url:'http://localhost/'}});
+
+ const guest=await handler(request(),response());
+ assert.equal(guest.code,401);
+ assert.match(guest.body.error,/Sign in/);
+ assert.equal(calls.mock.callCount(),0);
+
+ const expired=await handler(request('Bearer expired'),response());
+ assert.equal(expired.code,401);
+
+ session='unavailable';
+ assert.equal((await handler(request('Bearer valid'),response())).code,503);
+
+ // A verified account reaches the page checks, which reject this private address.
+ session='signed-in';
+ const signedIn=await handler(request('Bearer valid'),response());
+ assert.equal(signedIn.code,400);
+ assert.match(signedIn.body.error,/public/i);
+});

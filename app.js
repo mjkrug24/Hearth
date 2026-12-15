@@ -83,7 +83,7 @@ document.addEventListener('invalid',event=>{for(let details=event.target.closest
 function toast(message){$('#toast').textContent=message;$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),6000);}
 async function api(url,options={}){
  const request={cache:'no-store',credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}};
- const requiresAccount=url==='/api/media'||hostedCalendar&&url.startsWith('/api/google/');
+ const requiresAccount=url==='/api/media'||url==='/api/recipe-import'||hostedCalendar&&url.startsWith('/api/google/');
  const response=await (requiresAccount&&hostedAccountId()?pb.hearthRequest(url,request):fetch(url,request));
  const data=response.status===204?null:await response.json().catch(()=>({error:'The service returned an unexpected response.'}));
  if(!response.ok){const error=new Error(data?.error||'Request failed');error.status=response.status;throw error;}
