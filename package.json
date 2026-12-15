@@ -12,6 +12,8 @@
     "test:browser": "playwright test",
     "icons": "node scripts/generate-icons.mjs",
     "screenshots": "node scripts/capture-ui.mjs",
+    "screenshots:baseline": "node scripts/capture-ui.mjs && node scripts/compare-ui.mjs --save",
+    "screenshots:compare": "node scripts/capture-ui.mjs && node scripts/compare-ui.mjs",
     "setup:pb": "node scripts/setup-pocketbase.mjs",
     "test:pb": "node scripts/test-pocketbase.mjs",
     "test:pb:legacy": "node scripts/test-pocketbase.mjs --legacy",
@@ -21,7 +23,9 @@
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "eslint": "^9.39.5",
-    "globals": "^17.15.0"
+    "globals": "^17.15.0",
+    "pixelmatch": "^7.2.0",
+    "pngjs": "^7.0.0"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",
