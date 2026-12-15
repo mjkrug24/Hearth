@@ -1,0 +1,49 @@
+// Calendar month view that scrolls endlessly: a window of whole weeks around the focused month
+// grows as you approach either end. The month in view drives the title, mini calendar and dimming.
+import {dateKey,parseDay,addDays,pad,occursOn} from './calendar-model.js';
+
+export function createMonthView({state,$,events,chip,taskChips,esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync}){
+ const monthKey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1),addMonths=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,1);
+ const MONTH_STEP=3,MONTH_MAX=36;
+ let monthWin=null,monthFocus='',monthScrollPending=false,monthSyncTimer=0;
+ function monthWindowDates(){const first=monthWin.start,last=new Date(first.getFullYear(),first.getMonth()+monthWin.months,0),dates=[];for(let d=addDays(first,-first.getDay()),end=dateKey(addDays(last,6-last.getDay()));dateKey(d)<=end;d=addDays(d,1))dates.push(d);return dates;}
+ function monthWindowRange(){if(!monthWin)return null;const dates=monthWindowDates();return {from:dateKey(dates[0]),to:dateKey(dates[dates.length-1])};}
+ function renderMonth(){
+  const focus=addMonths(state.date,0);
+  if(!monthWin||monthKey(focus)!==monthFocus){monthWin={start:addMonths(focus,-MONTH_STEP),months:MONTH_STEP*2+1};monthFocus=monthKey(focus);monthScrollPending=true;}
+  const dates=monthWindowDates(),visible=events(),today=dateKey(new Date());
+  return `<div class="month month-infinite"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(s=>`<span>${s}</span>`).join('')}</div><div class="month-grid" data-start="${dateKey(dates[0])}">${dates.map(d=>{const key=dateKey(d),month=key.slice(0,7),first=d.getDate()===1;return `<div class="day-cell ${key===today?'today':''} ${first?'month-start':''}" data-new-day="${key}" data-month="${month}"><button class="day-num ${month!==monthFocus?'dim':''}" data-new-day="${key}" aria-label="Create event on ${key}">${first?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</button>${visible.filter(e=>occursOn(e,key)).map(e=>chip(e,key)).join('')}${taskChips(key)}</div>`;}).join('')}</div></div>`;}
+ // Sizes week rows so about five fit, then restores or sets the scroll position.
+ function layoutMonth(anchor){
+  const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid||!content.clientHeight)return;
+  const header=content.querySelector('.weekdays')?.offsetHeight||32,row=Math.max(96,Math.floor((content.clientHeight-header)/5));
+  grid.style.gridAutoRows=row+'px';grid.dataset.row=row;
+  const cellTop=key=>{const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?cell.getBoundingClientRect().top-content.getBoundingClientRect().top:null;};
+  if(anchor){const top=cellTop(anchor.key);if(top!==null)content.scrollTop+=top-anchor.top;}
+  else if(monthScrollPending){monthScrollPending=false;const top=cellTop(monthFocus+'-01');if(top!==null)content.scrollTop+=top-header;}
+ }
+ // The week row a little below the header decides which month is in focus.
+ function monthAnchor(){const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid)return null;const header=content.querySelector('.weekdays')?.offsetHeight||32,row=+grid.dataset.row||100,index=Math.max(0,Math.floor((content.scrollTop+row*.5)/row)),key=dateKey(addDays(parseDay(grid.dataset.start),index*7));const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?{key,top:cell.getBoundingClientRect().top-content.getBoundingClientRect().top,header,row,index}:null;}
+ function onMonthScroll(){
+  if(state.view!=='month'||state.app!=='calendar'||!monthWin)return;
+  const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid)return;
+  const row=+grid.dataset.row||100;let grew=false;
+  if(content.scrollTop<row*2){monthWin={start:addMonths(monthWin.start,-MONTH_STEP),months:Math.min(MONTH_MAX,monthWin.months+MONTH_STEP)};grew=true;}
+  else if(content.scrollTop+content.clientHeight>content.scrollHeight-row*2){const months=monthWin.months+MONTH_STEP,drop=Math.max(0,months-MONTH_MAX);monthWin={start:addMonths(monthWin.start,drop),months:months-drop};grew=true;}
+  const anchor=monthAnchor();if(!anchor)return;
+  const middle=addDays(parseDay(anchor.key),3),focus=monthKey(middle);
+  if(focus!==monthFocus){monthFocus=focus;if(monthKey(state.date)!==focus){const now=new Date();state.date=monthKey(now)===focus?new Date(now.getFullYear(),now.getMonth(),now.getDate()):addMonths(middle,0);}state.mini=addMonths(middle,0);$('#periodTitle').textContent=monthTitle(state.date);renderMini();for(const cell of grid.querySelectorAll('.day-cell'))cell.querySelector('.day-num')?.classList.toggle('dim',cell.dataset.month!==focus);}
+  if(grew){updateCalendarRegion(content,renderMonth(),{fallback:$('#viewSelect')});layoutMonth(anchor);decorateTimedEvents();clearTimeout(monthSyncTimer);monthSyncTimer=setTimeout(sync,400);}
+ }
+ let monthScrollFrame=0;
+ $('#calendarContent').addEventListener('scroll',()=>{if(!monthScrollFrame)monthScrollFrame=requestAnimationFrame(()=>{monthScrollFrame=0;onMonthScroll();});},{passive:true});
+ // Lay out again when the calendar is shown or resized; the first render can happen while it is hidden.
+ new ResizeObserver(()=>{if(state.view==='month'&&$('#calendarContent .month-grid'))layoutMonth(monthScrollPending?null:monthAnchor());}).observe($('#calendarContent'));
+
+ return {
+  render:renderMonth,layout:layoutMonth,anchor:monthAnchor,range:monthWindowRange,
+  // Forget the scroll window so the next render centres on state.date again.
+  reset(){monthWin=null;monthFocus='';},
+  get pending(){return monthScrollPending;},
+ };
+}

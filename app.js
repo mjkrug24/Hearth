@@ -3,6 +3,7 @@ import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
+import {createMonthView} from './calendar-month.js';
 import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,monthDates,isDateKey} from './calendar-model.js';
 import {recipes,mealGroups} from './recipes.js';
 import {Outbox} from './offline.js';
@@ -226,7 +227,7 @@ function updatePocketBaseUI(){
 function calendarFor(e){return state.calendars.find(c=>c.id===(e.googleCalendarId||'local'))||localCalendar;}
 function paint(e){const c=calendarFor(e);return `background:${safeColor(c.backgroundColor)};color:${safeColor(c.foregroundColor)}`;}
 let listCache={source:null,key:'',value:null};
-function displayEvents(){let from=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth(),1),-7)),to=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth()+1,1),190));const range=monthWindowRange();if(range){if(range.from<from)from=range.from;if(range.to>to)to=range.to;}const key=from+'|'+to+'|'+state.account+'|'+outbox.revision;if(listCache.source===state.events&&listCache.key===key)return listCache.value;const value=mergePending(expandLocal(state.events,from,to),outbox.forAccount(state.account));listCache={source:state.events,key,value};return value;}
+function displayEvents(){let from=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth(),1),-7)),to=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth()+1,1),190));const range=month.range();if(range){if(range.from<from)from=range.from;if(range.to>to)to=range.to;}const key=from+'|'+to+'|'+state.account+'|'+outbox.revision;if(listCache.source===state.events&&listCache.key===key)return listCache.value;const value=mergePending(expandLocal(state.events,from,to),outbox.forAccount(state.account));listCache={source:state.events,key,value};return value;}
 function events(){const q=$('#searchInput').value.trim().toLowerCase();return displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')&&(!q||[e.title,e.notes,e.location].some(s=>(s||'').toLowerCase().includes(q))));}
 function saveLocal(){state.localEvents=state.events.filter(e=>!e.googleEventId);write('hearth-events',state.localEvents);}
 function hostedAccountId(){
@@ -260,7 +261,7 @@ function updateCalendarActions(){
   $('#disconnectBtn').classList.toggle('hidden',!state.connected);
  }
 }
-function syncRange(){let start=new Date(state.date.getFullYear(),state.date.getMonth(),1),end=new Date(state.date.getFullYear(),state.date.getMonth()+1,1);if(state.app==='home'||state.view==='schedule'){start=parseDay(dateKey(new Date()));end=addDays(start,state.app==='home'?14:180);}else{start=addDays(start,-7);end=addDays(end,7);const range=monthWindowRange();if(range&&state.view==='month'){start=parseDay(range.from);end=addDays(parseDay(range.to),1);}}return {from:start.toISOString(),to:end.toISOString()};}
+function syncRange(){let start=new Date(state.date.getFullYear(),state.date.getMonth(),1),end=new Date(state.date.getFullYear(),state.date.getMonth()+1,1);if(state.app==='home'||state.view==='schedule'){start=parseDay(dateKey(new Date()));end=addDays(start,state.app==='home'?14:180);}else{start=addDays(start,-7);end=addDays(end,7);const range=month.range();if(range&&state.view==='month'){start=parseDay(range.from);end=addDays(parseDay(range.to),1);}}return {from:start.toISOString(),to:end.toISOString()};}
 async function sync(){
   if(!state.connected||state.mutating)return;
   const sequence=++syncSequence;state.loading=true;$('#connectBtn').disabled=true;$('#syncStatus').textContent='Syncing…';notice();
@@ -345,46 +346,9 @@ function renderCalendars(){
 function renderMini(){const first=state.mini,start=addDays(first,-first.getDay());$('#miniTitle').textContent=monthTitle(first);updateCalendarRegion($('#miniGrid'),['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')+Array.from({length:42},(_,i)=>{const d=addDays(start,i);return `<button data-day="${dateKey(d)}" class="${d.getMonth()!==first.getMonth()?'dim ':''}${dateKey(d)===dateKey(state.date)?'selected':''}" aria-label="${esc(d.toDateString())}">${d.getDate()}</button>`;}).join(''),{fallback:$('#todayBtn')});}
 const eventAttributes=(event,date)=>`data-event="${esc(event.id)}" data-event-day="${esc(date)}"`;
 function chip(e,date=e.date){return `<button class="event-chip" ${eventAttributes(e,date)} style="${paint(e)}" title="${esc(e.title)}">${e.pending?'◷ ':''}${e.allDay?'':esc(timeLabel(e.time))+' '}${esc(e.title)}${e.localParentId?' ↻':''}</button>`;}
-// Month view scrolls endlessly: a window of whole weeks around the focused month grows as you
-// approach either end. monthFocus is the month the scroll position shows (it drives the title).
-const monthKey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1),addMonths=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,1);
-const MONTH_STEP=3,MONTH_MAX=36;
-let monthWin=null,monthFocus='',monthScrollPending=false,monthSyncTimer=0;
-function monthWindowDates(){const first=monthWin.start,last=new Date(first.getFullYear(),first.getMonth()+monthWin.months,0),dates=[];for(let d=addDays(first,-first.getDay()),end=dateKey(addDays(last,6-last.getDay()));dateKey(d)<=end;d=addDays(d,1))dates.push(d);return dates;}
-function monthWindowRange(){if(!monthWin)return null;const dates=monthWindowDates();return {from:dateKey(dates[0]),to:dateKey(dates[dates.length-1])};}
 // Tasks due on a day show as small checkable items on the calendar.
 function taskChips(key){return homeItems('tasks').filter(t=>t.due===key).map(t=>`<label class="cal-task ${t.done?'done':''}" title="${esc(t.name)}"><input type="checkbox" data-check="${esc(t.id)}" data-kind="tasks" aria-label="Complete ${esc(t.name)} (calendar)" ${t.done?'checked':''}><span>${esc(t.name)}</span></label>`).join('');}
-function renderMonth(){
- const focus=addMonths(state.date,0);
- if(!monthWin||monthKey(focus)!==monthFocus){monthWin={start:addMonths(focus,-MONTH_STEP),months:MONTH_STEP*2+1};monthFocus=monthKey(focus);monthScrollPending=true;}
- const dates=monthWindowDates(),visible=events(),today=dateKey(new Date());
- return `<div class="month month-infinite"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(s=>`<span>${s}</span>`).join('')}</div><div class="month-grid" data-start="${dateKey(dates[0])}">${dates.map(d=>{const key=dateKey(d),month=key.slice(0,7),first=d.getDate()===1;return `<div class="day-cell ${key===today?'today':''} ${first?'month-start':''}" data-new-day="${key}" data-month="${month}"><button class="day-num ${month!==monthFocus?'dim':''}" data-new-day="${key}" aria-label="Create event on ${key}">${first?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</button>${visible.filter(e=>occursOn(e,key)).map(e=>chip(e,key)).join('')}${taskChips(key)}</div>`;}).join('')}</div></div>`;}
-// Sizes week rows so about five fit, then restores or sets the scroll position.
-function layoutMonth(anchor){
- const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid||!content.clientHeight)return;
- const header=content.querySelector('.weekdays')?.offsetHeight||32,row=Math.max(96,Math.floor((content.clientHeight-header)/5));
- grid.style.gridAutoRows=row+'px';grid.dataset.row=row;
- const cellTop=key=>{const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?cell.getBoundingClientRect().top-content.getBoundingClientRect().top:null;};
- if(anchor){const top=cellTop(anchor.key);if(top!==null)content.scrollTop+=top-anchor.top;}
- else if(monthScrollPending){monthScrollPending=false;const top=cellTop(monthFocus+'-01');if(top!==null)content.scrollTop+=top-header;}
-}
-// The week row a little below the header decides which month is in focus.
-function monthAnchor(){const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid)return null;const header=content.querySelector('.weekdays')?.offsetHeight||32,row=+grid.dataset.row||100,index=Math.max(0,Math.floor((content.scrollTop+row*.5)/row)),key=dateKey(addDays(parseDay(grid.dataset.start),index*7));const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?{key,top:cell.getBoundingClientRect().top-content.getBoundingClientRect().top,header,row,index}:null;}
-function onMonthScroll(){
- if(state.view!=='month'||state.app!=='calendar'||!monthWin)return;
- const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid)return;
- const row=+grid.dataset.row||100;let grew=false;
- if(content.scrollTop<row*2){monthWin={start:addMonths(monthWin.start,-MONTH_STEP),months:Math.min(MONTH_MAX,monthWin.months+MONTH_STEP)};grew=true;}
- else if(content.scrollTop+content.clientHeight>content.scrollHeight-row*2){const months=monthWin.months+MONTH_STEP,drop=Math.max(0,months-MONTH_MAX);monthWin={start:addMonths(monthWin.start,drop),months:months-drop};grew=true;}
- const anchor=monthAnchor();if(!anchor)return;
- const middle=addDays(parseDay(anchor.key),3),focus=monthKey(middle);
- if(focus!==monthFocus){monthFocus=focus;if(monthKey(state.date)!==focus){const now=new Date();state.date=monthKey(now)===focus?new Date(now.getFullYear(),now.getMonth(),now.getDate()):addMonths(middle,0);}state.mini=addMonths(middle,0);$('#periodTitle').textContent=monthTitle(state.date);renderMini();for(const cell of grid.querySelectorAll('.day-cell'))cell.querySelector('.day-num')?.classList.toggle('dim',cell.dataset.month!==focus);}
- if(grew){updateCalendarRegion(content,renderMonth(),{fallback:$('#viewSelect')});layoutMonth(anchor);decorateTimedEvents();clearTimeout(monthSyncTimer);monthSyncTimer=setTimeout(sync,400);}
-}
-let monthScrollFrame=0;
-$('#calendarContent').addEventListener('scroll',()=>{if(!monthScrollFrame)monthScrollFrame=requestAnimationFrame(()=>{monthScrollFrame=0;onMonthScroll();});},{passive:true});
-// Lay out again when the calendar is shown or resized; the first render can happen while it is hidden.
-new ResizeObserver(()=>{if(state.view==='month'&&$('#calendarContent .month-grid'))layoutMonth(monthScrollPending?null:monthAnchor());}).observe($('#calendarContent'));
+const month=createMonthView({state,$,events,chip,taskChips,esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync});
 function renderTimeline(){
  const start=state.view==='day'?state.date:addDays(state.date,-state.date.getDay());
  const days=Array.from({length:state.view==='day'?1:7},(_,i)=>addDays(start,i)),columns=`60px repeat(${days.length},minmax(0,1fr))`;
@@ -416,10 +380,10 @@ function render(){
   renderMini();renderCalendars();$('#viewSelect').value=state.view;
   const title=state.view==='schedule'?'Upcoming · next 6 months':state.view==='day'?state.date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',year:'numeric'}):state.view==='week'?shortDate(addDays(state.date,-state.date.getDay()))+' – '+shortDate(addDays(state.date,6-state.date.getDay())):monthTitle(state.date);
   $('#periodTitle').textContent=title;$('#prevBtn').disabled=$('#nextBtn').disabled=state.view==='schedule';
-  const content=$('#calendarContent'),markup=state.view==='month'?renderMonth():state.view==='schedule'?renderAgenda():renderTimeline();
-  const anchor=state.view==='month'&&!monthScrollPending&&content.querySelector('.month-grid')?monthAnchor():null;
+  const content=$('#calendarContent'),markup=state.view==='month'?month.render():state.view==='schedule'?renderAgenda():renderTimeline();
+  const anchor=state.view==='month'&&!month.pending&&content.querySelector('.month-grid')?month.anchor():null;
   updateCalendarRegion(content,markup,{fallback:$('#viewSelect')});
-  if(state.view==='month')layoutMonth(anchor);else monthWin=null,monthFocus='';
+  if(state.view==='month')month.layout(anchor);else month.reset();
   const nowLine=content.querySelector('.now-line');
   if(nowLine){const now=new Date();nowLine.style.top=(now.getHours()*60+now.getMinutes())+'px';}
   $('#calendarFooter').textContent=zone+' · '+(state.connected?'Google events · refreshes every minute while open':'Local events stay on this device');
@@ -541,7 +505,7 @@ document.addEventListener('change',async e=>{if(e.target.dataset.calendar){const
 $('#todayBtn').onclick=()=>{state.date=new Date();state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();};
 $('#prevBtn').onclick=()=>navigate(-1);$('#nextBtn').onclick=()=>navigate(1);
 $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()-1,1);renderMini();};$('#miniNext').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()+1,1);renderMini();};
-$('#viewSelect').onchange=e=>{state.view=e.target.value;monthWin=null;$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=7*60-12;sync();};
+$('#viewSelect').onchange=e=>{state.view=e.target.value;month.reset();$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=7*60-12;sync();};
 const calendarCreate=$('#createBtn');calendarCreate.className='primary calendar-create';calendarCreate.textContent='Add event';$('.toolbar').append(calendarCreate);
 $('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
 function signInForCalendar(button){
