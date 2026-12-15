@@ -118,3 +118,17 @@ test('A pasted list rechecks changed quantities and retries the whole offline op
  expect(items).toHaveLength(2);
  expect(items.find(item=>item.id===milk.id)).toMatchObject({...milk,amount:6});
 });
+
+test('On phones the quantity fields appear once an item is started',async({page})=>{
+ await setup(page,[]);
+ await openList(page,'shopping');
+ const options=page.locator('#groceryForm .grocery-options');
+ await expect(options).toBeHidden();
+ await page.locator('#groceryForm [name=name]').fill('Bananas');
+ await expect(options).toBeVisible();
+ await page.locator('#groceryForm [name=amount]').fill('6');
+ await page.locator('#groceryForm button.primary').click();
+ await expect(page.locator('#groceryList')).toContainText('Bananas');
+ await page.locator('#groceryList').click({position:{x:2,y:2}});
+ await expect(options).toBeHidden();
+});

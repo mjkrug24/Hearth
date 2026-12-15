@@ -287,3 +287,8 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
  .meal-day .planned-meal.has-photo>*{grid-column:2}
  .meal-day .planned-meal.has-photo>.planned-meal-photo{grid-column:1;grid-row:1/span 4;width:76px;height:76px;aspect-ratio:auto;margin:0;border-radius:12px}
 }
+
+/* Phones and tablets: quantity, unit and notes appear once you start an item, so the list starts higher */
+@media(max-width:900px){
+ #groceryForm:not(:focus-within):has([name=name]:placeholder-shown) .grocery-options{display:none}
+}
