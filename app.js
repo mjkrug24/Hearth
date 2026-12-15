@@ -4,7 +4,7 @@ import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
 import {createMonthView} from './calendar-month.js';
-import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,layoutEvents,isDateKey} from './calendar-model.js';
+import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey} from './calendar-model.js';
 import {recipes,mealGroups} from './recipes.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
@@ -348,7 +348,8 @@ const eventAttributes=(event,date)=>`data-event="${esc(event.id)}" data-event-da
 function chip(e,date=e.date){return `<button class="event-chip" ${eventAttributes(e,date)} style="${paint(e)}" title="${esc(e.title)}">${e.pending?'◷ ':''}${e.allDay?'':esc(timeLabel(e.time))+' '}${esc(e.title)}${e.localParentId?' ↻':''}</button>`;}
 // Tasks due on a day show as small checkable items on the calendar.
 // Pass list to reuse one tasks lookup across many days.
-function taskChips(key,list=homeItems('tasks')){return list.filter(t=>t.due===key).map(t=>`<label class="cal-task ${t.done?'done':''}" title="${esc(t.name)}"><input type="checkbox" data-check="${esc(t.id)}" data-kind="tasks" aria-label="Complete ${esc(t.name)} (calendar)" ${t.done?'checked':''}><span>${esc(t.name)}</span></label>`).join('');}
+const taskChip=t=>`<label class="cal-task ${t.done?'done':''}" title="${esc(t.name)}"><input type="checkbox" data-check="${esc(t.id)}" data-kind="tasks" aria-label="Complete ${esc(t.name)} (calendar)" ${t.done?'checked':''}><span>${esc(t.name)}</span></label>`;
+function taskChips(key,list=homeItems('tasks')){return list.filter(t=>t.due===key).map(taskChip).join('');}
 const month=createMonthView({state,$,events,chip,taskChips,tasks:()=>homeItems('tasks'),esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync});
 function renderTimeline(){
  const start=state.view==='day'?state.date:addDays(state.date,-state.date.getDay());
@@ -369,13 +370,17 @@ function renderTimeline(){
  }).join('');
  return `<div class="timeline" style="grid-template-columns:${columns};${days.length===1?'min-width:0':''}"><div class="timeline-header" style="grid-template-columns:${columns}"><div class="timeline-zone">All day</div>${headers}</div><div class="time-gutter">${hours}</div>${body}</div>`;
 }
+// Schedule: the next 180 days of events, with open tasks on their due day.
+// Open overdue tasks join today so nothing slips out of view; finished ones stay crossed off.
 function renderAgenda(){
- const today=dateKey(new Date()),end=addDays(parseDay(today),180),days=[],visible=events();
+ const today=dateKey(new Date()),end=addDays(parseDay(today),180),last=dateKey(addDays(end,-1)),days=[],byDay=eventsByDay(events(),today,last);
+ const q=$('#searchInput').value.trim().toLowerCase(),tasks=new Map();
+ for(const t of homeItems('tasks'))if(t.due&&t.due<=last&&(t.done?t.due>=today:true)&&(!q||t.name.toLowerCase().includes(q))){const key=t.due<today?today:t.due;(tasks.get(key)||tasks.set(key,[]).get(key)).push(t);}
  for(let d=parseDay(today);d<end;d=addDays(d,1)){
-  const key=dateKey(d),list=visible.filter(e=>occursOn(e,key)).sort((a,b)=>Number(b.allDay)-Number(a.allDay)||(a.time||'').localeCompare(b.time||''));
-  if(list.length)days.push(`<section class="agenda-day"><div class="agenda-date">${esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</div><div>${list.map(e=>`<button class="agenda-event" ${eventAttributes(e,key)} style="border-color:${safeColor(calendarFor(e).backgroundColor)}"><time>${e.allDay?'All day':esc(timeLabel(e.time)+' – '+timeLabel(e.end))}</time><span>${esc(e.title)}<small class="muted"> · ${esc(calendarFor(e).name)}</small></span></button>`).join('')}</div></section>`);
+  const key=dateKey(d),list=(byDay.get(key)||[]).slice().sort((a,b)=>Number(b.allDay)-Number(a.allDay)||(a.time||'').localeCompare(b.time||'')),due=tasks.get(key)||[];
+  if(list.length||due.length)days.push(`<section class="agenda-day"><div class="agenda-date">${esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</div><div>${due.length?`<div class="agenda-tasks">${due.map(taskChip).join('')}</div>`:''}${list.map(e=>`<button class="agenda-event" ${eventAttributes(e,key)} style="border-color:${safeColor(calendarFor(e).backgroundColor)}"><time>${e.allDay?'All day':esc(timeLabel(e.time)+' – '+timeLabel(e.end))}</time><span>${esc(e.title)}<small class="muted"> · ${esc(calendarFor(e).name)}</small></span></button>`).join('')}</div></section>`);
  }
- return '<div class="agenda">'+(days.join('')||'<p class="empty">No upcoming events match your selected calendars and search.</p>')+'</div>';
+ return '<div class="agenda">'+(days.join('')||'<p class="empty">No upcoming events or tasks match your selected calendars and search.</p>')+'</div>';
 }
 function render(){
   renderMini();renderCalendars();$('#viewSelect').value=state.view;

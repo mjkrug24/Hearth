@@ -205,6 +205,9 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 .cal-task input{width:14px;height:14px;min-height:0;margin:0;flex:none}
 .cal-task span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cal-task.done span{text-decoration:line-through;color:var(--muted)}
+.agenda-tasks{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.agenda-tasks .cal-task{margin:0;padding:6px 12px 6px 8px;gap:8px;font-size:14px;border-radius:999px}
+.agenda-tasks .cal-task input{width:16px;height:16px}
 
 /* Phones: all seven days fit the screen; events and tasks shrink to one-line labels. */
 @media(max-width:700px){

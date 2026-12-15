@@ -258,6 +258,16 @@ test('Tasks show on their due day in the calendar and can be completed there',as
  await expect(page.locator('.cal-task.done').filter({hasText:'Pay rent'})).toHaveCount(1);await expect(page.locator('#eventDialog')).not.toBeVisible();
  await page.selectOption('#taskFilter','done');await expect(page.getByLabel('Complete Pay rent',{exact:true})).toBeChecked();
 });
+test('Open tasks show in the Schedule view, with overdue ones under today',async({page})=>{
+ await local(page,{tasks:[{id:id(),kind:'tasks',name:'Pay rent',due:'2026-09-18',done:false},{id:id(),kind:'tasks',name:'Call plumber',due:'2026-09-10',done:false},{id:id(),kind:'tasks',name:'Old chore',due:'2026-09-12',done:true}]});await go(page,'Calendar');
+ await page.selectOption('#viewSelect','schedule');
+ const day=name=>page.locator('.agenda-day').filter({has:page.locator('.cal-task',{hasText:name})}).locator('.agenda-date');
+ await expect(day('Pay rent')).toContainText('Sep 18');await expect(day('Call plumber')).toContainText('Sep 15');
+ await expect(page.locator('.agenda .cal-task',{hasText:'Old chore'})).toHaveCount(0);
+ await expect(page.locator('.agenda .cal-task',{hasText:'Call plumber'})).toHaveCount(1);
+ await page.getByLabel('Complete Pay rent (calendar)',{exact:true}).check();
+ await expect(page.locator('.agenda .cal-task.done',{hasText:'Pay rent'})).toHaveCount(1);
+});
 test('Clicking a calendar day can add a task due that day',async({page})=>{
  await local(page,{tasks:[]});await go(page,'Calendar');await page.selectOption('#viewSelect','month');
  await page.locator('[data-new-day="2026-09-22"].day-cell').click({position:{x:60,y:60}});
