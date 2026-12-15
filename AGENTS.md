@@ -13,7 +13,7 @@ Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js`
 | Workout plan, logging, progress, routines | `workout-board.js`, `workout-ui.js`, `workout-model.js`, `workout-progress.js`, `workout-templates.js` | `workout-today.spec.js`, `workout.spec.js`, `workout-active.spec.js`, `workout-library.spec.js` |
 | Home, tasks, Quick Add | `household-ui.js`, `quick-add.js`, `household-model.js` | `household-ui.spec.js`, `new-workflows.spec.js` |
 | Calendar, Google connection | `app.js`, `calendar-model.js`, `planning.js`, `api/google/`, `api/oauth/` | `ui.spec.js`, `supabase-flow.spec.js` |
-| Accounts, storage, sync | `app.js`, `account-backend.js`, `household-store.js`, `offline.js`, `settings-merge.js` | `sync-recovery.spec.js`, `supabase-flow.spec.js` |
+| Accounts, storage, sync | `app.js`, `account-backend.js`, `household-store.js`, `offline.js`, `settings-merge.js`, `sync-details.js` | `sync-recovery.spec.js`, `supabase-flow.spec.js` |
 | Media | `media-ui.js`, `api/media.js` | `media.spec.js` |
 
 `styles.css` covers the shell and Calendar. `warm.css` covers household screens and the shared theme. `workouts.css` covers workouts.
