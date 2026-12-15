@@ -26,8 +26,8 @@ main{height:calc(100dvh - 68px)}
 /* Five places fit in the header from 900px; narrower screens use the bottom bar. */
 @media(min-width:901px){
  .app-tabs{position:static;display:flex;height:auto;padding:0;border:0;background:transparent}
- .app-tabs .nav-item{flex-direction:row;gap:8px;padding:8px 14px;font-size:15px}
- .app-tabs .nav-item svg{width:19px;height:19px}
+ .app-tabs .nav-item{flex-direction:row;gap:8px;font-size:15px}
+
  main{height:calc(100dvh - 68px)}
  #undoBar{bottom:24px}
  #toast{bottom:24px}
