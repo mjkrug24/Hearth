@@ -215,7 +215,10 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
  .month-infinite .day-cell{padding:2px 1px;overflow:hidden}
  .month-infinite .day-num{width:30px;height:30px;min-height:0;margin:0 auto 2px;font-size:12px}
  .month-infinite .day-cell.month-start .day-num{width:auto;padding-inline:4px;font-size:11px}
- .month-infinite .event-chip{min-height:0;margin:1px 0;padding:1px 3px;border-radius:4px;font-size:10px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:clip}
- .month-infinite .cal-task{font-size:10px;padding:0 2px;gap:2px;border-radius:4px}
+ /* Phones: titles matter more than times in a narrow month cell; up to two lines each, time on tap. */
+ .month-infinite .event-chip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-height:0;margin:1px 0;padding:1px 3px;border-radius:4px;font-size:10px;line-height:12px;white-space:normal;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+ .month-infinite .event-chip .chip-time{display:none}
+ .month-infinite .cal-task{align-items:flex-start;font-size:10px;line-height:12px;padding:1px 2px;gap:2px;border-radius:4px}
+ .month-infinite .cal-task span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
  .month-infinite .cal-task input{width:11px;height:11px}
 }
