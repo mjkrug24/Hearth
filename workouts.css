@@ -169,7 +169,7 @@
 .workout-start-actions :is(.primary,.button){font-size:13px;min-height:44px;width:auto}
 .workout-start-actions .primary{padding-inline:20px}
 .workout-start-actions [aria-disabled=true]{opacity:.72;cursor:wait}
-.workout-session-adjust{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-top:14px}
+.workout-session-adjust{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:6px 20px;margin-top:14px}
 .workout-once-focus{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:13px;color:var(--muted)}
 .workout-once-focus select{width:auto;min-height:44px;color:var(--text);background:var(--bg)}
 .workout-session-preview{padding:16px clamp(17px,3vw,26px)}
