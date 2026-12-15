@@ -11,3 +11,530 @@
  #homeWorkspace>.section-tabs{margin-left:0}
  .agenda{max-width:none;padding:16px var(--page-gutter)}
 }
+
+/* Full-width layout: home .
+   Today page on wide screens:
+   901-1099px   two columns as before (plan and to-do | summaries stacked).
+   1100-1679px  plan and to-do side by side, then the four summaries as a row of stat tiles.
+                Both rows share one rhythm: the gap between plan and to-do lines up with the middle tile gap.
+   1680px+      one row: plan | to-do | the summaries as a 2x2 tile grid. Everything is top-aligned;
+                only plan and to-do share a bottom edge, and tiles never grow past their content.
+   household-ui.js renders two pieces that only these screens show (hidden attribute elsewhere):
+   the Workouts week figure and the Coming up "Week plan" link. */
+@media(min-width:901px){
+ /* Heading row: the storage note sits on the date's line and ends at the cards' right edge. */
+ #homeWorkspace[data-screen=home] .home-heading{align-items:flex-end;gap:24px;margin-bottom:24px}
+ #homeWorkspace[data-screen=home] .home-heading .storage-badge{font-size:13px;line-height:22px;padding:0;min-height:0;margin:0 0 0 auto}
+ #dashboard.today-board{gap:var(--gap)}
+ #dashboard .today-main,#dashboard .today-side{gap:var(--gap)}
+ /* Text links inside the cards line up with the card headings. */
+ #dashboard .summary-card>.text-button,#dashboard .today-actions .text-button{padding-inline:0}
+ /* Every summary link ends in the same chevron as "Open shopping list". */
+ #homeMacroSummary>.text-button:after,#homeWorkoutSummary>.text-button:after{content:'';width:22px;height:22px;flex-shrink:0;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E") center/contain no-repeat}
+ /* Workouts leads with a figure like its neighbours: training days in the last week.
+    Today's session is already in To do, so the tile does not repeat it. */
+ #dashboard #homeWorkoutSummary>.workout-week-summary[hidden]{display:block}
+ #dashboard #homeWorkoutSummary>.workout-week-summary+.workout-next{display:none}
+ #dashboard #homeWorkoutSummary>.workout-next{color:var(--muted)}
+ /* Coming up: meal name first, its day underneath; at most two meals, then a link to the week. */
+ #dashboard .home-cooking .upcoming-meal .text-button{order:-1;font-size:16px;line-height:1.35;min-height:0;padding:0 0 2px}
+ #dashboard .home-cooking .upcoming-meal{padding:8px 0}
+ #dashboard .home-cooking .upcoming-meal:first-of-type{padding-top:2px}
+ #dashboard .home-cooking .upcoming-meal:nth-of-type(n+3){display:none}
+ #dashboard .home-cooking>.home-week-link[hidden]{display:inline-flex}
+ /* Empty states read at body size, not as footnotes. */
+ #dashboard .today-section>p.muted,#dashboard .home-cooking>p.muted{font-size:15px}
+}
+
+@media(min-width:1100px){
+ #dashboard.today-board{grid-template-columns:minmax(0,1fr);align-items:start}
+ #dashboard .today-main{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ #dashboard .today-side{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+ /* Cards in a row share edges; their links settle on one line at the bottom. */
+ #dashboard .today-section,#dashboard .summary-card{display:flex;flex-direction:column;min-width:0}
+ #dashboard .today-section>.today-actions{margin-top:auto;padding-top:14px}
+ #dashboard .summary-card>.text-button{margin-top:auto;align-self:flex-start}
+ #dashboard .summary-card>p:last-of-type,#dashboard .home-cooking>.upcoming-meal:is(:nth-of-type(2),:last-of-type){margin-bottom:12px}
+ /* A wide plan card lays each meal out as one row: photo, name and status, then its actions. */
+ #dashboard .today-plan{container:today-plan/inline-size}
+ @container today-plan (min-width:540px){
+  #dashboard .day-timeline .dinner-preview{align-items:center}
+  #dashboard .day-timeline .dinner-preview>div{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-items:center}
+  #dashboard .day-timeline .dinner-preview .meal-flow{display:contents}
+  #dashboard .day-timeline .dinner-preview>div>*,#dashboard .day-timeline .dinner-preview .meal-flow>*{grid-column:1}
+  #dashboard .day-timeline .dinner-preview .meal-stage{margin:2px 0 0}
+  #dashboard .day-timeline .dinner-preview .meal-flow-actions{grid-column:2;grid-row:1/span 3}
+  #dashboard .day-timeline .dinner-preview .meal-flow-actions>.primary{flex:none;padding:8px 18px}
+ }
+}
+
+@media(min-width:1680px){
+ #dashboard.today-board{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+ #dashboard .today-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-content:start}
+}
+
+/* Full-width layout: meals .
+   Meals spreads into a board on wide windows: the section tabs join the page title,
+   Today becomes meals + upcoming beside the macros card, Week gets roomy day columns
+   with its actions in the card heading, and Recipes turns into a photo grid. */
+@media(min-width:901px){
+ /* Page heading: title, section tabs and sync badge share one row. */
+ #homeWorkspace[data-screen=meals]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:clamp(24px,2.4vw,40px);align-content:start}
+ #homeWorkspace[data-screen=meals]>*{grid-column:1/-1;min-width:0}
+ /* Beat warm.css's two-id centring rule: auto side margins would shrink grid items to their content. */
+ #homeWorkspace[data-screen=meals]>:is(#mealTodayPanel,#mealWeekPanel,#foodActivity,.home-grid,.home-heading){margin-inline:0;max-width:none}
+ #homeWorkspace[data-screen=meals]>.home-heading{display:contents}
+ #homeWorkspace[data-screen=meals]>.home-heading>div{grid-column:1;grid-row:1;align-self:center;margin-bottom:28px}
+ #homeWorkspace[data-screen=meals]>.home-heading>.storage-badge{grid-column:3;grid-row:1;align-self:center;margin:0 0 28px}
+ #homeWorkspace[data-screen=meals]>#mealSections{grid-column:2;grid-row:1;align-self:center;justify-self:start;margin:0 0 28px}
+
+ /* Today: one heading row holding the day picker and the planning buttons. */
+ #homeWorkspace[data-screen=meals] .today-meal-heading{gap:12px 16px;margin:0}
+ #homeWorkspace[data-screen=meals] .today-meal-heading h2{flex:0 0 auto;order:0}
+ #homeWorkspace[data-screen=meals] .today-meal-heading .macro-day-controls{order:1;flex:0 1 auto;flex-wrap:nowrap;margin-right:auto;padding-left:16px;border-left:1px solid var(--line)}
+ #homeWorkspace[data-screen=meals] #draftTodayMeals{order:2}
+ #homeWorkspace[data-screen=meals] #planTodayMeal{order:3}
+ /* Today below 1180px: meals beside upcoming cooking, the macros card full width underneath. */
+ #homeWorkspace[data-screen=meals] #mealTodayPanel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);align-items:start}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>*{grid-column:1/-1;min-width:0}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#todayMealList{grid-column:1;grid-row:2;grid-template-columns:minmax(0,1fr);margin:0}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#upcomingCooking{grid-column:2;grid-row:2;margin:0}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#macroTracker{margin:0}
+ #homeWorkspace[data-screen=meals] .today-meals .meal-flow-actions>.primary{flex:0 1 auto}
+
+ /* Macro forms: fields and their button share a row instead of a screen-wide button. */
+ #homeWorkspace[data-screen=meals] #macroTracker .macro-target-grid{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+ #homeWorkspace[data-screen=meals] #macroTracker .macro-target-grid>button{grid-column:auto;white-space:nowrap}
+ #homeWorkspace[data-screen=meals] #macroManualForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,220px);gap:12px;align-items:end}
+ #homeWorkspace[data-screen=meals] #macroManualForm>label:first-child{grid-column:1;grid-row:1;margin:0}
+ #homeWorkspace[data-screen=meals] #macroManualForm>.food-log-source{grid-column:2;grid-row:1;margin:0;max-width:none}
+ #homeWorkspace[data-screen=meals] #macroManualForm>.food-log-source select{width:100%}
+ #homeWorkspace[data-screen=meals] #macroManualForm>:not(label){grid-column:1/-1}
+ #homeWorkspace[data-screen=meals] #macroManualForm>.error:empty{display:none}
+
+ /* Week: actions sit in the card heading; each day is a tall column with its meals as cards. */
+ #homeWorkspace[data-screen=meals] .week-plan{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:10px;align-items:center;margin:0}
+ #homeWorkspace[data-screen=meals] .week-plan>*{grid-column:1/-1;min-width:0}
+ #homeWorkspace[data-screen=meals] .week-plan>.card-heading{grid-column:1;grid-row:1;margin:0;justify-content:flex-start;gap:8px 24px}
+ #homeWorkspace[data-screen=meals] .week-plan>.card-heading>div{display:flex;align-items:center;gap:4px}
+ #homeWorkspace[data-screen=meals] #mealWeekTitle{min-width:120px;text-align:center;font-weight:600}
+ #homeWorkspace[data-screen=meals] #draftWeekMeals{grid-column:2;grid-row:1;margin:0}
+ #homeWorkspace[data-screen=meals] #buildShopping{grid-column:3;grid-row:1}
+ #homeWorkspace[data-screen=meals] .week-plan>p.muted{margin:14px 0 0}
+ #homeWorkspace[data-screen=meals] #mealWeekGrid{gap:12px;margin:22px 0 0;overflow:visible}
+ #homeWorkspace[data-screen=meals] .meal-day{display:flex;flex-direction:column;gap:10px;min-height:clamp(300px,40vh,480px);padding:10px;border-radius:14px;background:var(--page);border:1px solid transparent}
+ #homeWorkspace[data-screen=meals] .meal-day.is-today{border-color:var(--brand)}
+ #homeWorkspace[data-screen=meals] .meal-day>strong{margin:0 0 2px;font-size:14px;color:var(--muted)}
+ #homeWorkspace[data-screen=meals] .meal-day.is-today>strong{color:var(--brand)}
+ #homeWorkspace[data-screen=meals] .meal-day .planned-meal{margin:0;padding:10px;border:0;border-radius:12px;background:var(--card);box-shadow:var(--card-shadow)}
+ #homeWorkspace[data-screen=meals] .meal-day .planned-meal>.text-button{min-height:0;padding:0;font-size:15px;line-height:1.35;color:var(--text)}
+ #homeWorkspace[data-screen=meals] .meal-day .planned-meal>small{margin:4px 0 0}
+ #homeWorkspace[data-screen=meals] .meal-day .meal-flow{margin-top:4px}
+ #homeWorkspace[data-screen=meals] .meal-day>.button{margin-top:auto;width:100%;background:transparent;border:1px dashed var(--line);color:var(--muted);box-shadow:none}
+ #homeWorkspace[data-screen=meals] .meal-day>.button:hover{background:var(--card);color:var(--brand);border-color:var(--brand)}
+ #homeWorkspace[data-screen=meals] .meal-day:not(:has(.planned-meal))>.button{flex:1;margin-top:0}
+
+ /* Recipes: a tidy filter bar and a photo grid that adds columns as the window grows. */
+ #homeWorkspace[data-screen=meals] .home-grid{gap:var(--gap);align-items:start}
+ #homeWorkspace[data-screen=meals] .home-grid>.meal-balance{justify-self:start;width:min(100%,640px)}
+ #homeWorkspace[data-screen=meals] .home-grid>.meal-balance:not([open]){width:auto}
+ #homeWorkspace[data-screen=meals] .meal-balance #mealInput{display:block;width:100%}
+ #homeWorkspace[data-screen=meals] #recipesPanel>.card-heading{margin-bottom:4px}
+ #homeWorkspace[data-screen=meals] #recipeRecommendationHint{margin:0;font-size:13px}
+ #homeWorkspace[data-screen=meals] .recipe-filters{gap:10px;margin:20px 0 22px}
+ #homeWorkspace[data-screen=meals] .recipe-filters input[type=search]{flex:0 1 420px;min-width:240px}
+ #homeWorkspace[data-screen=meals] .recipe-filters select{width:auto;min-width:170px}
+ #homeWorkspace[data-screen=meals] .recipe-filters label.check{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border-radius:999px;background:var(--soft);font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+ #homeWorkspace[data-screen=meals] .recipe-filters label.check:has(input:checked){background:var(--brand-wash);color:var(--brand)}
+ #homeWorkspace[data-screen=meals] .recipe-filters label.check input{margin:0;width:18px;height:18px}
+ #homeWorkspace[data-screen=meals] #recipeList{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--gap)}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button{flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;border:0;border-radius:16px;background:var(--page);text-align:left}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button:hover{background:var(--soft)}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+ #homeWorkspace[data-screen=meals] #recipeList .recipe-art{width:100%;height:auto;aspect-ratio:16/10;border-radius:0}
+ #homeWorkspace[data-screen=meals] #recipeList .recipe-art img.recipe-thumb{border-radius:0}
+ #homeWorkspace[data-screen=meals] #recipeList .recipe-art svg{width:40px;height:40px}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button>span:nth-child(2){padding:14px 16px 18px}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button strong{font-size:16px;line-height:1.35;margin-bottom:6px}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button small{margin-top:2px}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button .macro-fit{margin-top:8px}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button>svg{display:none}
+ #homeWorkspace[data-screen=meals] #recipeList>.empty{grid-column:1/-1}
+
+ /* Recent food changes: a compact footer while closed, changes side by side when open. */
+ #homeWorkspace[data-screen=meals]>#foodActivity{margin:var(--gap) 0 0;justify-self:start}
+ #homeWorkspace[data-screen=meals]>#foodActivity[open]{width:min(100%,560px)}
+ #homeWorkspace[data-screen=meals]>#foodActivity[open]:has(#foodActivityRows>article~article){justify-self:stretch;width:auto}
+ #homeWorkspace[data-screen=meals] #foodActivityRows{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 var(--gap)}
+ #homeWorkspace[data-screen=meals] #foodActivityRows>:not(article){grid-column:1/-1}
+}
+
+/* Today board: planned and upcoming meals on the left, macros and the food log beside them. */
+@media(min-width:1180px){
+ #homeWorkspace[data-screen=meals] #mealTodayPanel{grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);grid-template-rows:auto auto auto auto 1fr;align-items:start}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>.today-meal-heading{grid-column:1/-1;grid-row:1}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#todayMealList{grid-column:1;grid-row:2}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#upcomingCooking{grid-column:1;grid-row:3;margin:0}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#leftoversPanel{grid-column:1;grid-row:4;margin:0}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#macroTracker{grid-column:2;grid-row:2/-1}
+}
+
+/* Recipes: meal balance becomes a side panel beside the recipe grid. */
+@media(min-width:1600px){
+ #homeWorkspace[data-screen=meals] .home-grid{grid-template-columns:minmax(0,1fr) clamp(280px,20vw,380px)}
+ #homeWorkspace[data-screen=meals] .home-grid>#recipesPanel{grid-column:1;grid-row:1}
+ #homeWorkspace[data-screen=meals] .home-grid>.meal-balance.meal-balance{grid-column:2;grid-row:1;justify-self:stretch;width:auto;position:sticky;top:0}
+ #homeWorkspace[data-screen=meals] #recipeList{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+}
+
+/* Week: on roomier columns, Start cooking and the menu share a row; the hint joins the heading. */
+@media(min-width:1440px){
+ #homeWorkspace[data-screen=meals] .week-plan{grid-template-columns:minmax(0,1fr) auto auto auto}
+ #homeWorkspace[data-screen=meals] .week-plan>p.muted{grid-column:2;grid-row:1;margin:0 8px 0 0;max-width:340px;text-align:right}
+ #homeWorkspace[data-screen=meals] #draftWeekMeals{grid-column:3}
+ #homeWorkspace[data-screen=meals] #buildShopping{grid-column:4}
+}
+@media(min-width:1600px){
+ #homeWorkspace[data-screen=meals] .meal-day{padding:14px}
+ #homeWorkspace[data-screen=meals] .meal-day .meal-flow-actions>.primary{white-space:nowrap}
+ #homeWorkspace[data-screen=meals] .meal-day .planned-meal{padding:12px 14px}
+ #homeWorkspace[data-screen=meals] .meal-day .meal-flow-actions{flex-wrap:nowrap}
+ #homeWorkspace[data-screen=meals] .meal-day .meal-flow-actions>.primary{flex:1 1 auto}
+ #homeWorkspace[data-screen=meals] .meal-day .meal-menu{margin-left:0}
+}
+
+/* Very wide: Today splits into three columns, upcoming cooking in the middle. */
+@media(min-width:2200px){
+ #homeWorkspace[data-screen=meals] #mealTodayPanel{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr);grid-template-rows:auto auto auto 1fr}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#todayMealList{grid-column:1;grid-row:2/-1}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#upcomingCooking{grid-column:2;grid-row:2}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#leftoversPanel{grid-column:2;grid-row:3}
+ #homeWorkspace[data-screen=meals] #mealTodayPanel>#macroTracker{grid-column:3;grid-row:2/-1}
+ #homeWorkspace[data-screen=meals] #recipeList{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+}
+
+/* Full-width layout: lists .
+   Tasks, Shopping and Pantry share one shape on wide screens:
+   - The section tabs move up onto the page heading row and start where the list column starts.
+   - A side panel (title, add form, list tools) sits on the left as one card; its card surface is the
+     panel's ::before, so the separate form pieces read as one card without extra markup.
+   - The list fills the rest of the width: grocery aisles and task groups become cards that add
+     columns as the window grows; pantry items flow into newspaper columns inside one card. */
+@media(min-width:901px){
+ #homeWorkspace:is([data-screen=tasks],[data-screen=shopping]){--lists-side:clamp(296px,calc(14vw + 128px),400px);--lists-pad:clamp(20px,1.4vw,26px)}
+
+ /* Heading row: title over the side panel, tabs over the list column, sync note at the right. */
+ #homeWorkspace:is([data-screen=tasks],[data-screen=shopping]) .home-heading{display:flex;align-items:center;height:48px;margin:0 0 var(--gap)}
+ #homeWorkspace>#listSections{margin:calc(-48px - var(--gap)) 0 var(--gap) calc(var(--lists-side) + var(--gap));height:48px;align-items:center;position:relative}
+
+ /* Shared panel shape. Rows: the side panel's pieces, then a filler row that absorbs the list's height. */
+ :is(#tasksPanel,#groceriesPanel,#pantryPanel):not(.hidden){display:grid;grid-template-columns:var(--lists-side) minmax(0,1fr);column-gap:var(--gap);align-items:start;background:transparent;box-shadow:none;border-radius:0;padding:0}
+ :is(#tasksPanel,#groceriesPanel,#pantryPanel)::before{content:'';grid-column:1;align-self:stretch;background:var(--card);border-radius:var(--radius);box-shadow:var(--card-shadow)}
+ :is(#tasksPanel,#groceriesPanel,#pantryPanel)>*{grid-column:1;min-width:0}
+ :is(#tasksPanel,#groceriesPanel,#pantryPanel)>.card-heading{grid-row:1;margin:0;padding:calc(var(--lists-pad) - 4px) var(--lists-pad) 0;min-height:0}
+ :is(#tasksPanel,#groceriesPanel,#pantryPanel)>.card-heading .text-button{padding-inline:0}
+ :is(#tasksPanel,#groceriesPanel,#pantryPanel) .add-form{margin:14px 0 0;padding:0 var(--lists-pad)}
+
+ /* List groups (task days, grocery aisles) become cards. */
+ :is(#taskList,#activeGroceries)>.list-group{background:var(--card);border:0;border-radius:var(--radius);box-shadow:var(--card-shadow);padding:6px var(--lists-pad) 6px;min-width:0}
+ :is(#taskList,#activeGroceries)>.list-group>h3{margin:16px 0 4px}
+ :is(#taskList,#activeGroceries)>.list-group>.list-row:last-child{border-bottom:0}
+ :is(#taskList,#groceryList) .empty{background:var(--card);border:0;box-shadow:var(--card-shadow)}
+
+ /* Tasks. */
+ #tasksPanel:not(.hidden){grid-template-rows:auto auto auto minmax(0,1fr)}
+ #tasksPanel::before{grid-row:1/4}
+ #taskForm{grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ #taskForm>input[name=name]{grid-column:1/-1;width:100%}
+ #taskForm>input[name=due]{width:100%;min-width:0}
+ #taskForm>:is(details,.error){grid-column:1/-1;margin:0}
+ #taskForm .task-options .form-grid{grid-template-columns:minmax(0,1fr)}
+ #tasksPanel>label.muted{grid-row:3;display:flex;align-items:center;gap:10px;margin:6px var(--lists-pad) 0;padding:14px 0 var(--lists-pad);border-top:1px solid var(--line)}
+ #tasksPanel>label.muted select{flex:1;min-width:0}
+ #taskList{grid-column:2;grid-row:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--gap);align-items:start}
+ #taskList>:not(.list-group){grid-column:1/-1}
+
+ /* Shopping. */
+ #groceriesPanel:not(.hidden){grid-template-rows:auto auto auto auto minmax(0,1fr)}
+ #groceriesPanel::before{grid-row:1/5}
+ #groceryForm{grid-row:2;gap:10px}
+ #groceryForm .grocery-options{display:block}
+ #groceryForm .grocery-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
+ #groceryForm .grocery-fields .compact-field :is(input,select){width:100%}
+ #groceryForm .grocery-notes{margin-top:8px}
+ #grocerySuggestions{grid-row:3;margin:12px 0 0;padding:0 var(--lists-pad)}
+ #groceriesPanel>.shopping-tools{grid-row:4;margin:16px var(--lists-pad) 0;padding:16px 0 var(--lists-pad);border-bottom:0;gap:10px 14px}
+ /* Aisles stack into balanced columns (masonry) that add columns as the list column grows. When every aisle
+    fits side by side, they become one row of equal cards instead, so no column is left empty. */
+ #groceryList{grid-column:2;grid-row:1/-1;container-type:inline-size}
+ #activeGroceries{columns:300px;column-gap:var(--gap)}
+ #activeGroceries>.list-group{break-inside:avoid;margin:0 0 var(--gap)}
+ #activeGroceries>:not(.list-group){column-span:all}
+ /* N aisles in one row: each takes an equal share; one or two keep a readable width. */
+ #activeGroceries:not(:has(>.list-group:nth-child(2))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,640px);gap:var(--gap);align-items:start}
+ @container (min-width:624px){#activeGroceries:not(:has(>.list-group:nth-child(3))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,640px);gap:var(--gap);align-items:start}}
+ @container (min-width:948px){#activeGroceries:has(>.list-group:nth-child(3)):not(:has(>.list-group:nth-child(4))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:start}}
+ @container (min-width:1272px){#activeGroceries:has(>.list-group:nth-child(4)):not(:has(>.list-group:nth-child(5))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:start}}
+ @container (min-width:1596px){#activeGroceries:has(>.list-group:nth-child(5)):not(:has(>.list-group:nth-child(6))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:start}}
+ @container (min-width:1920px){#activeGroceries:has(>.list-group:nth-child(6)):not(:has(>.list-group:nth-child(7))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:start}}
+ #activeGroceries>.list-group:last-child{margin-bottom:0}
+ #groceryList>.purchased{margin-top:var(--gap);background:var(--card);border-radius:var(--radius);box-shadow:var(--card-shadow);padding:6px var(--lists-pad)}
+ #groceryList>.purchased>summary{padding:10px 0}
+
+ /* Pantry: side panel (add card, use soon, staples); toolbar and item columns on the right. */
+ #pantryPanel:not(.hidden){grid-template-rows:auto auto auto auto minmax(0,1fr)}
+ #pantryPanel::before{grid-row:1/3}
+ #pantryForm{grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;padding-bottom:var(--lists-pad)}
+ #pantryForm>input[name=name]{grid-column:1/3;grid-row:1;width:100%}
+ #pantryForm>button.primary{grid-column:3;grid-row:1}
+ #pantryForm>input[name=amount]{grid-column:1;grid-row:2;width:100%;min-width:0}
+ #pantryForm>select[name=unit]{grid-column:2/-1;grid-row:2;width:100%;min-width:0}
+ #pantryForm>.compact-field{grid-column:1/-1;grid-row:3;display:grid;gap:5px}
+ #pantryForm>.compact-field input{width:100%}
+ #pantryForm>.pantry-nutrition{grid-column:1/-1;grid-row:4;margin:0;padding:6px 0 0}
+ #pantryForm .pantry-nutrition .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #useSoon{grid-row:3;margin:var(--gap) 0 0;border-radius:var(--radius);padding:18px var(--lists-pad)}
+ #useSoon .text-button{padding-inline:0}
+ #stapleSettings{grid-row:4;margin:var(--gap) 0 0;border:0;background:var(--card);border-radius:var(--radius);box-shadow:var(--card-shadow);padding:6px var(--lists-pad)}
+ #stapleSettings>summary{padding:10px 0}
+ #stapleSettings[open]{padding-bottom:var(--lists-pad)}
+ #stapleSettings #stapleForm .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #stapleSettings #stapleForm .form-grid>label:first-child{grid-column:1/-1}
+ /* The toolbar spans every row so its height never stretches the side panel's title row; the list clears it. */
+ #pantryPanel>.pantry-filters{grid-column:2;grid-row:1/-1;height:68px;align-content:end;grid-template-columns:minmax(0,440px) minmax(170px,240px);justify-content:start;padding-right:180px}
+ #pantryPanel>#pantryCount{grid-column:2;grid-row:1/-1;justify-self:end;align-self:start;margin:0;line-height:44px;transform:translateY(24px)}
+ /* Items become soft tiles in a grid inside one card; a short pantry stretches its few tiles across the row. */
+ #pantryList{grid-column:2;grid-row:1/-1;margin-top:calc(68px + var(--gap));background:var(--card);border-radius:var(--radius);box-shadow:var(--card-shadow);padding:var(--lists-pad);display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+ #pantryList:has(>.list-row:nth-child(4)){grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+ #pantryList>.list-row{border:0;border-radius:14px;background:var(--page);padding:8px 8px 8px 14px;min-width:0}
+ #pantryList>:not(.list-row){grid-column:1/-1}
+ #pantryList>.empty{box-shadow:none}
+
+ /* Recent food changes follows the side panel's width while it is closed. */
+ #homeWorkspace[data-screen=shopping] #foodActivity:not([open]){width:var(--lists-side);margin:var(--gap) 0 0}
+ #homeWorkspace[data-screen=shopping] #foodActivity{margin-top:var(--gap)}
+}
+@media(min-width:1280px){
+ /* One or two groups keep a readable width instead of stretching across the window. */
+ #taskList:not(:has(>.list-group:nth-child(3))){grid-template-columns:repeat(2,minmax(0,600px))}
+}
+
+/* Full-width layout: workouts .
+   Phone and tablet (<=900px) keep the stacked layout from workouts.css; nothing here applies below 901px. */
+
+/* Heading row: the title, section tabs and page actions share one line once there is room. */
+@media(min-width:1100px){
+ #workoutWorkspace{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-content:start;align-items:center;column-gap:12px;row-gap:24px}
+ #workoutWorkspace>:is(.workout-heading,.workout-toolbar){display:contents}
+ #workoutWorkspace>:not(.workout-heading,.workout-toolbar){grid-column:1/-1;min-width:0;width:auto;max-width:none;margin-inline:0}
+ #workoutWorkspace .workout-heading>div{grid-column:1;grid-row:1;margin-right:clamp(20px,2.2vw,40px)}
+ #workoutWorkspace .workout-toolbar>.section-tabs{grid-column:2;grid-row:1;justify-self:start;margin:0}
+ #workoutWorkspace #workoutEditSetup{grid-column:3;grid-row:1;margin:0}
+ #workoutWorkspace #workoutLogToday{grid-column:4;grid-row:1}
+ #workoutWorkspace .workout-heading #workoutStorage{display:block;margin-top:4px}
+ #workoutWorkspace .workout-resume{margin:0}
+}
+
+@media(min-width:1280px){
+ /* Today: the session takes the main column; schedule, quick start and guidance share a side column. */
+ #workoutWorkspace .workout-plan-card{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,26vw,500px);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"session side" "session guide";gap:var(--gap);align-items:start}
+ #workoutWorkspace .workout-plan-card:has(.workout-plan-notices){grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"notices notices" "session side" "session guide"}
+ #workoutWorkspace #workoutPlan{display:contents}
+ #workoutWorkspace .workout-plan-notices{grid-area:notices}
+ #workoutPlan>.workout-next{grid-area:session;align-self:stretch}
+ #workoutWorkspace .workout-board-side{grid-area:side}
+ #workoutWorkspace .workout-guidance-details{grid-area:guide;margin:0;padding:0 16px;border:0}
+ #workoutPlan .workout-session-stats{max-width:620px}
+ #workoutPlan .workout-session-adjust{max-width:620px}
+ #workoutPlan .workout-session-preview{padding:22px clamp(20px,2vw,32px) 26px}
+ /* Exercises sit in two columns of soft tiles instead of one long list. */
+ #workoutPlan .workout-next .workout-movements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 0;align-items:start}
+ #workoutPlan .workout-next .workout-movements li{border:0;border-radius:14px;background:var(--surface);padding:14px 16px 8px}
+ #workoutPlan .workout-next .workout-movement-actions details[open]{background:var(--card)}
+
+ /* Routines: title, search and create share the heading; routine cards keep their size and add columns. */
+ #workoutWorkspace .workout-library-card{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
+ #workoutWorkspace .workout-library-card>.card-heading{display:contents}
+ #workoutWorkspace .workout-library-card h2{grid-column:1;grid-row:1}
+ #workoutWorkspace .workout-routine-search{grid-column:2;grid-row:1;display:flex;align-items:center;gap:10px;width:clamp(280px,22vw,380px);max-width:none;margin:0;color:var(--muted)}
+ #workoutWorkspace .workout-routine-search input{flex:1;min-width:0}
+ #workoutWorkspace #workoutTemplateAdd{grid-column:3;grid-row:1}
+ #workoutWorkspace #workoutTemplateList{grid-column:1/-1;margin-top:20px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--gap)}
+ #workoutTemplateList>p.muted,#workoutHistory>p.muted{grid-column:1/-1;margin:0;padding:40px 24px;border-radius:14px;background:var(--surface);text-align:center;font-size:14px}
+
+ /* Progress: charts in a left column, the workout log beside them. */
+ #workoutWorkspace .workout-history-card{display:grid;grid-template-columns:clamp(380px,28vw,540px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:clamp(24px,2.4vw,44px);align-items:start}
+ #workoutWorkspace .workout-history-card>.card-heading{grid-column:1/-1}
+ #workoutWorkspace .workout-progress-overview{grid-column:1;grid-row:2/span 2;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
+ #workoutWorkspace .workout-history-header{grid-column:2;grid-row:2;margin:0 0 12px}
+ #workoutWorkspace #workoutHistory{grid-column:2;grid-row:3;align-items:start}
+ #workoutWorkspace .workout-progress-overview section{padding:18px 20px}
+ /* Exercise highlights read as a short list in the narrower column. */
+ #workoutWorkspace .workout-progress-highlights{grid-template-columns:minmax(0,1fr);gap:0;margin:10px 0 4px}
+ #workoutWorkspace .workout-progress-highlights>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;padding:10px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}
+ #workoutWorkspace .workout-progress-highlights dt{grid-column:1;grid-row:1}
+ #workoutWorkspace .workout-progress-highlights time{grid-column:1;grid-row:2;margin-top:2px}
+ #workoutWorkspace .workout-progress-highlights dd{grid-column:2;grid-row:1/span 2;margin:0;font-size:16px;text-align:right}
+
+ /* Training setup: the form flows into columns instead of one tall stack. */
+ #workoutWorkspace .workout-profile-card{max-width:none}
+ #workoutWorkspace #workoutProfileForm{display:block;columns:3 420px;column-gap:clamp(28px,3vw,56px)}
+ #workoutProfileForm>*{break-inside:avoid;margin:0 0 18px}
+ #workoutProfileForm>:is(.workout-setup-actions,#workoutProfileStatus){column-span:all}
+ #workoutProfileForm>:is(#workoutInferred,#workoutProfileStatus):empty{margin:0}
+ #workoutWorkspace .workout-profile-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+ #workoutWorkspace .workout-profile-card fieldset:not(#workoutAvailableDays){grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+ #workoutWorkspace .workout-setup-actions{margin:6px 0 0}
+}
+
+@media(min-width:1680px){
+ /* Today: the session card turns sideways (summary left, exercises right) and lines up with Schedule;
+    quick starts run as a row of tiles underneath, with the guidance beside them. */
+ #workoutWorkspace .workout-plan-card{grid-template-rows:auto auto;grid-template-areas:"session schedule" "quick guide";align-items:stretch}
+ #workoutWorkspace .workout-plan-card:has(.workout-plan-notices){grid-template-rows:auto auto auto;grid-template-areas:"notices notices" "session schedule" "quick guide"}
+ #workoutWorkspace .workout-board-side{display:contents}
+ #workoutPlan .workout-week{grid-area:schedule;align-content:start}
+ #workoutPlan .workout-quick-starts{grid-area:quick;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-self:start}
+ #workoutPlan .workout-quick-starts>.workout-card-title{grid-column:1/-1;justify-content:start;gap:20px;margin-bottom:2px}
+ #workoutPlan .workout-quick-item{align-content:start;padding:14px 16px;border:0;border-radius:14px;background:var(--surface)}
+ #workoutWorkspace .workout-guidance-details{align-self:start;padding-top:8px}
+ #workoutPlan>.workout-next:not(.workout-no-session){display:grid;grid-template-columns:minmax(380px,1fr) minmax(0,1.5fr)}
+ #workoutPlan>.workout-next .workout-session-banner{border-bottom:0;border-right:1px solid var(--line);padding:clamp(28px,2vw,40px)}
+ #workoutPlan .workout-session-preview{padding:28px clamp(24px,2vw,36px) 30px}
+ /* The workout log adds columns beside the charts. */
+ #workoutWorkspace #workoutHistory{grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:12px}
+ #workoutHistory>button{grid-column:1/-1}
+}
+
+/* Full-width layout: calendar-media .
+   Top bar: its gutters match the page gutters, so the logo lines up with page titles.
+   Calendar: a quiet sidebar on the page background beside one floating calendar card.
+   Media: title and refresh on one row, a launcher row of service tiles, then the two feeds side by side. */
+@media(min-width:901px){
+ /* Top bar. The menu button only takes room on Calendar, where it sits above the sidebar's edge. */
+ .topbar{padding-inline:var(--page-gutter)}
+ #menuBtn.menu-placeholder{display:none}
+ #menuBtn:not(.menu-placeholder){margin-left:-13px;margin-right:-4px}
+ .topbar .brand{flex-shrink:0}
+
+ /* Calendar sidebar: no panel of its own; its blocks sit on the page beside the calendar card. */
+ #sidebar{width:clamp(256px,calc(12vw + 100px),320px);margin-left:var(--page-gutter);padding:12px var(--gap) 24px 0;background:transparent}
+ #sidebar .mini{margin-bottom:22px}
+ #sidebar .mini-head{margin-bottom:6px}
+ #sidebar .mini-head strong{font-size:15px;font-weight:650}
+ #miniGrid{gap:2px}
+ #miniGrid button{font-size:12.5px}
+ #miniGrid span{font-size:11px}
+ #sidebar .calendar-group h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 6px}
+ /* The colour swatch only shows on hover; keep it at the row's end so checkboxes line up with the headings. */
+ #sidebar .calendar-row{margin-inline:-8px}
+ #sidebar .calendar-row .color-swatch{order:2}
+ #sidebar .calendar-row label span{font-size:14px}
+ #sidebar .quiet-link{font-size:13px;margin:18px 0}
+ #sidebar .sync-card{background:var(--card);border:0;border-radius:var(--radius);box-shadow:var(--card-shadow);padding:18px 20px;font-size:13px}
+ #sidebar .sync-card strong{font-size:15px;font-weight:650}
+ #sidebar .sync-card p{margin:6px 0 14px}
+ #sidebar .sync-card .text-button{width:auto;padding:8px 0 0;min-height:0}
+
+ /* Calendar card: one floating surface that fills the rest of the window. */
+ #calendarWorkspace{margin:8px var(--page-gutter) var(--page-gutter) 0;border:0;border-radius:var(--radius);background:var(--card);box-shadow:var(--card-shadow)}
+ body.sidebar-closed #calendarWorkspace{margin-left:var(--page-gutter)}
+ #calendarWorkspace .toolbar{background:transparent;padding:14px 18px 12px;gap:8px;align-items:center}
+ #calendarWorkspace .toolbar h1{font-family:Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:-.4px;margin:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #calendarFooter{padding:8px 18px;font-size:12px}
+
+ /* Day view: one wide column, so events keep a readable width and the date sits above them on the left. */
+ #calendarWorkspace .timeline:not(:has(.time-day~.time-day)) .timed-event{max-width:720px}
+ #calendarWorkspace .timeline:not(:has(.time-day~.time-day)) .timeline-day-head{text-align:left;padding-left:14px}
+ #calendarWorkspace .timeline:not(:has(.time-day~.time-day)) .date-circle{margin:2px 0 0 -6px}
+ #calendarWorkspace .timeline:not(:has(.time-day~.time-day)) .weekday{padding-left:2px}
+
+ /* Schedule: days become tiles in a grid that adds columns as the card grows. */
+ #calendarWorkspace .agenda{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--gap);align-items:start;max-width:none;padding:8px 18px 24px}
+ #calendarWorkspace .agenda>.empty{grid-column:1/-1}
+ #calendarWorkspace .agenda-day{display:block;border:0;border-radius:14px;background:var(--page);padding:14px 16px 10px}
+ #calendarWorkspace .agenda-date{font-size:13px;font-weight:650;color:var(--text);margin:0 0 6px}
+ #calendarWorkspace .agenda-event{flex-direction:column;gap:2px;margin:0 0 6px;padding:8px 12px;border-radius:4px 10px 10px 4px;background:var(--card)}
+ #calendarWorkspace .agenda-event time{min-width:0}
+}
+/* Narrow desktop windows: the header keeps every destination on one row without the wordmark colliding
+   with the tabs. The account name moves to the button's label (aria-label stays "Hearth account"). */
+@media(min-width:901px) and (max-width:1180px){
+ .topbar{gap:8px}
+ .app-tabs{margin-left:8px}
+ .app-tabs .nav-item{padding:8px 11px}
+ .topbar #pbAccountText{display:none}
+ .topbar #pbAccountBtn{padding-inline:10px}
+}
+@media(min-width:901px) and (max-width:1023px){
+ .app-tabs .nav-item svg{display:none}
+}
+/* Narrower windows: the title keeps the first row; search, view and Add event share the second. */
+@media(min-width:901px) and (max-width:1279px){
+ #calendarWorkspace .toolbar{grid-template-columns:auto 44px 44px minmax(0,1fr) 110px auto;grid-template-areas:"today prev next title title title" "search search search search view add"}
+ #calendarWorkspace .toolbar #todayBtn{grid-area:today}
+ #calendarWorkspace .toolbar #prevBtn{grid-area:prev}
+ #calendarWorkspace .toolbar #nextBtn{grid-area:next}
+ #calendarWorkspace .toolbar h1{grid-area:title}
+ #calendarWorkspace .toolbar .search{grid-area:search}
+ #calendarWorkspace .toolbar #viewSelect{grid-area:view;width:100%}
+ #calendarWorkspace .toolbar .calendar-create{grid-area:add}
+}
+@media(min-width:1280px){
+ /* One row: the title takes the room it needs and the search sits at the far end, never wider than 340px. */
+ #calendarWorkspace .toolbar{grid-template-columns:auto 44px 44px minmax(0,max-content) minmax(150px,1fr) 112px auto}
+ #calendarWorkspace .toolbar .search{justify-self:end;width:100%;max-width:clamp(220px,16vw,340px)}
+ #calendarWorkspace .toolbar h1{font-size:24px}
+}
+@media(min-width:1440px){
+ #calendarWorkspace .toolbar{grid-template-columns:auto 44px 44px minmax(0,max-content) minmax(160px,1fr) 120px auto}
+ #calendarWorkspace .toolbar h1{font-size:26px}
+}
+@media(min-width:1680px){
+ #calendarWorkspace .toolbar{grid-template-columns:auto 44px 44px minmax(0,max-content) minmax(160px,1fr) 130px auto;padding:16px 22px 14px}
+ #calendarWorkspace .toolbar h1{font-size:28px}
+ #calendarFooter{padding-inline:22px}
+}
+
+/* Media. */
+@media(min-width:901px){
+ /* The activity wrapper dissolves so its status line can share the title row and its feeds span the page. */
+ #mediaWorkspace:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--gap);align-content:start}
+ #mediaWorkspace .home-heading{grid-column:1;margin:0 0 24px;max-width:none}
+ #mediaWorkspace .media-activity{display:contents}
+ #mediaWorkspace .media-activity-heading{grid-column:2;grid-row:1;align-self:end;margin:0 0 24px;gap:16px}
+ #mediaWorkspace .media-activity-heading p{font-size:14px}
+ #mediaWorkspace .media-links,#mediaWorkspace .media-feeds{grid-column:1/-1}
+
+ /* Service tiles: a launcher row that adds columns with the screen; icon and arrow on top, name below. */
+ #mediaWorkspace .media-links{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--gap);margin:0}
+ #mediaWorkspace .media-link{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto 1fr;align-items:start;gap:18px 12px;min-height:148px;padding:20px 22px}
+ #mediaWorkspace .media-icon{grid-column:1;grid-row:1}
+ #mediaWorkspace .media-open{grid-column:3;grid-row:1;padding-top:4px}
+ #mediaWorkspace .media-label{grid-column:1/-1;grid-row:2;align-self:end;gap:4px}
+ #mediaWorkspace .media-label strong{font-size:21px}
+ #mediaWorkspace .media-label>span{font-size:14px}
+ #mediaWorkspace .media-link:hover,#mediaWorkspace .media-link:focus-visible{background:var(--brand-wash)}
+
+ /* Feeds side by side; their rows flow into tiles so wide feeds hold several columns instead of long thin rows. */
+ #mediaWorkspace .media-feeds{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin-top:calc(var(--gap) + 12px)}
+ #mediaWorkspace .media-feed{padding:22px 24px 24px}
+ #mediaWorkspace .media-feed ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+ #mediaWorkspace .media-feed li+li{border-top:0}
+ #mediaWorkspace .media-feed li:has(.media-feed-empty),#mediaWorkspace .media-feed-empty{grid-column:1/-1}
+ #mediaWorkspace .media-feed-link{height:100%;padding:12px 14px;border-radius:12px;background:var(--page);min-height:64px}
+ #mediaWorkspace .media-feed-link:hover{background:var(--brand-wash)}
+ #mediaWorkspace .media-feed-link:hover strong{text-decoration:none}
+ #mediaWorkspace .media-feed-title progress{width:min(160px,100%);margin-top:4px}
+}
+@media(min-width:901px) and (max-width:1199px){
+ #mediaWorkspace .media-link{padding:18px;min-height:136px}
+ #mediaWorkspace .media-label strong{font-size:19px}
+ #mediaWorkspace .media-label>span{font-size:13px}
+}
+@media(min-width:1680px){
+ #mediaWorkspace .media-link{min-height:164px;padding:24px 26px}
+ #mediaWorkspace .media-label strong{font-size:23px}
+}
