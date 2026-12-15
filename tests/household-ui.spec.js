@@ -251,3 +251,10 @@ test('Refresh preserves open food and workout drafts; signing out clears persona
  await go(page,'Workouts');await expect(page.locator('#workoutNotes')).toHaveValue('');await go(page,'Tasks');await expect(page.locator('#taskForm [name=name]')).toHaveValue('');
  await go(page,'Meals');await expect(page.locator('#mealTab-today')).toHaveAttribute('aria-selected','true');await expect(page.locator('#macroManualName')).toHaveValue('');await expect(page.locator('#macroDate')).toHaveValue(day);
 });
+test('Tasks show on their due day in the calendar and can be completed there',async({page})=>{
+ await local(page,{tasks:[{id:id(),kind:'tasks',name:'Pay rent',due:'2026-09-18',done:false}]});await go(page,'Calendar');
+ for(const view of ['month','week']){await page.selectOption('#viewSelect',view);await expect(page.locator(`[data-new-day="2026-09-18"] .cal-task, .timeline-day-head .cal-task`).filter({hasText:'Pay rent'})).toHaveCount(1);}
+ await page.getByLabel('Complete Pay rent (calendar)',{exact:true}).check();
+ await expect(page.locator('.cal-task.done').filter({hasText:'Pay rent'})).toHaveCount(1);await expect(page.locator('#eventDialog')).not.toBeVisible();
+ await page.selectOption('#taskFilter','done');await expect(page.getByLabel('Complete Pay rent',{exact:true})).toBeChecked();
+});

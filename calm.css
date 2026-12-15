@@ -199,3 +199,20 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 .month-infinite .day-cell.month-start{box-shadow:inset 0 2px 0 var(--brand)}
 .month-infinite .day-cell.month-start .day-num{width:auto;padding-inline:8px;border-radius:999px;font-weight:700;white-space:nowrap}
 .month-infinite .day-num.dim{opacity:.55}
+
+/* Tasks on the calendar: a quiet checkable line under the day's events. */
+.cal-task{display:flex;align-items:center;gap:5px;min-width:0;margin:2px 0;padding:1px 6px 1px 2px;border-radius:6px;font-size:12px;line-height:1.3;color:var(--text);background:var(--brand-wash);cursor:pointer}
+.cal-task input{width:14px;height:14px;min-height:0;margin:0;flex:none}
+.cal-task span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-task.done span{text-decoration:line-through;color:var(--muted)}
+
+/* Phones: all seven days fit the screen; events and tasks shrink to one-line labels. */
+@media(max-width:700px){
+ .month.month-infinite{min-width:0}
+ .month-infinite .day-cell{padding:2px 1px;overflow:hidden}
+ .month-infinite .day-num{width:30px;height:30px;min-height:0;margin:0 auto 2px;font-size:12px}
+ .month-infinite .day-cell.month-start .day-num{width:auto;padding-inline:4px;font-size:11px}
+ .month-infinite .event-chip{min-height:0;margin:1px 0;padding:1px 3px;border-radius:4px;font-size:10px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+ .month-infinite .cal-task{font-size:10px;padding:0 2px;gap:2px;border-radius:4px}
+ .month-infinite .cal-task input{width:11px;height:11px}
+}

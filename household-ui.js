@@ -72,6 +72,8 @@ export function installHousehold(ctx){
  const calendarActions=document.createElement('div');calendarActions.className='calendar-actions';$('.calendar-create').before(calendarActions);
  calendarActions.innerHTML=button(icon('tasks')+'<span>Tasks</span>','id="tasksToggle" aria-controls="tasksPanel" aria-pressed="false" title="Show tasks"','button tasks-toggle');calendarActions.append($('.calendar-create'));
  let tasksOpen=false;const wideCalendar=()=>matchMedia('(min-width:1200px)').matches;
+ // Narrowing the window hands the space back to the calendar; widening restores the saved panel.
+ matchMedia('(min-width:1200px)').addEventListener('change',e=>{if(state.app!=='calendar')return;tasksOpen=e.matches&&settings.calendarTasks!==false;applyTasksPanel();});
  taskCard.id='tasksPanel';groceryCard.id='groceriesPanel';pantryCard.id='pantryPanel';recipeCard.id='recipesPanel';recipeCard.tabIndex=-1;
  groceryCard.dataset.destination='shopping';pantryCard.dataset.destination='shopping';recipeCard.dataset.destination='meals';
  $('.week-plan').dataset.destination='meals';$('#dashboard').dataset.destination='home';
@@ -182,7 +184,8 @@ export function installHousehold(ctx){
    if(destination==='home')subtitle.textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
   }
   if(destination!=='media'){render();if(destination==='workouts')workouts.render();}
-  scrollElement(destination).scrollTop=scrollPositions.get(scrollKey())||0;
+  // The calendar places its own first scroll position (the current month or hour), so only restore a remembered one.
+  const savedScroll=scrollPositions.get(scrollKey());if(savedScroll!=null||destination!=='calendar')scrollElement(destination).scrollTop=savedScroll||0;
   if(refresh&&destination==='media')ctx.loadMedia();
   else if(refresh){if(destination!=='calendar'&&destination!=='workouts')loadHome();sync();}
  }
@@ -396,7 +399,7 @@ export function installHousehold(ctx){
     <article class="summary-card home-cooking"><h2>Coming up</h2>${cooking}${button((cookingMore>0?cookingMore+' more · ':'')+'Week plan '+icon('next'),'data-go="meals" data-go-section="week" hidden','text-button home-week-link')}</article>
    </div>`,$('[data-app=home]'));
  }
- function render(){resetPersonalDrafts();queueMicrotask(syncPlannedShopping);updateMembers();$('#homeStatus').textContent=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';renderTasks();shoppingUI.render();renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
+ function render(){resetPersonalDrafts();queueMicrotask(syncPlannedShopping);updateMembers();$('#homeStatus').textContent=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';renderTasks();shoppingUI.render();renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();if(state.app==='calendar')ctx.renderCalendar?.();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
 
  function openPicker(day,meal=null){pickerDay=day;selectedMeal=meal;$('#pickerDate').textContent='Planning for '+parseDay(day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});recipeCards('picker','#pickerRecipes',true);$('#pickerDialog').showModal();$('#pickerSearch').focus();}
  function openRecipe(id,day=today(),meal=null,intent='plan'){
