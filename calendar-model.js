@@ -27,6 +27,19 @@ export function occursOn(e,day) {
   const start=new Date(e.date+'T'+e.time), end=new Date((e.endDate||e.date)+'T'+e.end);
   return start<addDays(parseDay(day),1)&&end>parseDay(day);
 }
+// Events grouped by the days they fall on between first and last (date keys), in their
+// original order. Checking each event once keeps long month windows fast.
+export function eventsByDay(events,first,last) {
+  const days=new Map();
+  for(const e of events){
+    const end=e.endDate||e.date;if(!isDateKey(e.date)||end<first||e.date>last)continue;
+    for(let d=parseDay(e.date<first?first:e.date);;d=addDays(d,1)){
+      const key=dateKey(d);if(key>last||key>end)break;
+      if(occursOn(e,key))(days.get(key)||days.set(key,[]).get(key)).push(e);
+    }
+  }
+  return days;
+}
 export function segment(e,day) {
   if(!occursOn(e,day)||e.allDay)return null;
   const start=e.date<day?0:minute(e.time),end=e.endDate>day?1440:minute(e.end);

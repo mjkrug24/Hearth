@@ -1,8 +1,8 @@
 // Calendar month view that scrolls endlessly: a window of whole weeks around the focused month
 // grows as you approach either end. The month in view drives the title, mini calendar and dimming.
-import {dateKey,parseDay,addDays,pad,occursOn} from './calendar-model.js';
+import {dateKey,parseDay,addDays,pad,eventsByDay} from './calendar-model.js';
 
-export function createMonthView({state,$,events,chip,taskChips,esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync}){
+export function createMonthView({state,$,events,chip,taskChips,tasks,esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync}){
  const monthKey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1),addMonths=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,1);
  const MONTH_STEP=3,MONTH_MAX=36;
  let monthWin=null,monthFocus='',monthScrollPending=false,monthSyncTimer=0;
@@ -11,8 +11,9 @@ export function createMonthView({state,$,events,chip,taskChips,esc,renderMini,mo
  function renderMonth(){
   const focus=addMonths(state.date,0);
   if(!monthWin||monthKey(focus)!==monthFocus){monthWin={start:addMonths(focus,-MONTH_STEP),months:MONTH_STEP*2+1};monthFocus=monthKey(focus);monthScrollPending=true;}
-  const dates=monthWindowDates(),visible=events(),today=dateKey(new Date());
-  return `<div class="month month-infinite"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(s=>`<span>${s}</span>`).join('')}</div><div class="month-grid" data-start="${dateKey(dates[0])}">${dates.map(d=>{const key=dateKey(d),month=key.slice(0,7),first=d.getDate()===1;return `<div class="day-cell ${key===today?'today':''} ${first?'month-start':''}" data-new-day="${key}" data-month="${month}"><button class="day-num ${month!==monthFocus?'dim':''}" data-new-day="${key}" aria-label="Create event on ${key}">${first?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</button>${visible.filter(e=>occursOn(e,key)).map(e=>chip(e,key)).join('')}${taskChips(key)}</div>`;}).join('')}</div></div>`;}
+  const dates=monthWindowDates(),today=dateKey(new Date()),byDay=eventsByDay(events(),dateKey(dates[0]),dateKey(dates.at(-1)));
+  const due=new Map();for(const t of tasks())if(t.due)(due.get(t.due)||due.set(t.due,[]).get(t.due)).push(t);
+  return `<div class="month month-infinite"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(s=>`<span>${s}</span>`).join('')}</div><div class="month-grid" data-start="${dateKey(dates[0])}">${dates.map(d=>{const key=dateKey(d),month=key.slice(0,7),first=d.getDate()===1;return `<div class="day-cell ${key===today?'today':''} ${first?'month-start':''}" data-new-day="${key}" data-month="${month}"><button class="day-num ${month!==monthFocus?'dim':''}" data-new-day="${key}" aria-label="Create event on ${key}">${first?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</button>${(byDay.get(key)||[]).map(e=>chip(e,key)).join('')}${due.has(key)?taskChips(key,due.get(key)):''}</div>`;}).join('')}</div></div>`;}
  // Sizes week rows so about five fit, then restores or sets the scroll position.
  function layoutMonth(anchor){
   const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid||!content.clientHeight)return;

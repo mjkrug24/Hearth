@@ -347,8 +347,9 @@ function renderMini(){const first=state.mini,start=addDays(first,-first.getDay()
 const eventAttributes=(event,date)=>`data-event="${esc(event.id)}" data-event-day="${esc(date)}"`;
 function chip(e,date=e.date){return `<button class="event-chip" ${eventAttributes(e,date)} style="${paint(e)}" title="${esc(e.title)}">${e.pending?'◷ ':''}${e.allDay?'':esc(timeLabel(e.time))+' '}${esc(e.title)}${e.localParentId?' ↻':''}</button>`;}
 // Tasks due on a day show as small checkable items on the calendar.
-function taskChips(key){return homeItems('tasks').filter(t=>t.due===key).map(t=>`<label class="cal-task ${t.done?'done':''}" title="${esc(t.name)}"><input type="checkbox" data-check="${esc(t.id)}" data-kind="tasks" aria-label="Complete ${esc(t.name)} (calendar)" ${t.done?'checked':''}><span>${esc(t.name)}</span></label>`).join('');}
-const month=createMonthView({state,$,events,chip,taskChips,esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync});
+// Pass list to reuse one tasks lookup across many days.
+function taskChips(key,list=homeItems('tasks')){return list.filter(t=>t.due===key).map(t=>`<label class="cal-task ${t.done?'done':''}" title="${esc(t.name)}"><input type="checkbox" data-check="${esc(t.id)}" data-kind="tasks" aria-label="Complete ${esc(t.name)} (calendar)" ${t.done?'checked':''}><span>${esc(t.name)}</span></label>`).join('');}
+const month=createMonthView({state,$,events,chip,taskChips,tasks:()=>homeItems('tasks'),esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync});
 function renderTimeline(){
  const start=state.view==='day'?state.date:addDays(state.date,-state.date.getDay());
  const days=Array.from({length:state.view==='day'?1:7},(_,i)=>addDays(start,i)),columns=`60px repeat(${days.length},minmax(0,1fr))`;
