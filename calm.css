@@ -164,3 +164,30 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 @media(max-width:480px){
  body:has(#menuBtn:not(.menu-placeholder):not(.hidden)) .topbar .brand{font-size:0;gap:0}
 }
+
+/* Tasks sit beside the calendar: a side panel from 1200px, in place of the calendar grid below that. */
+.calendar-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;min-width:0}
+.tasks-toggle{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tasks-toggle svg{width:18px;height:18px}
+.tasks-toggle[aria-pressed=true]{background:var(--brand-wash);color:var(--brand)}
+#calendarWorkspace>.calendar-tasks{border-radius:0;box-shadow:none;margin:0;padding:18px 20px 24px;overflow:auto;min-height:0;background:var(--card)}
+#calendarWorkspace>.calendar-tasks .card-heading h2{font-size:18px}
+.calendar-tasks #taskForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.calendar-tasks #taskForm>input[name=name]{grid-column:1/-1;width:100%}
+.calendar-tasks #taskForm>input[name=due]{width:100%;min-width:0}
+.calendar-tasks #taskForm>:is(details,.error){grid-column:1/-1;margin:0}
+.calendar-tasks #taskForm .form-grid{grid-template-columns:minmax(0,1fr)}
+.calendar-tasks>label.muted{display:flex;align-items:center;gap:10px;margin:12px 0 4px}
+.calendar-tasks>label.muted select{flex:1;min-width:0}
+@media(max-width:1199px){
+ #calendarWorkspace.tasks-open>:is(#calendarContent,#calendarFooter){display:none}
+ #calendarWorkspace>.calendar-tasks{flex:1}
+}
+@media(min-width:1200px){
+ #calendarWorkspace.tasks-open{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,24vw,420px);grid-template-rows:auto auto minmax(0,1fr) auto}
+ #calendarWorkspace.tasks-open>*{grid-column:1/-1}
+ #calendarWorkspace.tasks-open>#calendarContent{grid-column:1;grid-row:3}
+ #calendarWorkspace.tasks-open>.calendar-tasks{grid-column:2;grid-row:3/5;border-left:1px solid var(--line)}
+ #calendarWorkspace.tasks-open>#calendarFooter{grid-column:1;grid-row:4}
+}
+@media(max-width:700px){.tasks-toggle span{display:none}.tasks-toggle{padding-inline:10px}}

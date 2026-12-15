@@ -1,8 +1,12 @@
-// Tasks and Shopping live under the Lists tab. Opens one, keeping its remembered section.
+// Shopping lives under the Shopping tab (data-nav=lists); Tasks sit in a panel on the Calendar page.
 export async function openList(page,list){
+ if(list==='tasks'){
+  await page.locator('[data-app=calendar]').first().click();
+  if(await page.locator('#tasksPanel').isHidden())await page.locator('#tasksToggle').click();
+  return;
+ }
+ // The Shopping tab reopens its remembered section (list or pantry).
  await page.locator('[data-nav=lists]').click();
- if(await page.locator(`#homeWorkspace[data-screen=${list}]`).count())return;
- await page.locator(list==='tasks'?'#listTab-tasks':'#shoppingTab-list').click();
 }
 
 // Opens any destination by its data-app name.

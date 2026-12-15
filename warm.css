@@ -244,7 +244,7 @@ aside{padding-top:14px}
 @media(max-width:900px){
  .toolbar{grid-template-columns:auto 44px 44px minmax(0,1fr);gap:4px;padding:8px}
  .toolbar h1{grid-column:1/4;grid-row:1;font-size:20px;margin:0 4px}
- .toolbar .calendar-create{grid-column:4;grid-row:1;font-size:13px;padding-inline:8px}
+ .toolbar .calendar-actions{grid-column:4;grid-row:1}.toolbar .calendar-create{font-size:13px;padding-inline:8px}
  .toolbar #todayBtn{grid-column:1;grid-row:2}
  .toolbar #prevBtn{grid-column:2;grid-row:2}
  .toolbar #nextBtn{grid-column:3;grid-row:2}

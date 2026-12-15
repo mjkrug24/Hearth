@@ -21,9 +21,8 @@ paths.media='M3 5h18v14H3zM10 9l5 3-5 3z';
 paths.book='M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15';
 paths.film='M3 4h18v16H3zm4 0v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4';
 paths.series='M3 5h18v13H3zm4 16h10M8 1l4 4 4-4';
-const destinations=['home','calendar','tasks','meals','shopping','workouts','media'];
+const destinations=['home','calendar','meals','shopping','workouts','media'];
 // The bar shows five places: Tasks and Shopping share Lists, and Media sits in the header.
-const listDestinations=['tasks','shopping'];
 export const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||paths.plus}"/></svg>`;
 const button=(label,attrs='',style='button')=>`<button type="button" class="${style}" ${attrs}>${label}</button>`;
 const today=()=>dateKey(new Date());
@@ -56,22 +55,25 @@ export function installHousehold(ctx){
  const macroDate=()=>$('#macroDate').value||today();
  function saveMacro(part,value){if(write(macroKey(part),value)===false)throw Error('Could not save the food log. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.({[part==='logs'?'macroLogs':'macroTargets']:value});renderMacros();recipeCards();renderWeek();dashboard();}
  const memberOptions=(value='')=>'<option value="">Anyone</option>'+members().map(m=>`<option value="${esc(m)}" ${m===value?'selected':''}>${esc(person(m))}</option>`).join('');
- const headings={home:'Today',tasks:'Lists',meals:'Meals',shopping:'Lists'};
+ const headings={home:'Today',meals:'Meals',shopping:'Shopping'};
  const label=name=>name[0].toUpperCase()+name.slice(1);
 
  // Reuse the existing forms and their accessible labels in focused destinations.
  $('.app-tabs').innerHTML=['home','calendar','meals','lists','workouts'].map(n=>n==='lists'?
-  button(icon('tasks')+'<span>Lists</span>','data-nav="lists" aria-label="Lists"','nav-item'):
+  button(icon('shopping')+'<span>Shopping</span>','data-nav="lists" aria-label="Shopping"','nav-item'):
   button(icon(n)+`<span>${label(n)}</span>`,`data-app="${n}" aria-label="${label(n)}"`,'nav-item')).join('');
  $('#pbAccountBtn').insertAdjacentHTML('beforebegin',button(icon('media'),'data-app="media" aria-label="Media" title="Media"','icon nav-media'));
- $('#homeWorkspace .home-heading').insertAdjacentHTML('afterend','<nav id="listSections" class="section-tabs list-sections hidden" role="tablist" aria-label="Lists">'+
-  button('Tasks','id="listTab-tasks" role="tab" data-app="tasks" aria-controls="tasksPanel"','section-tab')+'</nav>');
+ $('#homeWorkspace .home-heading').insertAdjacentHTML('afterend','<nav id="listSections" class="section-tabs list-sections hidden" role="tablist" aria-label="Shopping"></nav>');
  $$('[data-media-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.mediaIcon);});
  $('.brand').innerHTML='<img src="/icon.svg" alt="" width="38" height="38">Hearth';
  $('.brand').onclick=e=>{e.preventDefault();navigate('home');};
  const grid=$('.home-grid'),taskCard=$('#taskForm').closest('article'),groceryCard=$('#groceryForm').closest('article'),pantryCard=$('#pantryForm').closest('article'),recipeCard=$('#recipeList').closest('article'),balanceCard=$('#mealForm').closest('article');
+ taskCard.classList.add('calendar-tasks','hidden');$('#calendarContent').after(taskCard);
+ const calendarActions=document.createElement('div');calendarActions.className='calendar-actions';$('.calendar-create').before(calendarActions);
+ calendarActions.innerHTML=button(icon('tasks')+'<span>Tasks</span>','id="tasksToggle" aria-controls="tasksPanel" aria-pressed="false" title="Show tasks"','button tasks-toggle');calendarActions.append($('.calendar-create'));
+ let tasksOpen=false;const wideCalendar=()=>matchMedia('(min-width:1200px)').matches;
  taskCard.id='tasksPanel';groceryCard.id='groceriesPanel';pantryCard.id='pantryPanel';recipeCard.id='recipesPanel';recipeCard.tabIndex=-1;
- taskCard.dataset.destination='tasks';groceryCard.dataset.destination='shopping';pantryCard.dataset.destination='shopping';recipeCard.dataset.destination='meals';
+ groceryCard.dataset.destination='shopping';pantryCard.dataset.destination='shopping';recipeCard.dataset.destination='meals';
  $('.week-plan').dataset.destination='meals';$('#dashboard').dataset.destination='home';
  $('#macroDate').value=today();
  const balance=document.createElement('details');balance.className='card meal-balance';balance.dataset.destination='meals';balance.innerHTML='<summary>Explore meal balance</summary>';balance.append(balanceCard);grid.append(balance);
@@ -158,18 +160,20 @@ export function installHousehold(ctx){
  function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';shoppingUI.resetForms();for(const form of ['taskForm','mealForm'])$('#'+form).reset();checklists.resetCreate();$('#mealResult').textContent='';$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';for(const id of ['recipeSearch','pickerSearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
  function navigate(destination,refresh=true){
   rememberScroll();
+  if(destination==='tasks'){tasksOpen=true;destination='calendar';}
+  else if(destination==='calendar'&&state.app!=='calendar')tasksOpen=wideCalendar()&&settings.calendarTasks!==false;
   if(!destinations.includes(destination))destination='home';
   state.app=destination;settings.destination=destination;write('hearth-settings',settings);
   $$('[data-app]').forEach(b=>{b.classList.toggle('active',b.dataset.app===destination);if(b.dataset.app===destination)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  const inLists=listDestinations.includes(destination),listsTab=$('[data-nav=lists]');
-  listsTab.classList.toggle('active',inLists);if(inLists){listsTab.setAttribute('aria-current','page');settings.lastList=destination;write('hearth-settings',settings);}else listsTab.removeAttribute('aria-current');
+  const inLists=destination==='shopping',listsTab=$('[data-nav=lists]');
+  listsTab.classList.toggle('active',inLists);if(inLists)listsTab.setAttribute('aria-current','page');else listsTab.removeAttribute('aria-current');
   $('#listSections').classList.toggle('hidden',!inLists);
-  const tasksTab=$('#listTab-tasks');tasksTab.setAttribute('aria-selected',String(destination==='tasks'));tasksTab.tabIndex=destination==='tasks'?0:-1;
   const activeWorkspace=workspace(destination);
   for(const panel of Object.values(workspaces))panel.classList.toggle('hidden',panel!==activeWorkspace);
   $('#sidebar').classList.toggle('hidden',destination!=='calendar');$('#menuBtn').classList.toggle('menu-placeholder',destination!=='calendar');document.body.classList.remove('sidebar-open');
   $$('[data-destination]').forEach(el=>el.classList.toggle('hidden',el.dataset.destination!==destination));
   $('#homeWorkspace').dataset.screen=destination;
+  applyTasksPanel();
   const heading=headings[destination];
   if(heading){
    $('#homeWorkspace .home-heading h1').textContent=heading;
@@ -183,7 +187,10 @@ export function installHousehold(ctx){
   else if(refresh){if(destination!=='calendar'&&destination!=='workouts')loadHome();sync();}
  }
  $$('[data-app]').forEach(b=>b.onclick=()=>navigate(b.dataset.app));
- $('[data-nav=lists]').onclick=()=>navigate(listDestinations.includes(settings.lastList)?settings.lastList:'tasks');
+ $('[data-nav=lists]').onclick=()=>navigate('shopping');
+ // Tasks live beside the calendar: a side panel from 1200px, in place of the calendar grid below that.
+ function applyTasksPanel(){const open=state.app==='calendar'&&tasksOpen;taskCard.classList.toggle('hidden',!open);$('#calendarWorkspace').classList.toggle('tasks-open',open);const toggle=$('#tasksToggle');toggle.setAttribute('aria-pressed',String(open));toggle.classList.toggle('active',open);}
+ $('#tasksToggle').onclick=()=>{tasksOpen=!tasksOpen;if(wideCalendar()){settings.calendarTasks=tasksOpen;write('hearth-settings',settings);}applyTasksPanel();if(tasksOpen)$('#taskForm [name=name]').focus({preventScroll:true});};
 
  function rotationFields(target,selected=[]){const list=members();$('#'+target).innerHTML='<legend>Alternate between members</legend>'+list.map(m=>`<label class="check"><input type="checkbox" value="${esc(m)}" ${selected.includes(m)?'checked':''} ${list.length<2?'disabled':''}>${esc(person(m))}</label>`).join('')+(list.length<2?'<p class="muted">Available with two or more household members.</p>':'');}
  function updateMembers(){const key=members().join('|');if($('#createAssignee').dataset.members===key)return;const selected=$$('#createRotation input:checked').map(input=>input.value);$('#createAssignee').innerHTML=memberOptions($('#createAssignee').value);$('#createAssignee').dataset.members=key;rotationFields('createRotation',selected);}
