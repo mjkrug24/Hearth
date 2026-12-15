@@ -31,8 +31,13 @@ test('Google edit retains calendar, failed save leaves form open',async({page})=
 test('Local creation validates overnight dates and no HTML executes',async({page})=>{
  await setup(page,false);await page.click('#createBtn');await page.fill('#eventTitle','<img src=x onerror=alert(1)>');await page.fill('#eventTime','23:00');await page.fill('#eventEnd','01:00');await page.click('#saveEventBtn');await expect(page.locator('#eventError')).toContainText('End must be after start');await page.fill('#eventEndDate','2026-09-16');await page.click('#saveEventBtn');await expect(page.locator('#eventDialog')).not.toBeVisible();await expect(page.locator('.event-chip img')).toHaveCount(0);await expect(page.locator('.event-chip')).toHaveCount(2);
 });
-test('Navigation advances the correct period and six-row months are complete',async({page})=>{
- await setup(page,false);await page.selectOption('#viewSelect','day');await page.click('#nextBtn');await expect(page.locator('#periodTitle')).toContainText('16');await page.click('#todayBtn');await expect(page.locator('#periodTitle')).toContainText('15');await page.selectOption('#viewSelect','month');await page.click('#prevBtn');await expect(page.locator('.day-cell')).toHaveCount(42);await expect(page.locator('[data-new-day="2026-08-31"]').first()).toBeVisible();
+test('Navigation advances the correct period and the month view scrolls endlessly',async({page})=>{
+ await setup(page,false);await page.selectOption('#viewSelect','day');await page.click('#nextBtn');await expect(page.locator('#periodTitle')).toContainText('16');await page.click('#todayBtn');await expect(page.locator('#periodTitle')).toContainText('15');await page.selectOption('#viewSelect','month');await page.click('#prevBtn');await expect(page.locator('#periodTitle')).toHaveText(/August 2026/);await expect(page.locator('[data-new-day="2026-08-31"]').first()).toBeVisible();
+ const content=page.locator('#calendarContent'),cells=page.locator('.day-cell'),before=await cells.count();
+ for(let i=0;i<4;i++){await content.evaluate(el=>el.scrollTop=el.scrollHeight);await page.waitForTimeout(150);}
+ await expect.poll(()=>cells.count()).toBeGreaterThan(before);await expect(page.locator('#periodTitle')).not.toHaveText(/August 2026/);
+ for(let i=0;i<4;i++){await content.evaluate(el=>el.scrollTop=0);await page.waitForTimeout(150);}
+ await expect(page.locator('.day-cell[data-new-day="2026-03-01"]')).toHaveCount(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 test('Household workflows and recipe details work; theme persists',async({page})=>{
  await setup(page,false);await page.getByRole('button',{name:'Home',exact:true}).click();
