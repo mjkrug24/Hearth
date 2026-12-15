@@ -20,4 +20,6 @@ Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js`
 
 Browser tests open Tasks and Shopping through `openList` in `tests/navigation.js`: Tasks are a panel on the Calendar page (`#tasksToggle`), and Shopping and Pantry sit under the Shopping tab (`[data-nav=lists]`).
 
+`npm run check` runs the syntax check and ESLint (undefined names, unused code). `tests/accessibility.spec.js` runs axe on every main screen and the common dialogs in both themes. For layout changes, run `npm run screenshots:baseline` before editing and `npm run screenshots:compare` after: captures are pixel-identical between runs, so every listed screen really changed (diff images go to `test-results/screenshot-diffs/`).
+
 Run focused checks with `node --test tests/<area>.test.js` and `npm run test:browser -- tests/<area>.spec.js`. `npm test` runs unit and API tests. `npm run build` generates `public/` from source. Include new browser modules in `scripts/public-assets.mjs`; the service worker cache list and version are generated from it. See the README for account and deployment setup.

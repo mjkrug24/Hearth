@@ -206,6 +206,8 @@ function updatePocketBaseUI(){
   }else{
    accountText.textContent='Sign In';
   }
+  // The spoken name starts with the visible text, so voice control users can say what they see.
+  accountBtn?.setAttribute('aria-label',accountText.textContent==='Sign In'?'Sign In to Hearth':accountText.textContent+', Hearth account');
  }
  if(accountBtn){
   const hasAccount=isAuth||(state.connected&&state.account&&state.account!=='device');
@@ -343,7 +345,7 @@ function renderCalendars(){
    swatch.closest('.calendar-row').append(palette);
   }});
 }
-function renderMini(){const first=state.mini,start=addDays(first,-first.getDay());$('#miniTitle').textContent=monthTitle(first);updateCalendarRegion($('#miniGrid'),['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')+Array.from({length:42},(_,i)=>{const d=addDays(start,i);return `<button data-day="${dateKey(d)}" class="${d.getMonth()!==first.getMonth()?'dim ':''}${dateKey(d)===dateKey(state.date)?'selected':''}" aria-label="${esc(d.toDateString())}">${d.getDate()}</button>`;}).join(''),{fallback:$('#todayBtn')});}
+function renderMini(){const first=state.mini,start=addDays(first,-first.getDay());$('#miniTitle').textContent=monthTitle(first);updateCalendarRegion($('#miniGrid'),['S','M','T','W','T','F','S'].map(x=>`<span>${x}</span>`).join('')+Array.from({length:42},(_,i)=>{const d=addDays(start,i);return `<button data-day="${dateKey(d)}" class="${d.getMonth()!==first.getMonth()?'dim ':''}${dateKey(d)===dateKey(state.date)?'selected':''}" aria-label="${esc(d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}">${d.getDate()}</button>`;}).join(''),{fallback:$('#todayBtn')});}
 const eventAttributes=(event,date)=>`data-event="${esc(event.id)}" data-event-day="${esc(date)}"`;
 function chip(e,date=e.date){return `<button class="event-chip" ${eventAttributes(e,date)} style="${paint(e)}" title="${esc(e.title)}">${e.pending?'◷ ':''}${e.allDay?'':'<span class="chip-time">'+esc(timeLabel(e.time))+' </span>'}${esc(e.title)}${e.localParentId?' ↻':''}</button>`;}
 // Tasks due on a day show as small checkable items on the calendar.

@@ -10,8 +10,8 @@ import pixelmatch from 'pixelmatch';
 
 const dir=name=>fileURLToPath(new URL('../'+name,import.meta.url));
 const shots=dir('test-results/screenshots/'),baseline=dir('.ui-baseline/'),diffs=dir('test-results/screenshot-diffs/');
-// A screen counts as changed when more than this share of its pixels differ.
-const tolerance=0.0005;
+// Captures are pixel-identical from run to run, so any differing pixel is a real change.
+const tolerance=0;
 const pngs=async folder=>(await fs.readdir(folder).catch(()=>[])).filter(name=>name.endsWith('.png')).sort();
 
 if(process.argv.includes('--save')){
@@ -33,7 +33,7 @@ for(const file of before.filter(file=>after.includes(file))){
  const diff=new PNG({width:a.width,height:a.height});
  const count=pixelmatch(a.data,b.data,diff.data,a.width,a.height,{threshold:0.1});
  const share=count/(a.width*a.height);
- if(share>tolerance){changed.push([file,`${(share*100).toFixed(2)}% of pixels`]);await fs.writeFile(diffs+file,PNG.sync.write(diff));}
+ if(share>tolerance){changed.push([file,`${count} pixels, ${(share*100).toFixed(3)}%`]);await fs.writeFile(diffs+file,PNG.sync.write(diff));}
 }
 for(const [file,detail] of changed)console.log(`changed  ${file}  (${detail})`);
 for(const file of missing)console.log(`missing  ${file}`);
