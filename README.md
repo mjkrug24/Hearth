@@ -85,6 +85,7 @@ Hearth can use hosted Supabase or PocketBase 0.40.4 for household data and perso
 - Device lists stay local until **Import device lists** is selected. Matching IDs are skipped. Meals offers a recipe-only import. Local calendar events are not included in list import.
 - Empty remote lists replace cached lists. Real-time notifications trigger snapshot refreshes, with foreground polling as a fallback.
 
+**Settings → Download a backup** saves a JSON file with this account's household lists, meals and recipes, personal food log, targets, favorites and workouts, and local calendar events. It never includes sign-in tokens or the sync queue.
 ## Everyday workflows
 
 The main navigation has five destinations: **Home**, **Calendar**, **Meals**, **Shopping**, and **Workouts**. It sits along the top on wide screens and as a bottom bar on tablets and phones. **Shopping** holds the grocery list and Pantry in one tab row and reopens the last one used. Tasks live on the Calendar page: the **Tasks** button in the calendar toolbar opens them in a panel beside the calendar on wide screens (it stays open until closed), and in place of the calendar grid on narrower screens. Tasks with a due date also appear on that day in the month, week, and day views, where they can be checked off. **Schedule** lists open tasks on their due day, with overdue ones under today. Clicking a day and choosing **Save as task** adds a task due that day. **Media** is the play button in the header.

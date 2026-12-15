@@ -6,14 +6,14 @@ Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js`
 | --- | --- | --- |
 | Recipe editing, nutrition, photos | `recipe-editor.js`, `nutrition.js`, `recipes.js`, `recipe-images.js` | `recipe-nutrition.spec.js`, `meal-workout-options.spec.js` |
 | Recipe link import | `recipe-editor.js`, `api/recipe-import.js`, `api/_lib/recipe-import.js` | `recipe-import.spec.js` |
-| Meal plans, cooking, leftovers | `household-ui.js`, `meal-tools-ui.js`, `meal-draft.js`, `leftovers.js`, `cooking-mode.js` | `meal-tools.spec.js`, `household-ui.spec.js` |
+| Meal plans, cooking, leftovers | `household-ui.js`, `meal-tools-ui.js`, `meal-draft.js`, `leftovers.js`, `meal-week.js`, `cooking-mode.js` | `meal-tools.spec.js`, `household-ui.spec.js` |
 | Pantry, groceries, ingredient quantities | `shopping-ui.js`, `pantry-model.js`, `staple-model.js`, `household-model.js` | `grocery-entry.spec.js`, `pantry-shortcuts.spec.js`, `pantry-ingredients.spec.js`, `staple-restock.spec.js` |
 | Food label photos and barcodes | `nutrition-capture.js`, `barcode-scanner.js`, `nutrition-label.js`, `remembered-products.js`, `api/_lib/food-lookup.js` | `barcode-camera.spec.js`, `pantry-ingredients.spec.js` |
 | Personal food logs and targets | `household-ui.js`, `pantry-log-ui.js`, `nutrition.js` | `pantry-food-log.spec.js`, `household-ui.spec.js`, `sync-recovery.spec.js` |
 | Workout plan, logging, progress, routines | `workout-board.js`, `workout-ui.js`, `workout-model.js`, `workout-progress.js`, `workout-templates.js` | `workout-today.spec.js`, `workout.spec.js`, `workout-active.spec.js`, `workout-library.spec.js` |
 | Home, tasks (Calendar task panel), Quick Add | `household-ui.js`, `today-board.js`, `quick-add.js`, `household-model.js` | `household-ui.spec.js`, `new-workflows.spec.js` |
 | Calendar, Google connection | `app.js`, `calendar-month.js`, `calendar-model.js`, `planning.js`, `api/google/`, `api/oauth/` | `ui.spec.js`, `supabase-flow.spec.js` |
-| Accounts, storage, sync | `app.js`, `account-backend.js`, `household-store.js`, `offline.js`, `settings-merge.js`, `sync-details.js` | `sync-recovery.spec.js`, `supabase-flow.spec.js` |
+| Accounts, storage, sync, backups | `app.js`, `account-backend.js`, `household-store.js`, `offline.js`, `settings-merge.js`, `sync-details.js`, `backup.js` | `sync-recovery.spec.js`, `supabase-flow.spec.js`, `backup.spec.js` |
 | Media | `media-ui.js`, `api/media.js` | `media.spec.js` |
 
 `styles.css` covers the shell and Calendar. `warm.css` covers household screens and the shared theme. `workouts.css` covers workouts. `calm.css` loads last and holds the current look: theme tokens, navigation, cards, and the Today page.
@@ -22,4 +22,4 @@ Browser tests open Tasks and Shopping through `openList` in `tests/navigation.js
 
 `npm run check` runs the syntax check and ESLint (undefined names, unused code). `tests/accessibility.spec.js` runs axe on every main screen and the common dialogs in both themes. For layout changes, run `npm run screenshots:baseline` before editing and `npm run screenshots:compare` after: captures are pixel-identical between runs, so every listed screen really changed (diff images go to `test-results/screenshot-diffs/`).
 
-Run focused checks with `node --test tests/<area>.test.js` and `npm run test:browser -- tests/<area>.spec.js`. `npm test` runs unit and API tests. `npm run build` generates `public/` from source. Include new browser modules in `scripts/public-assets.mjs`; the service worker cache list and version are generated from it. See the README for account and deployment setup.
+Run focused checks with `node --test tests/<area>.test.js` and `npm run test:browser -- tests/<area>.spec.js`. `npm test` runs unit and API tests. `npm run build` generates `public/` from source; it and the local server add `modulepreload` links to `index.html` for every startup module (`scripts/module-preload.mjs`). Include new browser modules in `scripts/public-assets.mjs`; the service worker cache list and version are generated from it. See the README for account and deployment setup.

@@ -3,6 +3,7 @@ import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
+import {buildBackup,backupFileName,downloadJSON} from './backup.js';
 import {createMonthView} from './calendar-month.js';
 import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey} from './calendar-model.js';
 import {recipes} from './recipes.js';
@@ -231,6 +232,16 @@ function paint(e){const c=calendarFor(e);return `background:${safeColor(c.backgr
 let listCache={source:null,key:'',value:null};
 function displayEvents(){let from=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth(),1),-7)),to=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth()+1,1),190));const range=month.range();if(range){if(range.from<from)from=range.from;if(range.to>to)to=range.to;}const key=from+'|'+to+'|'+state.account+'|'+outbox.revision;if(listCache.source===state.events&&listCache.key===key)return listCache.value;const value=mergePending(expandLocal(state.events,from,to),outbox.forAccount(state.account));listCache={source:state.events,key,value};return value;}
 function events(){const q=$('#searchInput').value.trim().toLowerCase();return displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')&&(!q||[e.title,e.notes,e.location].some(s=>(s||'').toLowerCase().includes(q))));}
+$('#downloadBackup').onclick=()=>{
+ const personal=(key,fallback)=>read('hearth-'+key+'-'+state.homeAccount,fallback);
+ downloadJSON(backupFileName(),buildBackup({
+  household:Object.fromEntries(kinds.map(kind=>[kind,homeItems(kind)])),
+  personal:{favorites:personal('favorites',[]),hiddenRecipes:personal('hidden-recipes',[]),macroTargets:personal('macro-targets',null),macroLogs:personal('macro-logs',[]),
+   workouts:personal('workouts',{}),rememberedProducts:personal('remembered-products',[]),stapleRules:personal('staple-rules',[])},
+  calendar:{localEvents:read('hearth-events',[]).filter(event=>!event.googleEventId),hiddenCalendars:state.hidden||[],calendarColors:read(calColorKey,{})}
+ }));
+ toast('Backup downloaded.');
+};
 function saveLocal(){state.localEvents=state.events.filter(e=>!e.googleEventId);write('hearth-events',state.localEvents);}
 function hostedAccountId(){
  if(provider!=='supabase'||hostedRecovery)return null;
