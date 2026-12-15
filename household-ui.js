@@ -7,6 +7,7 @@ import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
+import {repeatWeekPlan} from './meal-week.js';
 import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
@@ -338,6 +339,7 @@ export function installHousehold(ctx){
  $('#cookingDialog').addEventListener('close',()=>{if(cookingMeal){cookingMeal=null;renderWeek();dashboard();}});
  function renderWeek(){const first=state.mealWeek,dates=Array.from({length:7},(_,i)=>addDays(first,i));if(!dates.some(date=>dateKey(date)===weekDay))weekDay=dates.some(date=>dateKey(date)===today())?today():dateKey(first);$('#mealWeekTitle').textContent=first.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' - '+addDays(first,6).toLocaleDateString(undefined,{month:'short',day:'numeric'});
   renderRegion($('#mealWeekDays'),dates.map(date=>button('<span>'+esc(date.toLocaleDateString(undefined,{weekday:'short'}))+'</span><strong>'+date.getDate()+'</strong>',`data-week-day="${dateKey(date)}" aria-pressed="${dateKey(date)===weekDay}" aria-label="${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}"`)).join(''),$('#mealWeekPrev'));
+  const lastWeek=new Set(dates.map(date=>dateKey(addDays(date,-7))));$('#repeatMealWeek').classList.toggle('hidden',!homeItems('meals').some(meal=>lastWeek.has(meal.due)));
   renderRegion($('#mealWeekGrid'),dates.map(date=>{const key=dateKey(date),meals=homeItems('meals').filter(meal=>meal.due===key).sort(bySlot);return `<section class="meal-day ${key===today()?'is-today':''} ${key===weekDay?'selected-day':''}"><strong>${esc(date.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</strong>${meals.map(plannedMealCard).join('')}${button(icon('plus')+' Plan',`data-plan-day="${key}"`)}${meals.length?button('Clear day',`data-clear-day="${key}" aria-label="Clear meals on ${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}"`,'text-button meal-day-clear'):''}</section>`;}).join(''),$('#mealTab-week'));
   renderToday();
  }
@@ -707,6 +709,18 @@ export function installHousehold(ctx){
  const tools=installMealTools({home:currentHome,recipes:allRecipes,hidden:hiddenRecipes,targets:macroTargets,logs:macroLogs,favorites,scope:activityKey,save:saveFoodChange,planningEvents:ctx.planningEvents,toast});
  $('#draftTodayMeals').onclick=()=>tools.openDraft(macroDate());
  $('#draftWeekMeals').onclick=()=>tools.openDraft(weekDay);
+ $('#repeatMealWeek').onclick=async()=>{
+  const plan=repeatWeekPlan(dateKey(state.mealWeek),homeItems('meals'),{from:today()}),scope=activityKey(),count=plan.meals.length;
+  if(!count)return toast(plan.conflicts?'Every meal from last week already has a planned slot this week.':plan.past?'Those days have already passed.':'Last week has no meals to repeat.');
+  const skipped=plan.conflicts?` ${plan.conflicts} ${plan.conflicts===1?'meal goes':'meals go'} into slots you already planned, so ${plan.conflicts===1?'it is':'they are'} skipped.`:'';
+  if(!confirm(`Copy ${count} ${count===1?'meal':'meals'} from last week into this week?${skipped}${plan.past?' Days before today are left out.':''}`))return;
+  try{
+   const additions=plannedShoppingChanges([...homeItems('meals'),...plan.meals],allRecipes(),homeItems('pantry'),homeItems('groceries'));
+   if(count+additions.length>200)throw Error('Last week has too many meals to copy at once.');
+   const result=await saveFoodChange('Repeated last week’s meals',[...plan.meals.map(item=>({item})),...additions]);
+   if(result&&sameScope(scope))toast((result.pending?'Week planned. Waiting to sync.':additions.length?'Week planned and shopping list updated.':'Week planned.'));
+  }catch(error){if(sameScope(scope))toast(error.message);}
+ };
  document.addEventListener('click',async event=>{
   const prep=event.target.closest('[data-prep-meal]');
   if(prep){const meal=homeItems('meals').find(item=>item.id===prep.dataset.prepMeal);if(meal){openMeal(meal,'plan');$('#recipePrep').open=true;$('#recipePrep summary').focus();}return;}

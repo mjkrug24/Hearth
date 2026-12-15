@@ -1,0 +1,27 @@
+import {addDays,dateKey,parseDay} from './calendar-model.js';
+import {mealSlots} from './household-model.js';
+
+const slotOf=meal=>mealSlots.includes(meal?.mealSlot)?meal.mealSlot:'dinner';
+
+// Repeat last week: copy the seven days before weekStart forward a week as uncooked
+// meals. Meal-prep portions and planned leftovers follow their copied batch. Slots
+// that already have a meal are left alone, and so are leftovers from older batches
+// and days before `from` (today), so a week repeated midweek adds no overdue meals.
+export function repeatWeekPlan(weekStart,meals=[],{from='',newId=()=>crypto.randomUUID()}={}){
+ const start=parseDay(weekStart),days=new Map(Array.from({length:7},(_,i)=>[dateKey(addDays(start,i-7)),dateKey(addDays(start,i))]));
+ const taken=new Set(meals.filter(meal=>meal?.due).map(meal=>meal.due+'|'+slotOf(meal)));
+ const source=meals.filter(meal=>meal?.id&&days.has(meal.due))
+  .sort((a,b)=>Number(!!a.leftoverSourceId)-Number(!!b.leftoverSourceId)||a.due.localeCompare(b.due)||mealSlots.indexOf(slotOf(a))-mealSlots.indexOf(slotOf(b)));
+ const ids=new Map(),copies=[];let conflicts=0,past=0;
+ for(const meal of source){
+  const due=days.get(meal.due),mealSlot=slotOf(meal),key=due+'|'+mealSlot,leftoverSourceId=meal.leftoverSourceId?ids.get(meal.leftoverSourceId):null;
+  if(meal.leftoverSourceId&&!leftoverSourceId)continue;
+  if(due<from){past++;continue;}
+  if(taken.has(key)){conflicts++;continue;}
+  const id=newId();ids.set(meal.id,id);taken.add(key);
+  copies.push({id,kind:'meals',name:meal.name,...(meal.recipeId!=null?{recipeId:meal.recipeId}:{}),
+   ...(meal.recipeSnapshot?{recipeSnapshot:structuredClone(meal.recipeSnapshot)}:{}),servings:meal.servings,due,mealSlot,
+   done:!!leftoverSourceId,...(leftoverSourceId?{leftoverSourceId}:{})});
+ }
+ return {meals:copies,conflicts,past};
+}
