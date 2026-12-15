@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 test('one hosted Google sign-in loads calendars and household sync',async({page,baseURL})=>{
  const project='https://hearth-test.supabase.co';
@@ -81,7 +82,7 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
  await page.locator('[data-app=calendar]').click();
  await expect(page.locator('.calendar-row')).toContainText('Work calendar');
  await expect(page.locator('.event-chip').filter({hasText:'Fixture meeting'})).toBeVisible();
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await page.locator('#groceryForm [name=name]').fill('Olive oil');
  await page.locator('#groceryForm button.primary').click();
  await expect.poll(()=>cloud.items.map(item=>item.name)).toEqual(['Olive oil']);

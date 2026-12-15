@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 test('Sync details retries unconfirmed household and personal changes independently',async({page})=>{
  const items=[],receipts=new Map(),attempts=[];
@@ -29,7 +30,7 @@ test('Sync details retries unconfirmed household and personal changes independen
 
  await page.goto('/');
  await expect(page.locator('#homeStatus')).toHaveText('Household synced');
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await page.locator('#groceryForm [name=name]').fill('Rice');
  await page.locator('#groceryForm button.primary').click();
  await expect(page.locator('#homeStatus')).toContainText('Request timed out');

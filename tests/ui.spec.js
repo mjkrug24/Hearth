@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 async function recipeOption(page,id){if(!await page.locator('#recipeOptions').evaluate(element=>element.open))await page.locator('#recipeOptions summary').click();await page.click('#'+id);}
 const calendars=[{id:'mine',name:'Personal',accessRole:'owner',primary:true,backgroundColor:'#1967d2',foregroundColor:'#ffffff'},{id:'work',name:'Work calendar',accessRole:'writer',backgroundColor:'#33aa55',foregroundColor:'#000000'}];
 const day='2026-09-15';
@@ -35,8 +36,8 @@ test('Navigation advances the correct period and six-row months are complete',as
 });
 test('Household workflows and recipe details work; theme persists',async({page})=>{
  await setup(page,false);await page.getByRole('button',{name:'Home',exact:true}).click();
- await page.getByRole('button',{name:'Tasks',exact:true}).click();await page.getByLabel('Task name',{exact:true}).fill('Take out recycling');await page.locator('#taskForm button').click();await expect(page.locator('#taskList')).toContainText('Take out recycling');await page.selectOption('#taskFilter','all');await page.getByLabel('Complete Take out recycling').check();
- await page.getByRole('button',{name:'Shopping',exact:true}).click();await page.getByLabel('Grocery item',{exact:true}).fill('eggs');await page.locator('#groceryForm button').click();await page.getByRole('button',{name:'Meals',exact:true}).click();await page.locator('[data-meal-view=recipes]').click();await page.getByRole('button',{name:/Vegetable omelet/}).click();await expect(page.locator('#recipeDetails')).toContainText('Whisk 4 eggs');await recipeOption(page,'addIngredients');await page.click('#confirmPreview');await expect(page.locator('#groceryList')).toContainText('spinach');
+ await openList(page,'tasks');await page.getByLabel('Task name',{exact:true}).fill('Take out recycling');await page.locator('#taskForm button').click();await expect(page.locator('#taskList')).toContainText('Take out recycling');await page.selectOption('#taskFilter','all');await page.getByLabel('Complete Take out recycling').check();
+ await openList(page,'shopping');await page.getByLabel('Grocery item',{exact:true}).fill('eggs');await page.locator('#groceryForm button').click();await page.getByRole('button',{name:'Meals',exact:true}).click();await page.locator('[data-meal-view=recipes]').click();await page.getByRole('button',{name:/Vegetable omelet/}).click();await expect(page.locator('#recipeDetails')).toContainText('Whisk 4 eggs');await recipeOption(page,'addIngredients');await page.click('#confirmPreview');await expect(page.locator('#groceryList')).toContainText('spinach');
  await expect(page.locator('#themeBtn')).toHaveCount(0);await page.click('#settingsBtn');await page.selectOption('#themeSelect','dark');await page.getByRole('button',{name:'Close settings',exact:true}).click();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');await page.reload();await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
 });
 test('Add, view, scale, add ingredients, and delete custom recipe',async({page})=>{

@@ -1,19 +1,20 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
+import {openList,openApp} from './navigation.js';
 const day='2026-09-15';
 async function setup(page,home={}){
  await page.clock.install({time:new Date(day+'T14:00:00Z')});
  await page.addInitScript(home=>{localStorage.setItem('hearth-guest','1');if(!localStorage.getItem('options-seeded')){localStorage.setItem('options-seeded','1');localStorage.setItem('hearth-home',JSON.stringify(home));localStorage.setItem('hearth-workouts-device',JSON.stringify({profile:{equipment:['bands','dumbbells'],days:3,minutes:35},sessions:[]}));}},home);
  await page.route('**/api/google/status',r=>r.fulfill({json:{configured:false,connected:false}}));await page.goto('/');
 }
-const go=(page,app)=>page.locator('[data-app='+app+']').click();
+const go=openApp;
 
 test('Each meal has one cooking action over Today and the following two days',async({page})=>{
  const meals=[['Today cooked',day,true],['Today uncooked',day,false],['Tomorrow','2026-09-16',false],['Tomorrow cooked','2026-09-16',true],['Third day','2026-09-17',false],['Outside window','2026-09-18',false]].map(([name,due,done])=>({id:crypto.randomUUID(),kind:'meals',name,due,done,servings:2,recipeId:recipes[2].id,recipeSnapshot:recipes[2]}));
  await setup(page,{meals});
  const todayActions=`[data-start-meal="${meals[1].id}"]`,futureActions=['Tomorrow','Third day'];
- await expect(page.locator('.dinner-card h2')).toHaveText('Today’s meals');
- await expect(page.locator('.dinner-card').locator(todayActions)).toBeVisible();
+ await expect(page.locator('#todayPlanHeading')).toHaveText('Today’s plan');
+ await expect(page.locator('.today-plan').locator(todayActions)).toBeVisible();
  await expect(page.locator('.home-cooking [data-start-meal]')).toHaveText(futureActions);
  await go(page,'meals');
  await expect(page.locator('#todayMealList')).toContainText('Today cooked');

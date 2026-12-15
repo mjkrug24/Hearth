@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 test('Log a pantry portion with calories and optionally deduct household stock',async({page})=>{
  const item={id:'yogurt',kind:'pantry',name:'Greek yogurt',amount:400,unit:'g',
@@ -11,7 +12,7 @@ test('Log a pantry portion with calories and optionally deduct household stock',
  },item);
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await page.locator('#shoppingTab-pantry').click();
  const log=page.getByRole('button',{name:'Log eaten Greek yogurt'}),dialog=page.locator('#pantryLogDialog');
  const amount=dialog.locator('#pantryLogAmount'),deduct=dialog.getByLabel('Deduct from pantry');

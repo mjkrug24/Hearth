@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
+import {openList,openApp} from './navigation.js';
 
 const today='2026-09-15',tomorrow='2026-09-16';
 const recipe=recipes[0];
@@ -32,13 +33,13 @@ test('Review a three-day draft, then safely remove grocery surplus when a meal i
  const planned=await saved(page);
  expect(planned.meals.map(row=>row.due).sort()).toEqual([today,tomorrow]);
  expect(planned.groceries.find(row=>row.id===manual.id).planAmount).toBeGreaterThan(0);
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await expect(page.locator('.grocery-source').first()).toContainText(recipe.name);
  await page.locator('[data-app=meals]').click();
  await page.locator('#macroDate').fill(tomorrow);
  await page.locator('#todayMealList .meal-menu summary').click();
  await page.getByRole('button',{name:'Remove from plan',exact:true}).click();
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await page.locator('#reviewGroceryChanges').click();
  await expect(page.locator('#previewDescription')).toContainText('come off your list');
  await page.locator('#confirmPreview').click();

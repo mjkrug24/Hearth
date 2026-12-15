@@ -1,8 +1,9 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 const profile={equipment:['dumbbells'],days:3,minutes:35};
 const routine={id:'home-routine',name:'Home strength',notes:'Rest 90 seconds.',entries:[{exerciseId:'dumbbell-floor-press',sets:[{reps:12,load:25},{reps:10,load:25}]}]};
-const go=(page,tab)=>page.locator('[data-app='+tab+']').click();
+const go=openApp;
 async function setup(page,templates=[]){
  await page.clock.install({time:new Date('2026-12-03T16:00:00Z')});
  await page.addInitScript(({profile,templates})=>{localStorage.setItem('hearth-guest','1');if(!localStorage.getItem('library-seeded')){localStorage.setItem('library-seeded','1');localStorage.setItem('hearth-workouts-device',JSON.stringify({profile,templates,sessions:[]}));}},{profile,templates});

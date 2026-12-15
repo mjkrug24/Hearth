@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 test.use({serviceWorkers:'block'});
 
@@ -51,7 +52,7 @@ async function setup(page,{denyPermission=false,label=false,cameraSize}={}){
   return route.fulfill({json:{name:loaf,packageQuantity:{amount:18,unit:'slice'},warnings:[]}});
  });
  await page.goto('/');
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await page.locator('#transferPurchased').click();
  const dialog=page.locator('#previewDialog');
  await dialog.locator('.pantry-nutrition summary').first().click();
@@ -98,7 +99,7 @@ test('A confirmed barcode remembers package size and nutrition for the next purc
   localStorage.setItem('hearth-home',JSON.stringify(home));
  },loaf);
  await page.reload();
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await page.locator('#transferPurchased').click();
  await dialog.locator('.pantry-nutrition > summary').click();
  await scan();

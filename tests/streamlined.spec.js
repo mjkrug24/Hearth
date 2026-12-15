@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
+import {openList,openApp} from './navigation.js';
 const day='2026-09-15';
 async function setup(page,home={}){
  await page.clock.install({time:new Date(day+'T14:00:00Z')});
@@ -7,7 +8,7 @@ async function setup(page,home={}){
  await page.route('**/api/google/status',r=>r.fulfill({json:{connected:false,configured:false}}));
  await page.goto('/');
 }
-const go=(page,tab)=>page.locator('[data-app='+tab+']').click();
+const go=openApp;
 
 test('Home shortcuts open today’s food log and the Shopping list directly',async({page})=>{
  await page.setViewportSize({width:390,height:844});await setup(page);await go(page,'meals');

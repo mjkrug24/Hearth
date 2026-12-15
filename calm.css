@@ -1,0 +1,166 @@
+/* Calm & airy: the shared look for every screen. Loaded last so it settles the older layers.
+   Cards sit on a warm paper page without hard borders; one tab, button and heading style everywhere. */
+:root{
+ --page:#f6f5ef;--card:#fffefb;--bg:#fffefb;--surface:#f6f5ef;--soft:#efeee7;
+ --text:#1f2823;--muted:#5a645e;--line:#e5e4dc;--field-line:#8a9289;
+ --brand:#2f5a46;--brand-wash:#e3ede6;--on-action:#fffefb;
+ --blue:var(--brand);--selected:var(--brand-wash);--accent:var(--brand);
+ --card-shadow:0 1px 2px #2a332d0d,0 8px 24px #2a332d0a;
+ --radius:18px;--content-width:1120px;
+}
+:root[data-theme=dark]{
+ --page:#161a17;--card:#1f2420;--bg:#1f2420;--surface:#161a17;--soft:#2a302b;
+ --text:#eef0ec;--muted:#b4bcb4;--line:#323932;--field-line:#7f8a80;
+ --brand:#a9cfb6;--brand-wash:#26392f;--on-action:#15201a;
+ --card-shadow:0 1px 2px #0006,0 8px 24px #0003;
+}
+body{background:var(--page);color:var(--text);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+input,select,textarea{border:1px solid var(--field-line);background:var(--card);color:var(--text);border-radius:12px}
+input[type=checkbox]{accent-color:var(--brand)}
+h1,h2,h3{color:var(--text)}
+
+/* Header: slim, no divider, one pill style for navigation. */
+/* No backdrop-filter here: it would pin the fixed bottom tab bar inside the header. */
+.topbar{height:68px;padding:10px clamp(16px,3vw,32px);gap:14px;border-bottom:0;background:var(--page)}
+main{height:calc(100dvh - 68px)}
+/* Five places fit in the header from 900px; narrower screens use the bottom bar. */
+@media(min-width:901px){
+ .app-tabs{position:static;display:flex;height:auto;padding:0;border:0;background:transparent}
+ .app-tabs .nav-item{flex-direction:row;gap:8px;padding:8px 14px;font-size:15px}
+ .app-tabs .nav-item svg{width:19px;height:19px}
+ main{height:calc(100dvh - 68px)}
+ #undoBar{bottom:24px}
+ #toast{bottom:24px}
+}
+.brand{min-width:0;font-size:24px;gap:10px}
+.brand img{width:32px;height:32px;border-radius:10px}
+.app-tabs{gap:2px;margin-left:clamp(8px,2vw,28px)}
+.app-tabs .nav-item{padding:8px 14px;border-radius:999px;font-weight:600;color:var(--muted);background:transparent;border:0;min-height:40px}
+.app-tabs .nav-item:hover{color:var(--text);background:var(--soft)}
+.app-tabs .nav-item.active{color:var(--text);background:var(--card);box-shadow:var(--card-shadow)}
+.app-tabs .nav-item svg{width:19px;height:19px}
+.topbar .icon,.topbar .button{border:0;background:transparent;border-radius:999px}
+.topbar .icon:hover,.topbar .button:hover{background:var(--soft)}
+.topbar .nav-media[aria-current=page]{background:var(--card);box-shadow:var(--card-shadow);color:var(--brand)}
+#quickAddBtn,.topbar .quick-add{background:var(--brand);color:var(--on-action);border-radius:999px;padding:8px 16px}
+
+/* Page shell and headings. */
+#homeWorkspace,#workoutWorkspace,#mediaWorkspace{background:var(--page)}
+#homeWorkspace{padding:28px clamp(16px,4vw,48px) 56px}
+.home-heading{max-width:var(--content-width);margin:0 auto 22px;align-items:flex-end}
+.home-heading h1,.workout-heading h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(30px,3.4vw,40px);font-weight:600;letter-spacing:-.8px;line-height:1.1;margin:0}
+.home-heading p,.workspace-subtitle{color:var(--muted);font-size:15px;margin:6px 0 0}
+.storage-badge{border:0;background:transparent;padding:0;font-size:13px;color:var(--muted);min-height:0;margin-left:auto}
+.storage-badge:before{width:6px;height:6px}
+.home-grid{max-width:var(--content-width);gap:18px}
+
+/* Cards: no hard borders, soft lift, calm headings. */
+.card,.summary-card,.today-section{background:var(--card);border:0;border-radius:var(--radius);box-shadow:var(--card-shadow)}
+.card{padding:24px}
+.card h2,.summary-card h2,.today-section h2{font-family:var(--system-ui);font-size:18px;font-weight:650;letter-spacing:-.2px;margin:0 0 14px}
+.card-heading{margin-bottom:14px}
+.card-heading h2{margin:0}
+hr,.list-row,.list-group{border-color:var(--line)}
+
+/* One segmented control for every section switch. */
+.section-tabs{display:inline-flex;width:auto;max-width:100%;gap:2px;padding:4px;background:var(--soft);border:0;border-radius:999px;margin:0 0 18px}
+.section-tabs button{flex:0 1 auto;min-height:38px;padding:7px 18px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-weight:600;font-size:14px}
+.section-tabs button:is([aria-selected=true],[aria-pressed=true],[aria-current=page]){background:var(--card);color:var(--text);box-shadow:0 1px 3px #0000001a}
+/* Section switches line up with the content's left edge. */
+#homeWorkspace>.section-tabs{display:flex;width:max-content;max-width:100%;margin-left:max(0px,calc((100% - var(--content-width))/2))}
+#foodActivity{max-width:var(--content-width);margin:22px auto 0;border:0;border-radius:var(--radius);background:var(--card);box-shadow:var(--card-shadow);padding:14px 20px}
+
+/* Buttons: one primary, one quiet, one text style. */
+.button,.primary,.danger{border-radius:12px;font-weight:600;min-height:44px;padding:9px 16px}
+.button{background:var(--soft);border:1px solid transparent;color:var(--text)}
+.button:hover{background:color-mix(in srgb,var(--soft) 80%,var(--text) 6%)}
+.primary{background:var(--brand);border:1px solid var(--brand);color:var(--on-action)}
+.text-button{color:var(--brand);font-weight:600}
+
+/* Today: one timeline, a short to-do list, and quiet summaries. */
+#dashboard.today-board{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:18px;align-items:start;max-width:var(--content-width);margin:0 auto}
+.today-main,.today-side{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;min-width:0}
+.today-section{padding:24px}
+.summary-card{padding:20px 22px}
+.summary-card h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
+.summary-figure{font-size:28px;font-weight:650;letter-spacing:-.5px;margin:0 0 6px}
+.summary-figure small{font-size:14px;font-weight:500;color:var(--muted);letter-spacing:0}
+.summary-card progress{width:100%;height:8px;margin:2px 0 8px}
+.summary-card p{margin:0 0 8px}
+.day-timeline{list-style:none;margin:0;padding:0;position:relative}
+.day-timeline:before{content:'';position:absolute;left:78px;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--line)}
+.timeline-item{display:grid;grid-template-columns:66px minmax(0,1fr);gap:26px;padding:10px 0;position:relative}
+.timeline-item:before{content:'';position:absolute;left:74px;top:19px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--brand)}
+.timeline-meal:before{background:var(--brand)}
+.timeline-time{font-size:13px;font-weight:650;color:var(--muted);text-align:right;padding-top:8px;white-space:nowrap}
+.timeline-body{min-width:0}
+.timeline-body .event-chip{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:12px;font-size:14px}
+.day-timeline .dinner-preview{display:flex;gap:14px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--page)}
+.day-timeline .dinner-thumb{width:56px;height:56px;border-radius:12px;object-fit:cover}
+.day-timeline .dinner-preview strong{display:block;font-size:16px}
+.today-actions{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:14px}
+.today-actions .text-button{padding:6px 0;min-height:36px}
+.todo-list{list-style:none;margin:0;padding:0}
+.todo-list>li{border-top:1px solid var(--line)}
+.todo-list>li:first-child{border-top:0}
+.todo-list .todo-task{display:flex;gap:12px;align-items:center;padding:12px 0;font-size:16px}
+.todo-list .todo-task small{display:block;font-size:13px}
+.todo-workout{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
+.todo-workout small{display:block;font-size:13px}
+.upcoming-meal{display:flex;flex-direction:column;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.upcoming-meal:first-of-type{border-top:0}
+.upcoming-meal small{color:var(--muted);font-size:12px}
+.upcoming-meal .text-button{padding:2px 0;min-height:32px;text-align:left}
+@media(max-width:900px){#dashboard.today-board{grid-template-columns:minmax(0,1fr)}}
+
+/* Lists screens: Tasks | Shopping sit under one Lists heading. */
+.list-row{padding:12px 0}
+.list-group h3{font-size:12px;letter-spacing:.08em;color:var(--muted)}
+
+/* Dialogs share the card look. */
+dialog{border:0;border-radius:22px;background:var(--card);color:var(--text);box-shadow:0 24px 64px #0003}
+dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
+
+/* Phone: five-item bottom bar with readable labels. */
+@media(max-width:700px){
+ .topbar{height:60px;padding:8px 14px}
+ main{height:calc(100dvh - 60px)}
+ .brand{font-size:22px}
+ .app-tabs{margin:0;gap:0;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+ .app-tabs .nav-item{flex:1;flex-direction:column;gap:3px;padding:6px 2px;font-size:12px;border-radius:14px;min-height:54px}
+ .app-tabs .nav-item.active{background:var(--brand-wash);box-shadow:none;color:var(--brand)}
+ .app-tabs .nav-item svg{width:22px;height:22px}
+ #homeWorkspace{padding:18px 14px 110px}
+ .home-heading{margin-bottom:16px}
+ .home-heading h1,.workout-heading h1{font-size:30px}
+ .card,.today-section{padding:18px}
+ .day-timeline:before{left:60px}
+ .timeline-item{grid-template-columns:50px minmax(0,1fr);gap:22px}
+ .timeline-item:before{left:56px}
+ .timeline-time{font-size:12px}
+ .section-tabs{width:100%;display:flex}
+ .section-tabs button{flex:1}
+ #listSections,#mealSections,#workoutWorkspace .section-tabs{width:100%}
+}
+
+/* Meals → Today: planned meals match the other cards instead of carrying their own border. */
+.today-meal-heading h2{font:650 20px/1.2 var(--system-ui);letter-spacing:-.2px}
+.today-meals>.planned-meal{background:var(--card);border:0;border-radius:var(--radius);box-shadow:var(--card-shadow);padding:20px 22px}
+.today-meals>.planned-meal strong,.today-meals>.planned-meal h3{font-size:17px;font-weight:650;color:var(--text)}
+.today-meals>.empty{border-radius:var(--radius)}
+
+/* Grocery rows: one menu button, like tasks. */
+#groceryList .task-menu{margin-left:auto}
+
+/* Tablet keeps the bottom bar; its active tab gets the same quiet wash as on phones. */
+@media(min-width:701px) and (max-width:900px){
+ .app-tabs{margin:0;background:color-mix(in srgb,var(--card) 94%,transparent);padding-inline:12px}
+ #menuBtn.menu-placeholder{display:none}
+ .app-tabs .nav-item{border-radius:14px}
+ .app-tabs .nav-item.active{background:var(--brand-wash);box-shadow:none;color:var(--brand)}
+}
+
+/* Narrow phones on Calendar: the menu button takes the wordmark's room, so show the logo alone. */
+@media(max-width:480px){
+ body:has(#menuBtn:not(.menu-placeholder):not(.hidden)) .topbar .brand{font-size:0;gap:0}
+}

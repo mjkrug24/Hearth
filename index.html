@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hearth · Calendar & home</title><meta name="theme-color" content="#234b3c"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="warm.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hearth · Calendar & home</title><meta name="theme-color" content="#234b3c"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="warm.css"><link rel="stylesheet" href="calm.css"></head>
 <body>
 <header class="topbar">
   <button class="icon" id="menuBtn" aria-label="Toggle calendars">☰</button>
@@ -21,7 +21,7 @@
   </section>
   <section id="homeWorkspace" class="hidden">
     <div class="home-heading"><div><h1>Home</h1><p class="workspace-subtitle"></p></div><span class="storage-badge" id="homeStatus">Saved on this device</span></div>
-    <section id="dashboard" class="dashboard" aria-label="Household overview"></section>
+    <section id="dashboard" class="today-board" aria-label="Today"></section>
     <nav class="meal-shortcuts" data-destination="meals" aria-label="Meal sections"></nav>
     <section id="macroTracker" class="card macro-tracker" data-destination="meals" aria-labelledby="macroHeading" tabindex="-1">
       <div class="card-heading"><div><h2 id="macroHeading">Macros &amp; food log</h2></div><div class="macro-day-controls"><label>Day<input id="macroDate" type="date"></label><div><button type="button" class="icon" id="macroDayPrev" aria-label="Previous food log day">‹</button><button type="button" class="button" id="macroDayToday">Today</button><button type="button" class="icon" id="macroDayNext" aria-label="Next food log day">›</button></div></div></div>

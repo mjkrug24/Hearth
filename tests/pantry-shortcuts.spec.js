@@ -1,9 +1,10 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
+import {openList,openApp} from './navigation.js';
 
 const day='2026-09-15';
 const item=(name,expires='',amount=1)=>({id:crypto.randomUUID(),kind:'pantry',name,expires,amount,unit:'each'});
-const go=(page,app)=>page.locator('[data-app='+app+']').click();
+const go=openApp;
 async function setup(page,home={},logs=[]){
  await page.clock.install({time:new Date(day+'T14:00:00Z')});
  await page.addInitScript(({home,logs})=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-home',JSON.stringify(home));localStorage.setItem('hearth-macro-logs-device',JSON.stringify(logs));},{home,logs});
@@ -51,7 +52,7 @@ test('Shopping refresh keeps Purchased open and preserves focus while updating s
  });
  await setup(page);await expect(page.locator('#homeStatus')).toHaveText('Household synced');await go(page,'shopping');
  const purchased=page.locator('#groceryList .purchased'),edit=purchased.getByRole('button',{name:'Edit Lemons'});
- await purchased.locator('summary').click();await edit.focus();
+ await purchased.locator('summary').first().click();await purchased.getByLabel('More actions for Lemons').click();await edit.focus();
  const workspace=page.locator('#homeWorkspace'),scroll=await workspace.evaluate(el=>el.scrollTop);
  expect(scroll).toBeGreaterThan(0);
  const control=await edit.elementHandle();

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 test.use({serviceWorkers:'block'});
 const bread='Whole wheat bread';
@@ -10,7 +11,7 @@ async function startTransfer(page,quantity=1){
  },{bread,quantity});
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await page.locator('#transferPurchased').click();
  const dialog=page.locator('#previewDialog');
  await expect(dialog.getByLabel(`${bread} unit`)).toHaveValue('slice');

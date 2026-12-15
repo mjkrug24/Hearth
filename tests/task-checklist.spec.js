@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 const firstDate='2026-12-14',nextDate='2026-12-21';
 const chore='Kitchen reset';
@@ -8,7 +9,7 @@ test('A recurring chore keeps checked steps through edits and opens the next rou
  await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
- await page.getByRole('button',{name:'Tasks',exact:true}).click();
+ await openList(page,'tasks');
  const form=page.locator('#taskForm');
  await form.getByLabel('Task name').fill(chore);
  await form.getByLabel('Task due date').fill(firstDate);

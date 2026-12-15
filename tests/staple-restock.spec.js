@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 test('Review a staple restock without duplicating groceries and retain the staple on reload',async({page})=>{
  await page.addInitScript(({pantry,groceries})=>{
@@ -13,7 +14,7 @@ test('Review a staple restock without duplicating groceries and retain the stapl
  });
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
- await page.locator('[data-app=shopping]').click();
+ await openList(page,'shopping');
  await page.locator('#shoppingTab-pantry').click();
  await page.locator('#stapleSettings summary').click();
  await page.locator('#stapleName').fill('Milk');

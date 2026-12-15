@@ -2,6 +2,7 @@ import {installCookingMode} from './cooking-mode.js';
 import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,occursOn,friendlyDay} from './calendar-model.js';
 import {recipes,hasIngredient,recipeSourceUrl} from './recipes.js';
 import {installWorkouts} from './workout-ui.js';
+import {workoutFocusNames} from './workout-board.js';
 import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
@@ -21,6 +22,8 @@ paths.book='M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15';
 paths.film='M3 4h18v16H3zm4 0v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4';
 paths.series='M3 5h18v13H3zm4 16h10M8 1l4 4 4-4';
 const destinations=['home','calendar','tasks','meals','shopping','workouts','media'];
+// The bar shows five places: Tasks and Shopping share Lists, and Media sits in the header.
+const listDestinations=['tasks','shopping'];
 export const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||paths.plus}"/></svg>`;
 const button=(label,attrs='',style='button')=>`<button type="button" class="${style}" ${attrs}>${label}</button>`;
 const today=()=>dateKey(new Date());
@@ -53,10 +56,16 @@ export function installHousehold(ctx){
  const macroDate=()=>$('#macroDate').value||today();
  function saveMacro(part,value){if(write(macroKey(part),value)===false)throw Error('Could not save the food log. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.({[part==='logs'?'macroLogs':'macroTargets']:value});renderMacros();recipeCards();renderWeek();dashboard();}
  const memberOptions=(value='')=>'<option value="">Anyone</option>'+members().map(m=>`<option value="${esc(m)}" ${m===value?'selected':''}>${esc(person(m))}</option>`).join('');
- const headings={home:'Home',tasks:'Tasks',meals:'Meals',shopping:'Shopping'};
+ const headings={home:'Today',tasks:'Lists',meals:'Meals',shopping:'Lists'};
+ const label=name=>name[0].toUpperCase()+name.slice(1);
 
  // Reuse the existing forms and their accessible labels in focused destinations.
- $('.app-tabs').innerHTML=destinations.map(n=>button(icon(n)+`<span>${n[0].toUpperCase()+n.slice(1)}</span>`,`data-app="${n}" aria-label="${n[0].toUpperCase()+n.slice(1)}"`,'nav-item')).join('');
+ $('.app-tabs').innerHTML=['home','calendar','meals','lists','workouts'].map(n=>n==='lists'?
+  button(icon('tasks')+'<span>Lists</span>','data-nav="lists" aria-label="Lists"','nav-item'):
+  button(icon(n)+`<span>${label(n)}</span>`,`data-app="${n}" aria-label="${label(n)}"`,'nav-item')).join('');
+ $('#pbAccountBtn').insertAdjacentHTML('beforebegin',button(icon('media'),'data-app="media" aria-label="Media" title="Media"','icon nav-media'));
+ $('#homeWorkspace .home-heading').insertAdjacentHTML('afterend','<nav id="listSections" class="section-tabs list-sections hidden" role="tablist" aria-label="Lists">'+
+  button('Tasks','id="listTab-tasks" role="tab" data-app="tasks" aria-controls="tasksPanel"','section-tab')+'</nav>');
  $$('[data-media-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.mediaIcon);});
  $('.brand').innerHTML='<img src="/icon.svg" alt="" width="38" height="38">Hearth';
  $('.brand').onclick=e=>{e.preventDefault();navigate('home');};
@@ -78,10 +87,11 @@ export function installHousehold(ctx){
  $('#macroTargetsForm').insertAdjacentHTML('afterend','<button type="button" class="button hidden" id="loadSyncedTargets">Load synced targets</button>');
  $('#mealWeekGrid').before(Object.assign(document.createElement('nav'),{id:'mealWeekDays',className:'week-day-selector'}));$('#mealWeekDays').setAttribute('aria-label','Choose a meal day');
  for(const [view,panel] of [['today',todayPanel],['week',$('#mealWeekPanel')],['recipes',recipeCard]]){panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','mealTab-'+view);}
- const shoppingNav=document.createElement('nav');shoppingNav.id='shoppingSections';shoppingNav.className='section-tabs';shoppingNav.dataset.destination='shopping';shoppingNav.setAttribute('role','tablist');shoppingNav.setAttribute('aria-label','Shopping sections');shoppingNav.innerHTML=[['list','Shopping list','groceriesPanel'],['pantry','Pantry','pantryPanel']].map(([view,label,panel])=>button(label,`id="shoppingTab-${view}" role="tab" data-shopping-view="${view}" aria-controls="${panel}"`)).join('');grid.before(shoppingNav);
+ // Shopping and Pantry sit beside Tasks in the one Lists tab row.
+ const shoppingNav=$('#listSections');shoppingNav.insertAdjacentHTML('beforeend',[['list','Shopping','groceriesPanel'],['pantry','Pantry','pantryPanel']].map(([view,label,panel])=>button(label,`id="shoppingTab-${view}" role="tab" data-shopping-view="${view}" aria-controls="${panel}"`)).join(''));
  for(const [view,panel] of [['list',groceryCard],['pantry',pantryCard]]){panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','shoppingTab-'+view);}
 
- $('#homeWorkspace .home-heading').insertAdjacentHTML('afterend','<details id="foodActivity" class="food-activity hidden"><summary id="foodActivityHeading">Recent food changes</summary><div id="foodActivityRows"></div></details>');
+ $('#homeWorkspace').insertAdjacentHTML('beforeend','<details id="foodActivity" class="food-activity hidden"><summary id="foodActivityHeading">Recent food changes</summary><div id="foodActivityRows"></div></details>');
  $('#homeStatus').outerHTML='<button type="button" class="storage-badge" id="homeStatus" aria-label="Household sync details"></button>';
  $('#homeStatus').onclick=()=>{$('#syncDetailsButton').click();};
  $('#taskForm').insertAdjacentHTML('beforeend',`<details class="task-options"><summary>Assignment & repeat</summary><div class="form-grid"><label>Assigned to<select name="assignedTo" id="createAssignee"></select></label><label>Priority<select name="priority">${options(['normal','high','low'])}</select></label><label>Repeat<select name="repeat">${options(['none','daily','weekly','monthly'])}</select></label></div><fieldset id="createRotation"><legend>Alternate between members</legend></fieldset></details><p class="error" id="taskCreateError" role="alert"></p>`);
@@ -141,7 +151,7 @@ export function installHousehold(ctx){
  function applySections(){
   todayPanel.classList.toggle('hidden',state.app!=='meals'||sections.meals!=='today');$('#mealWeekPanel').classList.toggle('hidden',state.app!=='meals'||sections.meals!=='week');recipeCard.classList.toggle('hidden',state.app!=='meals'||sections.meals!=='recipes');balance.classList.toggle('hidden',state.app!=='meals'||sections.meals!=='recipes');
   groceryCard.classList.toggle('hidden',state.app!=='shopping'||sections.shopping!=='list');pantryCard.classList.toggle('hidden',state.app!=='shopping'||sections.shopping!=='pantry');
-  for(const [name,selector] of [['meals','[data-meal-view]'],['shopping','[data-shopping-view]']])for(const tab of $$(selector)){const active=(tab.dataset.mealView||tab.dataset.shoppingView)===sections[name];tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;}
+  for(const [name,selector] of [['meals','[data-meal-view]'],['shopping','[data-shopping-view]']])for(const tab of $$(selector)){const active=state.app===name&&(tab.dataset.mealView||tab.dataset.shoppingView)===sections[name];tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;}
  }
  function chooseSection(name,view){if(!(['today','week','recipes'].includes(view)&&name==='meals'||['list','pantry'].includes(view)&&name==='shopping'))return;rememberScroll();sections[name]=view;applySections();renderFoodActivity();scrollElement(state.app).scrollTop=scrollPositions.get(scrollKey())||0;}
  for(const nav of [mealNav,shoppingNav])nav.addEventListener('keydown',event=>{const tabs=[...nav.querySelectorAll('[role=tab]')],index=tabs.indexOf(document.activeElement);if(index<0||!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[next].click();tabs[next].focus();});
@@ -151,6 +161,10 @@ export function installHousehold(ctx){
   if(!destinations.includes(destination))destination='home';
   state.app=destination;settings.destination=destination;write('hearth-settings',settings);
   $$('[data-app]').forEach(b=>{b.classList.toggle('active',b.dataset.app===destination);if(b.dataset.app===destination)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  const inLists=listDestinations.includes(destination),listsTab=$('[data-nav=lists]');
+  listsTab.classList.toggle('active',inLists);if(inLists){listsTab.setAttribute('aria-current','page');settings.lastList=destination;write('hearth-settings',settings);}else listsTab.removeAttribute('aria-current');
+  $('#listSections').classList.toggle('hidden',!inLists);
+  const tasksTab=$('#listTab-tasks');tasksTab.setAttribute('aria-selected',String(destination==='tasks'));tasksTab.tabIndex=destination==='tasks'?0:-1;
   const activeWorkspace=workspace(destination);
   for(const panel of Object.values(workspaces))panel.classList.toggle('hidden',panel!==activeWorkspace);
   $('#sidebar').classList.toggle('hidden',destination!=='calendar');$('#menuBtn').classList.toggle('menu-placeholder',destination!=='calendar');document.body.classList.remove('sidebar-open');
@@ -169,12 +183,13 @@ export function installHousehold(ctx){
   else if(refresh){if(destination!=='calendar'&&destination!=='workouts')loadHome();sync();}
  }
  $$('[data-app]').forEach(b=>b.onclick=()=>navigate(b.dataset.app));
+ $('[data-nav=lists]').onclick=()=>navigate(listDestinations.includes(settings.lastList)?settings.lastList:'tasks');
 
  function rotationFields(target,selected=[]){const list=members();$('#'+target).innerHTML='<legend>Alternate between members</legend>'+list.map(m=>`<label class="check"><input type="checkbox" value="${esc(m)}" ${selected.includes(m)?'checked':''} ${list.length<2?'disabled':''}>${esc(person(m))}</label>`).join('')+(list.length<2?'<p class="muted">Available with two or more household members.</p>':'');}
  function updateMembers(){const key=members().join('|');if($('#createAssignee').dataset.members===key)return;const selected=$$('#createRotation input:checked').map(input=>input.value);$('#createAssignee').innerHTML=memberOptions($('#createAssignee').value);$('#createAssignee').dataset.members=key;rotationFields('createRotation',selected);}
  function prepareItem(item){if(item.unit&&!Array.from($('#itemUnit').options).some(o=>o.value===item.unit))$('#itemUnit').insertAdjacentHTML('beforeend',options([item.unit],item.unit));$('#itemUnit').value=item.unit||'each';$('#itemExpires').value=item.expires||'';$('#itemAisle').value=item.aisle||aisleFor(item.name);$('#itemAisle').closest('label').classList.toggle('hidden',item.kind!=='groceries');$('#itemAssignee').innerHTML=memberOptions(item.assignedTo);rotationFields('editRotation',item.rotation||[]);shoppingUI.prepareEdit(item);checklists.prepareEdit(item);}
  function itemFields(){return {expires:$('#itemExpires').value,aisle:$('#itemAisle').value,rotation:$$('#editRotation input:checked').map(e=>e.value),...shoppingUI.editFields(),...checklists.editFields()};}
- function row(item,kind,note=''){return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:icon('shopping')}<span class="item-copy"><strong>${esc(item.name)}</strong>${item.pending?'<span class="pending-label">Waiting to sync</span>':''}<small>${esc([friendlyDay(item.due,today()),item.amount!=null&&(kind!=='groceries'||Number(item.amount)>0)?item.amount+' '+(item.unit||'each'):'',item.quantity,item.assignedTo?person(item.assignedTo):'',item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+item.expires:'',item.skipped?'Skipped':''].filter(Boolean).join(' · '))}</small>${note?'<small class="grocery-source">'+esc(note)+'</small>':''}</span>${kind==='tasks'?'<details class="meal-menu task-menu"><summary data-task-menu="'+esc(item.id)+'" aria-label="More actions for '+esc(item.name)+'">'+icon('menu')+'</summary>':''}<div class="row-actions">${kind==='pantry'&&canLogPantry(item)?button('Log eaten','data-log-pantry="'+esc(item.id)+'" aria-label="Log eaten '+esc(item.name)+'"','text-button'):''}${kind==='tasks'&&!item.done?button('Postpone',`data-postpone="${item.id}"`,'text-button')+(item.repeat&&item.repeat!=='none'?button('Skip',`data-skip="${item.id}"`,'text-button'):''):''}${kind==='groceries'?button(icon('stock'),`data-stock="${item.id}" aria-label="Move ${esc(item.name)} to pantry"`,'icon'):''}${kind==='groceries'&&!item.done?`<a href="https://www.walmart.com/search?q=${encodeURIComponent(item.name)}" target="_blank" rel="noopener" class="text-button walmart-link">Walmart</a>`:''}${button(kind==='tasks'?'Edit':icon('edit'),`data-edit-item="${item.id}" data-kind="${kind}" aria-label="Edit ${esc(item.name)}"`,kind==='tasks'?'text-button':'icon')}${button(kind==='tasks'?'Delete':icon('close'),`data-delete-item="${item.id}" data-kind="${kind}" aria-label="Delete ${esc(item.name)}"`,kind==='tasks'?'text-button':'icon')}</div>${kind==='tasks'?'</details>'+checklists.renderRow(item):''}</div>`;}
+ function row(item,kind,note=''){const menu=kind==='tasks'||kind==='groceries';return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:icon('shopping')}<span class="item-copy"><strong>${esc(item.name)}</strong>${item.pending?'<span class="pending-label">Waiting to sync</span>':''}<small>${esc([friendlyDay(item.due,today()),item.amount!=null&&(kind!=='groceries'||Number(item.amount)>0)?item.amount+' '+(item.unit||'each'):'',item.quantity,item.assignedTo?person(item.assignedTo):'',item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+item.expires:'',item.skipped?'Skipped':''].filter(Boolean).join(' · '))}</small>${note?'<small class="grocery-source">'+esc(note)+'</small>':''}</span>${menu?'<details class="meal-menu task-menu"><summary data-'+(kind==='tasks'?'task':'grocery')+'-menu="'+esc(item.id)+'" aria-label="More actions for '+esc(item.name)+'">'+icon('menu')+'</summary>':''}<div class="row-actions">${kind==='pantry'&&canLogPantry(item)?button('Log eaten','data-log-pantry="'+esc(item.id)+'" aria-label="Log eaten '+esc(item.name)+'"','text-button'):''}${kind==='tasks'&&!item.done?button('Postpone',`data-postpone="${item.id}"`,'text-button')+(item.repeat&&item.repeat!=='none'?button('Skip',`data-skip="${item.id}"`,'text-button'):''):''}${kind==='groceries'?button('Move to pantry',`data-stock="${item.id}" aria-label="Move ${esc(item.name)} to pantry"`,'text-button'):''}${kind==='groceries'&&!item.done?`<a href="https://www.walmart.com/search?q=${encodeURIComponent(item.name)}" target="_blank" rel="noopener" class="text-button walmart-link">Find at Walmart</a>`:''}${button(menu?'Edit':icon('edit'),`data-edit-item="${item.id}" data-kind="${kind}" aria-label="Edit ${esc(item.name)}"`,menu?'text-button':'icon')}${button(menu?'Delete':icon('close'),`data-delete-item="${item.id}" data-kind="${kind}" aria-label="Delete ${esc(item.name)}"`,menu?'text-button':'icon')}</div>${menu?'</details>':''}${kind==='tasks'?checklists.renderRow(item):''}</div>`;}
  function renderTasks(){const filter=$('#taskFilter').value;let tasks=homeItems('tasks').filter(t=>filter==='all'||filter==='done'&&t.done||filter==='mine'&&!t.done&&t.assignedTo===(ctx.currentMember?.()||'device')||filter==='upcoming'&&!t.done);tasks.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||({high:0,normal:1,low:2}[a.priority||'normal']-{high:0,normal:1,low:2}[b.priority||'normal']));
   const restoreTaskFocus=checklists.beforeRender();
   const groups=['Overdue','Today','Later','Completed'].map(group=>{const list=tasks.filter(t=>(t.done?'Completed':t.due&&t.due<today()?'Overdue':t.due===today()?'Today':'Later')===group);return list.length?`<section class="list-group"><h3>${group}<span>${list.length}</span></h3>${list.map(t=>row(t,'tasks')).join('')}</section>`:'';}).join('');
@@ -210,7 +225,7 @@ export function installHousehold(ctx){
   $('.macro-recent').classList.toggle('hidden',!recent.length);
   renderRegion($('#macroRecentFoods'),recent.map(entry=>button(esc(entry.name),`data-repeat-macro="${esc(entry.id)}"`)).join(''),$('.macro-manual summary'));
   const remaining=targets?remainingMacros(targets,totals):null;
-  $('#recipeRecommendationHint').textContent=remaining?(macroNames.every(name=>remaining[name]===0)?'Daily macro targets reached.':`Suggestions use your remaining ${Math.round(remaining.protein)} g protein, ${Math.round(remaining.carbs)} g carbs, and ${Math.round(remaining.fat)} g fat for ${date}.`):'Set daily targets for macro suggestions.';
+  $('#recipeRecommendationHint').textContent=remaining?(macroNames.every(name=>remaining[name]===0)?'Daily macro targets reached.':`Suggestions use your remaining ${Math.round(remaining.protein)} g protein, ${Math.round(remaining.carbs)} g carbs, and ${Math.round(remaining.fat)} g fat for ${(day=>/^(Today|Tomorrow|Yesterday)$/.test(day)?day.toLowerCase():day)(friendlyDay(date,today()))}.`):'Set daily targets for macro suggestions.';
  }
  function openMacroEditor(id,repeat=false,source=null){
   const entry=source||macroLogs().find(row=>row.id===id);if(!entry)return;
@@ -313,37 +328,60 @@ export function installHousehold(ctx){
   renderRegion($('#mealWeekGrid'),dates.map(date=>{const key=dateKey(date);return `<section class="meal-day ${key===today()?'is-today':''} ${key===weekDay?'selected-day':''}"><strong>${esc(date.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</strong>${homeItems('meals').filter(meal=>meal.due===key).sort(bySlot).map(plannedMealCard).join('')}${button(icon('plus')+' Plan',`data-plan-day="${key}"`)}</section>`;}).join(''),$('#mealTab-week'));
   renderToday();
  }
- function dailyProgress(){
-  const date=today(),logs=macroLogs().filter(entry=>entry.date===date),totals=dayMacros(logs,date),targets=macroTargets(),stored=read('hearth-workouts-'+state.homeAccount,{}),sessions=normalizeSessions(stored?.sessions),profile=normalizeProfile(stored?.profile),schedule=recommendSchedule(profile,sessions,date),next=schedule.find(day=>day.type==='planned');
+ // Today: one timeline for events and meals, a short to-do list, and quick summaries.
+ const slotMinutes={breakfast:8*60,lunch:12*60,dinner:18*60};
+ const eventMinutes=event=>event.allDay||!event.time?-1:Number(event.time.slice(0,2))*60+Number(event.time.slice(3,5));
+ const clockText=minutes=>{const h=Math.floor(minutes/60),m=minutes%60;return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' am':' pm');};
+ function workoutToday(date){
+  const stored=read('hearth-workouts-'+state.homeAccount,{}),profile=normalizeProfile(stored?.profile);
+  const schedule=recommendSchedule(profile,normalizeSessions(stored?.sessions),date),next=schedule.find(day=>day.type==='planned');
+  return {stored,profile,schedule,next};
+ }
+ function dailyProgress(date,{stored,profile,schedule,next}){
+  const logs=macroLogs().filter(entry=>entry.date===date),totals=dayMacros(logs,date),targets=macroTargets();
   const calories=dayCalories(logs,date),goal=targets?macroCalories(targets):null;
-  const energy=goal?`<strong>${calories} / ${goal} kcal</strong><progress value="${Math.min(calories,goal)}" max="${goal}" aria-label="Today's calorie progress"></progress>`:`<strong>${calories} kcal logged</strong>`;
+  const energy=goal?`<p class="summary-figure">${calories} <small>/ ${goal} kcal</small></p><progress value="${Math.min(calories,goal)}" max="${goal}" aria-label="Today's calorie progress"></progress>`:`<p class="summary-figure">${calories} <small>kcal logged</small></p>`;
   const macroSummary=macroNames.map(name=>`${quantity(totals[name])} g ${name}`).join(' · ');
-  const workoutText=!stored?.profile?'':next?`${next.date===date?'Today':parseDay(next.date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})} · ${next.workout.exercises.length} exercises · about ${profile.minutes} minutes`:schedule[0]?.reason||'Your recent workouts meet your current plan.';
-  return `<article class="card" id="homeMacroSummary"><h2>Today's nutrition</h2><div class="home-calorie-summary">${energy}</div><p class="muted">${macroSummary}</p>${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article><article class="card" id="homeWorkoutSummary"><h2>Next workout</h2>${workoutText?`<p>${esc(workoutText)}</p>`:''}${button(stored?.profile?'Log workout':'Set up workouts','data-home-workout','text-button')}</article>`;
+  const workoutText=!stored?.profile?'Plan strength sessions around your week.':next?`${next.date===date?'Today':parseDay(next.date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})} · about ${profile.minutes} min`:schedule[0]?.reason||'Your recent workouts meet your current plan.';
+  return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${energy}<p class="muted">${macroSummary}</p>${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>
+   <article class="summary-card" id="homeWorkoutSummary"><h2>Workouts</h2><p>${esc(workoutText)}</p>${button(stored?.profile?'Log workout':'Set up workouts','data-home-workout','text-button')}</article>`;
  }
  function dashboard(){
   const dashboard=$('#dashboard');
   if(state.app!=='home'){renderRegion(dashboard,'');return;}
-  const day=today();
+  const day=today(),workout=workoutToday(day);
   const events=displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')&&occursOn(e,day));
-  const tasks=homeItems('tasks').filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).slice(0,3);
-  const meals=homeItems('meals').filter(meal=>meal.due===day).sort(bySlot);
-  const planned=meals.map(meal=>{
-   const recipe=recipeFor(meal,allRecipes());
-   return `<div class="dinner-preview">${recipe?.image?`<img src="${esc(recipe.image)}" alt="" class="dinner-thumb">`:''}
-    <div><strong>${esc(meal.name)}</strong><p class="muted">${countText(meal.servings)}</p>${mealActions(meal)}</div></div>`;
-  }).join('');
-  const taskRows=tasks.map(task=>`<label class="dashboard-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}<small class="${task.due&&task.due<day?'error':'muted'}">${esc(friendlyDay(task.due,day)||'Anytime')}</small></span></label>`).join('');
-  const groceries=homeItems('groceries').filter(item=>!item.done).length;
-  const expiring=useSoon(homeItems('pantry')).length;
+  const meals=homeItems('meals').filter(meal=>meal.due===day);
+  const timeline=[
+   ...events.map(event=>({at:eventMinutes(event),html:`<li class="timeline-item timeline-event"><span class="timeline-time">${event.allDay||!event.time?'All day':clockText(eventMinutes(event))}</span><div class="timeline-body">${chip({...event,allDay:true},day)}</div></li>`})),
+   ...meals.map(meal=>{
+    const recipe=recipeFor(meal,allRecipes());
+    return {at:slotMinutes[mealSlot(meal)]??slotMinutes.dinner,html:`<li class="timeline-item timeline-meal"><span class="timeline-time">${slotLabel(meal)}</span><div class="timeline-body dinner-preview">${recipe?.image?`<img src="${esc(recipe.image)}" alt="" class="dinner-thumb">`:''}<div><strong>${esc(meal.name)}</strong>${mealActions(meal)}</div></div></li>`};
+   })
+  ].sort((a,b)=>a.at-b.at).map(row=>row.html).join('');
+  const tasks=homeItems('tasks').filter(t=>!t.done&&(!t.due||t.due<=day)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+  const later=homeItems('tasks').filter(t=>!t.done&&t.due>day).length;
+  const taskRows=tasks.slice(0,6).map(task=>`<li><label class="todo-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}${task.due&&task.due<day?`<small class="error">${esc(friendlyDay(task.due,day))}</small>`:''}</span></label></li>`).join('');
+  const workoutRow=workout.stored?.profile&&workout.next?.date===day?`<li class="todo-workout"><div><strong>${esc((workoutFocusNames[workout.profile.focus]||'Full body')+' strength')}</strong><small class="muted">${workout.next.workout.exercises.length} exercises · about ${workout.profile.minutes} min</small></div>${button('Start workout','data-home-workout','button')}</li>`:'';
+  const groceries=homeItems('groceries').filter(item=>!item.done).length,expiring=useSoon(homeItems('pantry')).length;
+  const remaining=tasks.length-6;
   renderRegion(dashboard,`
-   <article class="card dinner-card"><h2>Today&rsquo;s meals</h2>${planned||'<p class="muted">Nothing planned for today.</p>'+button('Plan a meal',`data-plan-day="${day}"`,'primary')}</article>
-   <article class="card home-cooking"><h2>Upcoming cooking</h2>${cookingRows(day)}</article>
-   ${dailyProgress()}
-   <article class="card shopping-summary"><h2>Shopping</h2><p class="summary-count">${groceries} ${groceries===1?'item':'items'} to pick up</p>
-    ${expiring?`<p class="muted">${expiring} pantry ${expiring===1?'item':'items'} to use soon</p>`:''}${button('Open shopping list '+icon('next'),'data-go="shopping" data-go-section="list"','text-button')}</article>
-   <article class="card day-card"><h2>Today&rsquo;s calendar</h2>${events.slice(0,5).map(event=>chip(event,day)).join('')||'<p class="muted">No events scheduled today.</p>'}${button('Open calendar '+icon('next'),'data-go="calendar"','text-button')}</article>
-   <article class="card task-summary"><h2>Tasks</h2>${taskRows||'<p class="muted">No open tasks.</p>'}${button('View tasks '+icon('next'),'data-go="tasks"','text-button')}</article>`,$('[data-app=home]'));
+   <div class="today-main">
+    <section class="today-section today-plan" aria-labelledby="todayPlanHeading"><h2 id="todayPlanHeading">Today’s plan</h2>
+     ${timeline?`<ol class="day-timeline">${timeline}</ol>`:'<p class="muted">Nothing on the calendar and no meals planned.</p>'}
+     <div class="today-actions">${button(icon('plus')+' Plan a meal',`data-plan-day="${day}"`,'text-button')}${button('Open calendar '+icon('next'),'data-go="calendar"','text-button')}</div>
+    </section>
+    <section class="today-section today-todo" aria-labelledby="todayTodoHeading"><h2 id="todayTodoHeading">To do</h2>
+     ${workoutRow||taskRows?`<ul class="todo-list">${workoutRow}${taskRows}</ul>`:'<p class="muted">Nothing due today.</p>'}
+     <div class="today-actions">${button((remaining>0?remaining+' more · ':'')+(later?`${later} upcoming · `:'')+'All tasks '+icon('next'),'data-go="tasks"','text-button')}</div>
+    </section>
+   </div>
+   <div class="today-side" role="complementary" aria-label="Summaries">
+    ${dailyProgress(day,workout)}
+    <article class="summary-card today-shopping"><h2>Shopping</h2><p class="summary-figure">${groceries} <small>${groceries===1?'item':'items'} to buy</small></p>
+     ${expiring?`<p class="muted">${expiring} pantry ${expiring===1?'item':'items'} to use soon</p>`:''}${button('Open shopping list '+icon('next'),'data-go="shopping" data-go-section="list"','text-button')}</article>
+    <article class="summary-card home-cooking"><h2>Coming up</h2>${cookingRows(day)}</article>
+   </div>`,$('[data-app=home]'));
  }
  function render(){resetPersonalDrafts();queueMicrotask(syncPlannedShopping);updateMembers();$('#homeStatus').textContent=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';renderTasks();shoppingUI.render();renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
 
@@ -627,7 +665,7 @@ export function installHousehold(ctx){
  }catch(error){$('#macroEntryError').textContent=error.message;}};
  $('#undoMacroDelete').onclick=()=>{try{if(!deletedMacro||deletedMacro.account!==state.homeAccount)return;const entry=deletedMacro.entry,logs=macroLogs();if(!logs.some(row=>row.id===entry.id))saveMacro('logs',[...logs,entry]);deletedMacro=null;renderMacros();toast('Food restored');}catch(error){toast(error.message);}};
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.mealView)chooseSection('meals',b.dataset.mealView);if(b.dataset.shoppingView)chooseSection('shopping',b.dataset.shoppingView);if(b.dataset.weekDay){weekDay=b.dataset.weekDay;renderWeek();$('#mealWeekDays [data-week-day="'+weekDay+'"]')?.focus({preventScroll:true});}if(b.dataset.recipeIntent)setRecipeIntent(b.dataset.recipeIntent);if(b.dataset.editMeal){const meal=homeItems('meals').find(item=>item.id===b.dataset.editMeal);if(meal)openMeal(meal,'plan');}
+  if(b.dataset.mealView)chooseSection('meals',b.dataset.mealView);if(b.dataset.shoppingView){if(state.app!=='shopping')navigate('shopping');chooseSection('shopping',b.dataset.shoppingView);}if(b.dataset.weekDay){weekDay=b.dataset.weekDay;renderWeek();$('#mealWeekDays [data-week-day="'+weekDay+'"]')?.focus({preventScroll:true});}if(b.dataset.recipeIntent)setRecipeIntent(b.dataset.recipeIntent);if(b.dataset.editMeal){const meal=homeItems('meals').find(item=>item.id===b.dataset.editMeal);if(meal)openMeal(meal,'plan');}
   if(b.dataset.editMacro)openMacroEditor(b.dataset.editMacro);
   if(b.dataset.repeatMacro)openMacroEditor(b.dataset.repeatMacro,true);
   if(b.dataset.deleteMacro){try{const logs=macroLogs(),entry=logs.find(row=>row.id===b.dataset.deleteMacro);if(!entry)return;saveMacro('logs',logs.filter(row=>row.id!==entry.id));deletedMacro={entry,account:state.homeAccount};renderMacros();toast('Removed from macro log');}catch(error){toast(error.message);}}

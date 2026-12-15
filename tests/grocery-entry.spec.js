@@ -1,8 +1,9 @@
 import {test,expect} from '@playwright/test';
+import {openList,openApp} from './navigation.js';
 
 const milk={id:'shopping-milk',kind:'groceries',name:'Milk',amount:2,unit:'carton',quantity:'Organic',aisle:'Dairy & eggs',planAmount:1,done:false};
 const purchased={...milk,id:'purchased-milk',amount:1,done:true};
-const groceryPage=page=>page.locator('[data-app=shopping]');
+
 const localGroceries=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).groceries);
 
 async function setup(page,items,{shared=false}={}){
@@ -30,7 +31,7 @@ async function reviewList(page,text){
 
 test('Shopping suggests unchecked items and adds quantity without losing the notes or meal share',async({page})=>{
  await setup(page,[milk,purchased]);
- await groceryPage(page).click();
+ await openList(page,'shopping');
  const name=page.getByLabel('Grocery item',{exact:true}),amount=page.getByLabel('Grocery quantity',{exact:true});
  const candidates=page.locator('[data-grocery-match]');
  await name.fill('mil');
@@ -91,7 +92,7 @@ test('A pasted list rechecks changed quantities and retries the whole offline op
   return route.fulfill({json:result});
  });
  await setup(page,items,{shared:true});
- await groceryPage(page).click();
+ await openList(page,'shopping');
  await reviewList(page,'Milk, 2 cartons\nBread, 1 loaf');
  const target=page.getByLabel('How to add item 1'),save=page.getByRole('button',{name:'Save groceries'});
  await target.selectOption(milk.id);
