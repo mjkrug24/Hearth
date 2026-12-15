@@ -1,0 +1,13 @@
+/* Full-width web layout. From 901px every page uses the whole window instead of a centred column;
+   each page arranges its content into columns that grow with the screen. Loaded after calm.css. */
+@media(min-width:901px){
+ :root{--content-width:100%;--page-gutter:clamp(24px,2.6vw,48px);--gap:clamp(16px,1.3vw,24px)}
+ #homeWorkspace{padding:28px var(--page-gutter) 56px}
+ #workoutWorkspace{padding-inline:var(--page-gutter)}
+ #mediaWorkspace{padding:28px var(--page-gutter) 48px}
+ .home-heading,#mediaWorkspace .home-heading,.media-links,.media-activity,#mealTodayPanel,.food-activity,
+ #foodActivity,#homeWorkspace .macro-tracker,.meal-shortcuts,.home-grid,#dashboard.today-board,
+ .workout-heading,.workout-layout,.workout-toolbar,#workoutWorkspace .workout-resume{max-width:none}
+ #homeWorkspace>.section-tabs{margin-left:0}
+ .agenda{max-width:none;padding:16px var(--page-gutter)}
+}
