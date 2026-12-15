@@ -156,3 +156,22 @@ export function mealPrepSettings(batch,meals=[]){
  return {days:portions.map(item=>item.due).sort(),mealSlot:portions[0].mealSlot||'lunch',servings:servingCount(portions[0].servings)??1,
   cookDayServings:Math.max(1,(servingCount(batch.servings)??reserved+1)-reserved)};
 }
+
+// Clearing a day removes every meal planned on it. A batch planned that day takes
+// its prepped portions and planned leftovers on other days with it, and leftovers
+// from an earlier cooked batch go back into that batch's counted servings.
+export function clearDayPlan(date,meals=[]){
+ const day=meals.filter(meal=>meal?.id&&meal.due===date),removing=new Map(day.map(meal=>[meal.id,meal])),linked=[];
+ for(const meal of day)for(const portion of prepPortions(meal,meals)){
+  if(!removing.has(portion.id)){removing.set(portion.id,portion);linked.push(portion);}
+ }
+ const sources=new Map();
+ for(const meal of removing.values()){
+  const sourceId=meal.leftoverSourceId;
+  if(!sourceId||removing.has(sourceId))continue;
+  const source=sources.get(sourceId)||meals.find(item=>item?.id===sourceId),available=remainingLeftovers(source),count=servingCount(meal.servings);
+  if(available===null||count===null)continue;
+  sources.set(sourceId,{...source,leftoverServings:Math.min(20,available+count)});
+ }
+ return {day,linked,changes:[...[...sources.values()].map(item=>({item})),...[...removing.values()].map(item=>({item,remove:true}))]};
+}

@@ -145,3 +145,22 @@ test('Meal prep is planned with the batch: pick days, adjust them later, and rem
  await page.getByRole('button',{name:'Remove from plan',exact:true}).click();
  await expect.poll(async()=>(await saved(page)).meals.length).toBe(0);
 });
+
+test('Clear day in the week view removes that day and the prepped meals it feeds',async({page})=>{
+ const batch={...meal(today),servings:3,mealSlot:'dinner'};
+ const portion={id:crypto.randomUUID(),kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:recipe,servings:1,due:tomorrow,done:true,leftoverSourceId:batch.id,mealSlot:'lunch'};
+ const breakfast={...meal(today),mealSlot:'breakfast'},later={...meal(tomorrow),mealSlot:'dinner'};
+ await setup(page,{meals:[batch,portion,breakfast,later],groceries:[],pantry:[]});
+ await page.click('#mealTab-week');
+ const day=page.locator('#mealWeekGrid .meal-day.is-today');
+ await expect(day.locator('.planned-meal')).toHaveCount(2);
+ page.once('dialog',dialog=>{expect(dialog.message()).toBe('Clear 2 meals planned for Tuesday, Sep 15? This also removes 1 prepped or leftover meal on other days.');dialog.accept();});
+ await day.getByRole('button',{name:'Clear meals on Tuesday, Sep 15'}).click();
+ await expect.poll(async()=>(await saved(page)).meals.map(row=>row.id)).toEqual([later.id]);
+ await expect(day.locator('.planned-meal')).toHaveCount(0);
+ await expect(day.locator('[data-clear-day]')).toHaveCount(0);
+ await expect(page.locator('#mealWeekGrid')).toContainText(recipe.name);
+ await page.click('#foodActivityHeading');await page.click('#foodActivityUndo');
+ await expect.poll(async()=>(await saved(page)).meals.map(row=>row.id).sort()).toEqual([batch.id,portion.id,breakfast.id,later.id].sort());
+ await expect(day.locator('.planned-meal')).toHaveCount(2);
+});

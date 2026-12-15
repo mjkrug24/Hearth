@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyChanges,plannedShoppingChanges} from '../household-model.js';
-import {planLeftovers,planPrepPortions,prepBatchIssue,prepServingsAvailable,remainingLeftovers,removeLeftoverPlan,reservedServings,setLeftoverServings} from '../leftovers.js';
+import {clearDayPlan,planLeftovers,planPrepPortions,prepBatchIssue,prepServingsAvailable,remainingLeftovers,removeLeftoverPlan,reservedServings,setLeftoverServings} from '../leftovers.js';
 
 const recipe={id:'soup',name:'Tomato soup',servings:2,portions:[{name:'Tomatoes',amount:2,unit:'can'}],
  steps:['Heat the soup.'],macros:{protein:3,carbs:8,fat:2,calories:62}};
@@ -129,4 +129,21 @@ test('Planning meal prep from the batch adds, keeps and removes portions in one 
  assert.throws(()=>mealPrepPlan(sunday,{days:['2026-12-13'],mealSlot:'dinner',cookDayServings:1},[sunday],id),/already has this meal/);
  assert.throws(()=>mealPrepPlan(sunday,{days:['2026-12-12'],mealSlot:'lunch',cookDayServings:1},[sunday],id),/on or after the cooking day/);
  assert.throws(()=>mealPrepPlan({...sunday,done:true},{days:['2026-12-14'],cookDayServings:1},[sunday],id),/already cooked/);
+});
+
+test('clearing a day removes its meals, the portions they feed, and returns borrowed leftovers',()=>{
+ const batch={id:'chili',kind:'meals',name:'Chili',due:'2026-12-13',servings:6};
+ const portions=['2026-12-14','2026-12-15'].map((due,i)=>({id:'p'+i,kind:'meals',name:'Chili',due,servings:1,done:true,leftoverSourceId:'chili'}));
+ const cooked={id:'soup',kind:'meals',name:'Soup',due:'2026-12-10',servings:4,done:true,leftoverServings:1};
+ const borrowed={id:'soup-lunch',kind:'meals',name:'Soup',due:'2026-12-13',servings:2,done:true,leftoverSourceId:'soup',mealSlot:'lunch'};
+ const other={id:'tacos',kind:'meals',name:'Tacos',due:'2026-12-14',servings:2};
+ const meals=[batch,...portions,cooked,borrowed,other];
+ const plan=clearDayPlan('2026-12-13',meals);
+ assert.deepEqual(plan.day.map(meal=>meal.id),['chili','soup-lunch']);
+ assert.deepEqual(plan.linked.map(meal=>meal.id),['p0','p1']);
+ assert.deepEqual(plan.changes.filter(change=>change.remove).map(change=>change.item.id).sort(),['chili','p0','p1','soup-lunch']);
+ assert.equal(plan.changes.find(change=>!change.remove).item.leftoverServings,3);
+ const after=applyChanges({meals},plan.changes).meals;
+ assert.deepEqual(after.map(meal=>meal.id).sort(),['soup','tacos']);
+ assert.deepEqual(clearDayPlan('2026-12-20',meals).changes,[]);
 });

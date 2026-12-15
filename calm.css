@@ -267,3 +267,11 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
  .recipe-button img{transition:transform .5s var(--ease-out)}
  .recipe-button:hover img{transform:scale(1.03)}
 }
+
+/* Week view: a quiet "Clear day" link under each planned day */
+.meal-day>.meal-day-clear{display:inline-flex;vertical-align:middle;margin-left:6px;grid-column:2;justify-self:center;align-self:center;min-height:32px;padding:4px 8px;font-size:13px;font-weight:500;color:var(--muted);background:none;border:0}
+.meal-day>.meal-day-clear:hover,.meal-day>.meal-day-clear:focus-visible{color:var(--danger)}
+@media(min-width:901px){.meal-day>.meal-day-clear{margin:-4px 0 0}}
+.recipe-restore{margin:16px 0 0;text-align:center}
+.recipe-restore .text-button{display:inline-flex;min-height:36px;padding:6px 10px;color:var(--muted)}
+.recipe-restore .text-button:hover,.recipe-restore .text-button:focus-visible{color:var(--brand)}
