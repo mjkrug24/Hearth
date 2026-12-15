@@ -13,10 +13,12 @@ function startActions(day,today,canSchedule){
  return `<button type="button" class="primary" data-workout-start="${day.date}">${label}</button>${canSchedule?`<button type="button" class="button" data-workout-schedule="${day.date}">Find calendar time</button>`:''}`;
 }
 
-function renderSession({next,today,variant,shorter,focusOptions,canSchedule,renderExercises}){
- if(!next)return `<section class="card workout-next"><h2>No session scheduled</h2><p class="muted">Check your training days or start a routine.</p></section>`;
+function renderSession({next,today,variant,shorter,focusOptions,canSchedule,recovery,renderExercises}){
+ if(!next)return `<section class="card workout-next workout-no-session"><h2>No session scheduled</h2><p class="muted">${esc(recovery||'Check your training days or start a routine.')}</p></section>`;
  const {workout,minutes,focus,short}=variant;
  const totalSets=workout.exercises.reduce((sum,item)=>sum+item.sets,0);
+ const easyNote=recovery&&workout.light?`${recovery.replace(/\.$/,'')}, so this session uses lighter volume.`
+  :recovery||(workout.light?'Lighter volume after recent hard sets.':'');
  const shortAction=shorter?`<button type="button" class="text-button" data-workout-short="${next.date}">${short?'Use full workout':next.date===today?'Shorten today':'Shorten workout'}</button>`:'';
  const focusControl=focusOptions.length>1?`<label class="workout-once-focus">Session focus<select data-workout-focus-once="${next.date}">
   ${focusOptions.map(id=>`<option value="${id}" ${id===focus?'selected':''}>${workoutFocusNames[id]}</option>`).join('')}
@@ -27,7 +29,7 @@ function renderSession({next,today,variant,shorter,focusOptions,canSchedule,rend
    <dl class="workout-session-stats"><div><dt>Time</dt><dd>About ${minutes} min</dd></div><div><dt>Exercises</dt><dd>${workout.exercises.length}</dd></div><div><dt>Sets</dt><dd>${totalSets}</dd></div></dl>
    <div class="workout-start-actions">${startActions(next,today,canSchedule)}</div>
    ${shortAction||focusControl?`<div class="workout-session-adjust">${focusControl}${shortAction}</div>`:''}
-   ${workout.light?'<p class="workout-easy-note">Lighter volume after recent hard sets.</p>':''}
+   ${easyNote?`<p class="workout-easy-note">${esc(easyNote)}</p>`:''}
   </div>
   <div class="workout-session-preview"><h3>Exercises</h3>${renderExercises(workout,next.date)}</div>
  </section>`;

@@ -1,6 +1,6 @@
 import {escapeHTML as esc,isDateKey} from './calendar-model.js';
 import {nextWorkoutTime} from './calendar-availability.js';
-import {EQUIPMENT,LIMITATIONS,getExercise,dayKey,addDay,normalizeProfile,normalizeSessions,inferredLimitations,effectiveLimitations,eligibleExercises,recommendSchedule,recommendWorkout,recommendShortWorkout,sessionSets,plannedSets,exerciseKey,exerciseName,isCompletedWorkoutSet} from './workout-model.js';
+import {EQUIPMENT,LIMITATIONS,getExercise,dayKey,addDay,normalizeProfile,normalizeSessions,inferredLimitations,effectiveLimitations,eligibleExercises,recommendSchedule,recommendWorkout,recommendShortWorkout,plannedSets,exerciseKey,exerciseName,isCompletedWorkoutSet} from './workout-model.js';
 import {exerciseDrawing} from './exercise-drawings.js';
 import {normalizeTemplates,templateIssues} from './workout-templates-model.js';
 import {settingsEqual} from './settings-merge.js';
@@ -11,7 +11,6 @@ import {installWorkoutProgress} from './workout-progress.js';
 const $=selector=>document.querySelector(selector);
 const weekdays=[{id:1,label:'Mon'},{id:2,label:'Tue'},{id:3,label:'Wed'},{id:4,label:'Thu'},{id:5,label:'Fri'},{id:6,label:'Sat'},{id:0,label:'Sun'}];
 const patterns={squat:'Knee-dominant',hinge:'Hip-dominant',push:'Push',pull:'Pull',core:'Core'};
-const fullDate=date=>new Date(`${date}T12:00:00`).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
 const effortLabel=effort=>effort>=9?'Very hard':effort>=7?'Hard':effort>=5?'Moderate':'Easy';
 
 export function installWorkouts(ctx){
@@ -362,6 +361,8 @@ export function installWorkouts(ctx){
   const missing=variant?.workout.missing||[];
   const warning=missing.length?`<p class="workout-alert">No matching ${esc(missing.map(pattern=>patterns[pattern].toLowerCase()).join(', '))} exercises with your equipment and movement limits.</p>`:'';
   const unmapped=data.profile.notes.trim()&&!inferredLimitations(data.profile.notes).length?'<p class="workout-alert">Your injury note did not match a movement filter. Choose movements to avoid in Edit setup.</p>':'';
+  const limitations=effectiveLimitations(data.profile).map(id=>LIMITATIONS.find(item=>item.id===id)?.label).filter(Boolean);
+  const filters=limitations.length?`<details class="workout-limits-summary"><summary data-workout-limit-summary>Movement filters</summary><p class="muted">Filtered out movements involving ${esc(limitations.join(', ').toLowerCase())}.</p></details>`:'';
   const lastEntries=new Map();
   for(const session of data.sessions)for(const entry of session.entries){
    if(!lastEntries.has(entry.exerciseId))lastEntries.set(entry.exerciseId,entry);
@@ -373,8 +374,9 @@ export function installWorkouts(ctx){
     <div class="workout-movement-actions">${exerciseHelp(exercise,planKey)}${exerciseOptions({exerciseId:exercise.id},data.profile,null,planKey)}</div></li>`;
   }).join('')}</ul>`;
   const selected=schedule.find(day=>day.date===previewDay)||schedule[0];
+  const recovery=schedule.find(day=>day.extendedRecovery&&(!next||day.date<next.date));
   updatePlanMarkup(workoutBoard({today,schedule,selected,next,variant,focusOptions,shorter:variant?.shorter,canSchedule,trainingDays,target:data.profile.days,
-   recent:data.sessions[0],templates:data.templates,notices:unmapped+warning,renderExercises}));
+   recent:data.sessions[0],templates:data.templates,notices:unmapped+warning+filters,recovery:recovery?.reason,renderExercises}));
  }
 
  async function scheduleWorkout(button){

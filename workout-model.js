@@ -257,7 +257,7 @@ export function recommendSchedule(profile,sessions,startDate){
   const hard=last&&actual.some(s=>s.date===last)&&averageEffort(actual,last,last)>=8.5;
   const gap=p.days===2?3:2;
   if(last&&daysBetween(last,date)<gap+(hard?1:0)){
-   days.push({date,type:'recovery',reason:hard?'Extra recovery after a hard session.':'Rest between strength sessions.'});continue;
+   days.push({date,type:'recovery',reason:hard?'Extra recovery after a hard session.':'Rest between strength sessions.',...(hard?{extendedRecovery:true}:{})});continue;
   }
   const workout=recommendWorkout(p,actual,date);
   if(!workout.exercises.length){days.push({date,type:'limited',reason:'No exercises match the current movement exclusions and equipment.'});continue;}

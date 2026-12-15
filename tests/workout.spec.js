@@ -74,7 +74,7 @@ test('workout setup and completed set change the next schedule',async({page})=>{
  await expect(page.locator('#workoutPlanPanel')).toBeHidden();
  await expect(page.locator('#workoutHistory')).toContainText('Seated band row');
  await page.locator('#workoutPlanTab').click();
- await expect(page.locator('#workoutPlan')).toContainText('Extra recovery after a hard session.');
+ await expect(page.locator('#workoutPlan .workout-easy-note')).toHaveText('Extra recovery after a hard session, so this session uses lighter volume.');
  const firstFuture=await page.locator('[data-workout-start]').first().getAttribute('data-workout-start');
  expect(firstFuture).toBe('2026-12-05');
  await page.reload();

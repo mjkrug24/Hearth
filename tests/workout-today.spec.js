@@ -21,9 +21,9 @@ test('Today puts the session first and applies a one-session focus through loggi
  await expect(next.getByRole('button',{name:'Start workout'})).toBeInViewport();
  const upcoming=page.locator('[data-workout-preview-day="2026-12-17"]');
  await upcoming.click();await expect(upcoming).toBeFocused();
- await expect(page.locator('.workout-selected-day')).toContainText('December 17');
+ await expect(page.locator('.workout-selected-day')).toHaveAttribute('data-workout-day','2026-12-17');
  const focus=next.getByLabel('Session focus');
- await focus.selectOption('core');await expect(focus).toBeFocused();
+ await focus.focus();await focus.selectOption('core');await expect(focus).toBeFocused();
  await expect(next.getByRole('heading',{name:'Core strength'})).toBeVisible();
  await expect(next.locator('.workout-movements > li')).toHaveCount(1);
  await next.getByRole('button',{name:'Start workout'}).click();

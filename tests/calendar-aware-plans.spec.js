@@ -144,7 +144,7 @@ test('Workout refresh keeps exercise details and focus while a calendar check is
  await expect(checking).toHaveAttribute('aria-disabled','true');
  notes='Please review this note.';
  await page.clock.fastForward(16000);
- await expect(page.locator('#workoutPlan')).toContainText('did not map to an exercise filter');
+ await expect(page.locator('#workoutPlan')).toContainText('did not match a movement filter');
  await expect(help).toHaveAttribute('open','');
  await expect(checking).toBeFocused();
  await expect(checking).toHaveAttribute('aria-disabled','true');
