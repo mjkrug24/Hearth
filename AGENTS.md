@@ -18,4 +18,4 @@ Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js`
 
 `styles.css` covers the shell and Calendar. `warm.css` covers household screens and the shared theme. `workouts.css` covers workouts.
 
-Run focused checks with `node --test tests/<area>.test.js` and `npm run test:browser -- tests/<area>.spec.js`. `npm test` runs unit and API tests. `npm run build` generates `public/` from source. Include new browser modules in `scripts/public-assets.mjs` and `sw.js`. See the README for account and deployment setup.
+Run focused checks with `node --test tests/<area>.test.js` and `npm run test:browser -- tests/<area>.spec.js`. `npm test` runs unit and API tests. `npm run build` generates `public/` from source. Include new browser modules in `scripts/public-assets.mjs`; the service worker cache list and version are generated from it. See the README for account and deployment setup.

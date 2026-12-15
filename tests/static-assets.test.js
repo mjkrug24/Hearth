@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {publicFiles} from '../scripts/public-assets.mjs';
+import {securityHeaders,strictTransportSecurity} from '../scripts/security-headers.mjs';
+import {serviceWorkerSource,shellAssets} from '../scripts/service-worker.mjs';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+
+test('vercel.json sends the same security headers as the local server',()=>{
+ const vercel=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
+ const headers=Object.fromEntries(vercel.headers.find(rule=>rule.source==='/(.*)').headers.map(({key,value})=>[key,value]));
+ assert.deepEqual(headers,{...securityHeaders,'Strict-Transport-Security':strictTransportSecurity});
+});
+
+test('every browser module imported by the app is published',()=>{
+ const modules=readdirSync(root).filter(file=>file.endsWith('.js')&&!['server.js','playwright.config.js'].includes(file));
+ for(const file of modules){
+  for(const [,imported] of readFileSync(new URL('../'+file,import.meta.url),'utf8').matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([\w-]+\.js)['"]/g)){
+   assert.ok(publicFiles.includes(imported),`${file} imports ${imported}, which is missing from scripts/public-assets.mjs`);
+  }
+ }
+});
+
+test('the service worker caches every shell asset under a content-based version',()=>{
+ const source=serviceWorkerSource(root);
+ const assets=JSON.parse(source.match(/^const ASSETS=(.*);$/m)[1]);
+ assert.deepEqual(assets,['/',...shellAssets(root).map(file=>'/'+file)]);
+ assert.ok(assets.includes('/workout-board.js')&&assets.includes('/images/hearth-emblem.jpg'));
+ assert.ok(!assets.includes('/sw.js'));
+ assert.match(source,/^const CACHE='hearth-shell-[0-9a-f]{12}';$/m);
+ assert.equal(serviceWorkerSource(root),source);
+});

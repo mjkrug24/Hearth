@@ -1,8 +1,9 @@
 import './check-syntax.mjs';
-import {copyFileSync,mkdirSync,readdirSync,realpathSync,rmSync} from 'node:fs';
+import {copyFileSync,mkdirSync,readdirSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {publicFiles,isPublicImage} from './public-assets.mjs';
 import {foodAssets} from './food-assets.mjs';
+import {serviceWorkerSource} from './service-worker.mjs';
 
 const root=realpathSync(new URL('../',import.meta.url));
 const output=resolve(root,'public');
@@ -17,4 +18,5 @@ for(const file of files){
  mkdirSync(dirname(target),{recursive:true});
  copyFileSync(join(root,Object.hasOwn(foodAssets,file)?foodAssets[file]:file),target);
 }
+writeFileSync(join(output,'sw.js'),serviceWorkerSource(root));
 console.log(`Built ${files.length} browser assets in public/.`);
