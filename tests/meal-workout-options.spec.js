@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
 import {openApp} from './navigation.js';
+import {PNG} from 'pngjs';
 const day='2026-09-15';
 async function setup(page,home={}){
  await page.clock.install({time:new Date(day+'T14:00:00Z')});
@@ -54,4 +55,30 @@ test('Workout focus, saved alternatives, explanations and session swaps work tog
  await page.reload();await expect(page.locator('.workout-next')).toContainText('Dumbbell floor press');await page.locator('.workout-next [data-workout-start]').click();
  const entry=page.locator('.workout-entry').filter({hasText:'Dumbbell floor press'});await entry.locator('.exercise-options summary').click();await entry.locator('.exercise-options select').selectOption('wall-pushup');await entry.locator('[data-swap-exercise]').click();
  const changed=page.locator('.workout-entry').filter({hasText:'Wall push-up'});await expect(changed.locator('.workout-reps').first()).toHaveValue('8');await expect(changed.locator('.workout-load').first()).toHaveValue('0');await changed.locator('.workout-reps').first().fill('12');await changed.locator('.workout-effort').first().selectOption('7');await page.locator('#workoutSessionForm button[type=submit]').click();await page.click('#workoutHistoryTab');await expect(page.locator('#workoutHistory')).toContainText('Wall push-up');
+});
+
+test('A recipe picture can be uploaded or pasted, and is stored as a small JPEG',async({page})=>{
+ // A large, noisy photo, so it has to be shrunk to fit.
+ const photo=new PNG({width:2400,height:1600});for(let i=0;i<photo.data.length;i+=4){photo.data[i]=(i*7)%256;photo.data[i+1]=(i*13)%256;photo.data[i+2]=(i*29)%256;photo.data[i+3]=255;}
+ await setup(page);await go(page,'meals');await page.click('#mealTab-recipes');await page.click('#addRecipeBtn');
+ await page.locator('#recipePictures summary').click();
+ await page.locator('#recipePictureFile').setInputFiles({name:'dinner.png',mimeType:'image/png',buffer:PNG.sync.write(photo)});
+ await expect(page.locator('#recipePictureStatus')).toHaveText('Photo added. Save the recipe to keep it.');
+ const uploaded=await page.locator('.recipe-picture-preview').getAttribute('src');
+ expect(uploaded).toMatch(/^data:image\/jpeg;base64,/);expect(uploaded.length).toBeLessThanOrEqual(90000);
+ expect(await page.locator('.recipe-picture-preview').evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight))).toBeLessThanOrEqual(800);
+ await page.fill('#customRecipeName','Grandma soup');await page.fill('#customRecipeMinutes','20');
+ await page.locator('.ing-name').first().fill('chicken');await page.locator('.ing-name').nth(1).fill('water');await page.fill('#customRecipeSteps','Cook until done.');
+ for(const [id,value] of [['Calories','250'],['Protein','25'],['Carbs','20'],['Fat','7']])await page.fill('#customRecipe'+id,value);
+ // Pasting a copied picture replaces the uploaded one.
+ await page.locator('#customRecipeSteps').evaluate(async target=>{const canvas=document.createElement('canvas');canvas.width=300;canvas.height=200;const context=canvas.getContext('2d');context.fillStyle='#c33';context.fillRect(0,0,300,200);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));const data=new DataTransfer();data.items.add(new File([blob],'pasted.png',{type:'image/png'}));
+  target.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));});
+ await expect(page.locator('#recipePictureStatus')).toHaveText('Photo added. Save the recipe to keep it.');
+ await expect.poll(()=>page.locator('.recipe-picture-preview').getAttribute('src')).not.toBe(uploaded);
+ await expect(page.locator('#customRecipeSteps')).toHaveValue('Cook until done.');
+ await page.click('#saveCustomRecipeBtn');await expect(page.locator('#customRecipeDialog')).toBeHidden();
+ const recipe=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).recipes[0]);
+ expect(recipe.image).toMatch(/^data:image\/jpeg;base64,/);expect(recipe.imageCredit).toBe('Your photo');
+ await expect(page.locator('#recipeList [data-recipe="'+recipe.id+'"] img')).toHaveAttribute('src',recipe.image);
 });

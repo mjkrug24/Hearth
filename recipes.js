@@ -37,6 +37,12 @@ export function recipeSourceUrl(value){
   return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password?url.href:'';
  }catch{return '';}
 }
+// A recipe picture is a web address or an uploaded photo stored as a base64 JPEG, PNG or WebP.
+export function recipeImage(value){
+ const image=String(value||'');
+ if(image.startsWith('data:'))return image.length<=200000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image)?image:'';
+ return image.slice(0,2000);
+}
 export function normalizeCustomRecipe(recipe){
  if(!recipe||typeof recipe!=='object')throw new Error('Invalid recipe data.');
  const name=String(recipe.name||'').trim();
@@ -72,7 +78,7 @@ export function normalizeCustomRecipe(recipe){
  return {
   id:recipe.id||('recipe-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)),
   name,
-  image:recipe.image||'',imageCredit:String(recipe.imageCredit||'').slice(0,300),imagePage:String(recipe.imagePage||'').startsWith('https://commons.wikimedia.org/wiki/')?recipe.imagePage:'',
+  image:recipeImage(recipe.image),imageCredit:String(recipe.imageCredit||'').slice(0,300),imagePage:String(recipe.imagePage||'').startsWith('https://commons.wikimedia.org/wiki/')?recipe.imagePage:'',
   minutes,
   servings,
   ...(sourceUrl?{sourceUrl}:{}),

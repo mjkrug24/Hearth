@@ -222,3 +222,6 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
  .month-infinite .cal-task span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
  .month-infinite .cal-task input{width:11px;height:11px}
 }
+/* Recipe picture: upload, paste or drop a photo, or find one by title. */
+.recipe-picture-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+#recipePictures.drop-target{outline:2px dashed var(--brand);outline-offset:4px;border-radius:12px}
