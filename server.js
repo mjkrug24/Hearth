@@ -6,6 +6,7 @@ import {publicFiles,isPublicImage} from './scripts/public-assets.mjs';
 import {foodAssets} from './scripts/food-assets.mjs';
 import {securityHeaders,strictTransportSecurity} from './scripts/security-headers.mjs';
 import {serviceWorkerSource} from './scripts/service-worker.mjs';
+import {indexWithPreloads} from './scripts/module-preload.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 if(fs.existsSync(path.join(root,'.env')))process.loadEnvFile(path.join(root,'.env'));
 const port=process.env.PORT||3000;
@@ -40,6 +41,7 @@ http.createServer(async(req,res)=>{
    res.setHeader('Content-Type',file.endsWith('.gz')?'application/gzip':file.endsWith('.txt')?'text/plain; charset=utf-8':'text/javascript; charset=utf-8');
    sendFile(res,path.join(root,foodAssets[file]));return;
   }
+  if(file==='index.html'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(indexWithPreloads(root));}
   if(file==='sw.js'){res.setHeader('Content-Type','text/javascript; charset=utf-8');res.setHeader('Cache-Control','no-cache');return res.end(serviceWorkerSource(root));}
   if(!publicFiles.includes(file)&&!isPublicImage(file))return res.status(404).json({error:'Not found'});
   res.setHeader('Content-Type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.png')?'image/png':(file.endsWith('.jpg')||file.endsWith('.jpeg'))?'image/jpeg':file.endsWith('.webp')?'image/webp':file.endsWith('.ico')?'image/x-icon':file.endsWith('.json')?'application/manifest+json':'text/javascript; charset=utf-8');

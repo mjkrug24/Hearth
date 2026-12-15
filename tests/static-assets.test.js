@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {publicFiles} from '../scripts/public-assets.mjs';
 import {securityHeaders,strictTransportSecurity} from '../scripts/security-headers.mjs';
 import {serviceWorkerSource,shellAssets} from '../scripts/service-worker.mjs';
+import {indexWithPreloads,startupModules} from '../scripts/module-preload.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 
@@ -31,4 +32,15 @@ test('the service worker caches every shell asset under a content-based version'
  assert.ok(!assets.includes('/sw.js'));
  assert.match(source,/^const CACHE='hearth-shell-[0-9a-f]{12}';$/m);
  assert.equal(serviceWorkerSource(root),source);
+});
+
+test('index.html preloads every startup module, and only published ones',()=>{
+ const modules=startupModules(root);
+ assert.ok(modules.length>20&&!modules.includes('app.js'));
+ for(const file of ['household-ui.js','calendar-month.js','meal-week.js','recipes.js'])assert.ok(modules.includes(file),file+' should be preloaded');
+ for(const file of modules)assert.ok(publicFiles.includes(file),file+' is preloaded but not published');
+ assert.equal(new Set(modules).size,modules.length);
+ const html=indexWithPreloads(root),links=[...html.matchAll(/<link rel="modulepreload" href="([\w-]+\.js)">/g)].map(match=>match[1]);
+ assert.deepEqual(links,modules);
+ assert.ok(html.indexOf('modulepreload')<html.indexOf('<script type="module" src="app.js"></script>'));
 });
