@@ -46,6 +46,21 @@ export function installHousehold(ctx){
  // Built-in recipes can't be deleted from the app's library, so deleting one hides it for this account.
  const hiddenRecipes=()=>read('hearth-hidden-recipes-'+(state.shared?state.homeAccount:'device'),[]);
  const visibleRecipes=()=>{const hidden=new Set(hiddenRecipes());return allRecipes().filter(recipe=>!hidden.has(recipe.id));};
+ // Recipes with every ingredient at home in the amounts needed, as Can make now counts them.
+ function makeableRecipes(){
+  const pantry=homeItems('pantry').filter(item=>item.amount>0),groceries=homeItems('groceries'),day=dateKey(new Date());
+  return visibleRecipes().filter(recipe=>{
+   const stock=Array.isArray(recipe.portions)?shoppingPreview([{recipeSnapshot:recipe,servings:recipe.servings,due:day}],[],pantry,groceries):[];
+   return stock.length>0&&stock.every(row=>row.owned>=row.required);
+  });
+ }
+ // After a Walmart order goes into the pantry, point to what it can now cook.
+ function orderSaved(){
+  const count=makeableRecipes().length;if(!count)return;
+  toast(`Walmart order is in your pantry. You have everything for ${count} ${count===1?'recipe':'recipes'}.`,{actionLabel:'Show recipes',action(){
+   $('#recipePantry').checked=true;sections.meals='recipes';navigate('meals');
+  }});
+ }
  function saveHiddenRecipes(next){if(write('hearth-hidden-recipes-'+state.homeAccount,next)===false)return false;ctx.syncSettingsToPocketBase?.({hiddenRecipes:next});return true;}
  const macroKey=part=>'hearth-macro-'+part+'-'+state.homeAccount;
  const macroLogs=()=>normalizeMacroLogs(read(macroKey('logs'),[]));
@@ -640,7 +655,7 @@ export function installHousehold(ctx){
   ctx.syncSettingsToPocketBase?.({[name]:value});
  }
  const saveGroceries=changes=>batch('Update shopping list',changes);
- const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,renderRegion,button,icon,toast,getScope:activityKey,saveGroceries,
+ const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,renderRegion,button,icon,toast,getScope:activityKey,saveGroceries,onOrderSaved:orderSaved,
   readProducts:()=>read('hearth-remembered-products-'+state.homeAccount,[]),
   saveProducts:products=>savePantryPreference('remembered-products','rememberedProducts',products),
   readRules:()=>read('hearth-staple-rules-'+state.homeAccount,[]),

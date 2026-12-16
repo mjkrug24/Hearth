@@ -13,7 +13,7 @@ const today=()=>dateKey(new Date());
 // Phones and tablets share the list through the system share sheet; elsewhere it is copied.
 const canShare=()=>typeof navigator.share==='function'&&matchMedia('(pointer: coarse)').matches;
 
-export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,icon,toast,readProducts,saveProducts,readRules,saveRules,getScope}){
+export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,icon,toast,readProducts,saveProducts,readRules,saveRules,getScope,onOrderSaved}){
  const unitOptions=pantryUnitOptions();
  const findProduct=code=>rememberedProduct(code,readProducts());
  function remember(records){
@@ -240,7 +240,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
     confirmedProducts.push(editor.packageFor(row,packages?quantity(row.amount/packages):null));
    }
    return [...changes,...updated.values()];
-  },[],()=>remember(confirmedProducts),order?`Add ${food} ${food===1?'item':'items'} to pantry`:`Put away ${purchased.length} ${purchased.length===1?'item':'items'}`);
+  },[],()=>{remember(confirmedProducts);if(order)onOrderSaved?.();},order?`Add ${food} ${food===1?'item':'items'} to pantry`:`Put away ${purchased.length} ${purchased.length===1?'item':'items'}`);
   const dialog=$('#previewDialog');
   for(const [index,item] of purchased.entries()){
    const amount=dialog.querySelector(`[data-preview="${index}"]`),line=amount.closest('.preview-row');

@@ -73,6 +73,22 @@ test('A pasted Walmart order fills the pantry and takes bought groceries off the
  await expect(page.locator('#groceryList')).not.toContainText('Eggs');
 });
 
+test('After an import, the message points to recipes the pantry can now make',async({page})=>{
+ const stock=(name,amount,unit)=>({id:crypto.randomUUID(),kind:'pantry',name,amount,unit,expires:''});
+ await setup(page,{groceries:[],pantry:[stock('black beans',1,'can'),stock('rice',2,'cup'),stock('tomato',1,'each')]});
+ await openList(page,'shopping');await page.click('#shoppingTab-pantry');
+ await page.getByRole('button',{name:'Import Walmart order'}).click();
+ await page.fill('#orderText','Fresh Hass Avocados, Each\nQty 2\n$1.96\nSubtotal\n$1.96');
+ await page.locator('#orderImportDialog').getByRole('button',{name:'Review items'}).click();
+ await expect(page.locator('#previewDialog').getByLabel('Avocado quantity')).toHaveValue('2');
+ await page.locator('#previewDialog').getByRole('button',{name:'Add 1 item to pantry'}).click();
+ await expect(page.locator('#toast')).toContainText('Walmart order is in your pantry. You have everything for 1 recipe.');
+ await page.locator('#toast').getByRole('button',{name:'Show recipes'}).click();
+ await expect(page.locator('#mealTab-recipes')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#recipePantry')).toBeChecked();
+ await expect(page.locator('#recipeList')).toContainText('Bean & rice bowls');
+});
+
 test('Shop at Walmart offers the order import once the order arrives',async({page})=>{
  await setup(page,{groceries:[{id:'g-milk',kind:'groceries',name:'Milk',amount:1,unit:'gallon',done:false}],pantry:[]});
  await openList(page,'shopping');
