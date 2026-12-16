@@ -65,6 +65,7 @@ Store both tokens as server secrets. Requests open their media pages, and Contin
 - Timed events use the device timezone. All-day dates keep their original date boundaries. Week/day provide 24 hours, separate all-day rows, overlapping-event lanes, and overnight segments.
 - Writes preserve the original calendar, use PATCH to leave unrelated Google fields intact, and use ETags to detect concurrent changes. Failed saves/deletes leave the event intact.
 - Recurring-event edits apply only to the selected occurrence. Read-only and special Google event types open as details; the Google link exposes advanced features.
+- **Duplicate** in an open event starts a new event with the same title, times, location, notes and reminder, on the same calendar when you can write to it (read-only events copy to your default calendar). It doesn't repeat; pick a new date and save.
 - Sharing controls are available for owned calendars. They update Google ACL permissions without sending a notification email. The recipient may need to subscribe through Google before that calendar appears in their list.
 - Local events are never uploaded automatically. The old title-based demo cleanup was removed because it could delete legitimate events.
 

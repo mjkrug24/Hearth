@@ -443,7 +443,8 @@ function openEvent(e=null,day=dateKey(state.date),time='10:00',preset={}){
  state.editing=e;$('#eventForm').reset();$('#eventMore').open=!!e;$('#eventError').textContent='';
  const c=e?calendarFor(e):writable.find(x=>x.primary)||writable[0];
  if(!c)return toast('No writable calendar is available.');
- const readOnly=!!e&&(!['owner','writer'].includes(c.accessRole)||e.eventType&&e.eventType!=='default');
+ // A boolean: classList.toggle(name, undefined) flips the class instead of removing it.
+ const readOnly=!!e&&(!['owner','writer'].includes(c.accessRole)||!!e.eventType&&e.eventType!=='default');
  const end=new Date(day+'T'+time);end.setHours(end.getHours()+1);
  $('#eventHeading').textContent=readOnly?'Event details':e?'Edit event':'New event';$('#eventTitle').value=e?.title||preset.title||'';$('#eventDate').value=e?.date||day;$('#eventTime').value=e?.time||time;$('#eventEnd').value=e?.end||preset.end||clock(end);$('#allDay').checked=e?.allDay||false;
  $('#eventEndDate').value=e?(e.allDay?dateKey(addDays(parseDay(e.endDate),-1)):e.endDate):preset.endDate||dateKey(end);
@@ -452,10 +453,24 @@ function openEvent(e=null,day=dateKey(state.date),time='10:00',preset={}){
  $('#eventRepeat').value=e?.repeat||'none';$('#eventRepeatCount').value=e?.repeatCount||12;$('#eventConflicts').classList.add('hidden');
  $('#eventInfo').textContent=readOnly?'This event is read-only here. Open it in Google for more options.':e?.recurringEventId||e?.localParentId?'Changes apply to this occurrence only. Create a new series to use a different repeat pattern.':e?'The event stays on its original calendar.':'All-day end dates include the selected last day.';
  for(const input of $$('#eventForm input, #eventForm textarea, #eventForm select'))input.disabled=readOnly;
- $('#eventCalendar').disabled=!!e||readOnly;$('#eventRepeat').disabled=$('#eventRepeatCount').disabled=!!e||readOnly;$('#deleteBtn').classList.toggle('hidden',!e||readOnly);$('#eventAsTask').classList.toggle('hidden',!!e);$('#saveEventBtn').classList.toggle('hidden',readOnly);
+ $('#eventCalendar').disabled=!!e||readOnly;$('#eventRepeat').disabled=$('#eventRepeatCount').disabled=!!e||readOnly;$('#deleteBtn').classList.toggle('hidden',!e||readOnly);$('#eventAsTask').classList.toggle('hidden',!!e);$('#duplicateEvent').classList.toggle('hidden',!e||!writable.length);$('#saveEventBtn').classList.toggle('hidden',readOnly);
  $('#googleEventLink').classList.toggle('hidden',!e?.htmlLink);$('#googleEventLink').href=e?.htmlLink?.startsWith('https://')?e.htmlLink:'#';
  toggleAllDay();$('#eventDialog').showModal();$('#eventTitle').focus();
  return true;
+}
+
+// Duplicate: reopen the dialog as a new event with this one's details (as shown, so edits carry
+// over), on the same calendar when it can be written to. It doesn't repeat; pick a new date and save.
+function duplicateEvent(){
+ const source=state.editing;if(!source)return;
+ const field=id=>$('#'+id).value,allDay=$('#allDay').checked,calendar=source.googleCalendarId||'local';
+ const copy={title:field('eventTitle'),date:field('eventDate'),endDate:field('eventEndDate'),time:field('eventTime'),end:field('eventEnd'),location:field('eventLocation'),notes:field('eventNotes'),reminder:field('eventReminder')};
+ $('#eventDialog').close();
+ if(!openEvent(null,copy.date,copy.time||'10:00',{title:copy.title,end:copy.end,endDate:copy.endDate}))return;
+ $('#allDay').checked=allDay;toggleAllDay();$('#eventEndDate').value=copy.endDate;
+ $('#eventLocation').value=copy.location;$('#eventNotes').value=copy.notes;$('#eventReminder').value=copy.reminder;$('#eventMore').open=!!(copy.location||copy.notes);
+ if([...$('#eventCalendar').options].some(option=>option.value===calendar))$('#eventCalendar').value=calendar;
+ $('#eventHeading').textContent='Duplicate event';$('#eventDate').focus();
 }
 
 async function planningEvents(start,end){
@@ -554,6 +569,7 @@ $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.m
 $('#viewSelect').onchange=e=>{state.view=e.target.value;month.reset();$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=7*60-12;sync();};
 const calendarCreate=$('#createBtn');calendarCreate.className='primary calendar-create';calendarCreate.textContent='Add event';$('.toolbar').append(calendarCreate);
 $('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
+$('#duplicateEvent').onclick=duplicateEvent;
 // A new event can become a task due that day instead; the task form saves it.
 $('#eventAsTask').onclick=()=>{const name=$('#eventTitle').value.trim(),form=$('#taskForm');if(!name){$('#eventError').textContent='Add a title to save it as a task.';$('#eventTitle').focus();return;}form.reset();form.elements.name.value=name;form.elements.due.value=$('#eventDate').value;$('#eventDialog').close();form.requestSubmit();};
 function signInForCalendar(button){

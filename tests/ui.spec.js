@@ -452,3 +452,33 @@ test('Google Calendar connection keeps the Hearth account separate', async({page
   await page.getByRole('button', {name: 'Home', exact: true}).click();
   await expect(page.locator('#dashboard')).toBeVisible();
  });
+
+test('Duplicate turns an open event into a new one with the same details',async({page})=>{
+ await setup(page,false);
+ await page.click('#createBtn');
+ await page.fill('#eventTitle','Piano lesson');await page.fill('#eventTime','16:00');await page.fill('#eventEnd','16:45');await page.locator('#eventMore summary').click();await page.fill('#eventLocation','Music school');
+ await page.click('#saveEventBtn');
+ await expect(page.locator('#eventDialog')).toBeHidden();
+ await expect(page.locator('#duplicateEvent')).toBeHidden();
+ // Opening a saved device event shows Save and Delete every time, not on alternate opens.
+ for(let open=0;open<2;open++){
+  await page.locator('.event-chip',{hasText:'Piano lesson'}).first().click();
+  await expect(page.locator('#eventHeading')).toHaveText('Edit event');
+  await expect(page.locator('#saveEventBtn')).toBeVisible();
+  await expect(page.locator('#deleteBtn')).toBeVisible();
+  if(!open)await page.getByRole('button',{name:'Cancel'}).click();
+ }
+ await page.getByRole('button',{name:'Duplicate'}).click();
+ await expect(page.locator('#eventHeading')).toHaveText('Duplicate event');
+ await expect(page.locator('#eventTitle')).toHaveValue('Piano lesson');
+ await expect(page.locator('#eventTime')).toHaveValue('16:00');
+ await expect(page.locator('#eventEnd')).toHaveValue('16:45');
+ await expect(page.locator('#eventLocation')).toHaveValue('Music school');
+ await expect(page.locator('#eventDate')).toBeFocused();
+ await expect(page.locator('#deleteBtn')).toBeHidden();
+ await page.fill('#eventDate','2026-09-22');await page.fill('#eventEndDate','2026-09-22');
+ await page.click('#saveEventBtn');
+ await expect(page.locator('#eventDialog')).toBeHidden();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-events')).filter(event=>event.title==='Piano lesson').map(event=>[event.date,event.time,event.end,event.location]).sort());
+ expect(saved).toEqual([[day,'16:00','16:45','Music school'],['2026-09-22','16:00','16:45','Music school']]);
+});
