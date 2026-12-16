@@ -7,10 +7,10 @@ const root=fileURLToPath(new URL('../',import.meta.url)),port=3108;
 const server=spawn(process.execPath,['server.js'],{cwd:root,env:{...process.env,PORT:String(port),APP_BASE_URL:`http://localhost:${port}`},windowsHide:true,stdio:['ignore','pipe','pipe']});
 let browser,page;
 // Screenshots must match from run to run so compare-ui.mjs can spot real layout changes:
-// no caret, animations or transitions, settled fonts and layout, and an unfocused page.
+// no caret, animations or transitions, settled fonts, decoded images (lazy ones too) and layout, and an unfocused page.
 const still='*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important;scroll-behavior:auto!important}';
 async function shot(file){
- await page.evaluate(async()=>{document.activeElement?.blur?.();await document.fonts.ready;await Promise.race([Promise.all([...document.images].filter(i=>!i.complete&&i.loading!=='lazy').map(i=>new Promise(r=>{i.addEventListener('load',r);i.addEventListener('error',r);}))),new Promise(r=>setTimeout(r,2000))]);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+ await page.evaluate(async()=>{document.activeElement?.blur?.();await document.fonts.ready;for(const i of document.images)if(i.loading==='lazy')i.loading='eager';await Promise.race([Promise.all([...document.images].map(i=>(i.complete?Promise.resolve():new Promise(r=>{i.addEventListener('load',r);i.addEventListener('error',r);})).then(()=>i.decode?.()).catch(()=>{}))),new Promise(r=>setTimeout(r,4000))]);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
  await page.mouse.move(0,0);
  await page.screenshot({path:fileURLToPath(new URL('../test-results/screenshots/'+file,import.meta.url)),animations:'disabled',caret:'hide'});
 }
