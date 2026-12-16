@@ -3,6 +3,7 @@ import {nextWorkoutTime} from './calendar-availability.js';
 import {EQUIPMENT,LIMITATIONS,getExercise,dayKey,addDay,normalizeProfile,normalizeSessions,inferredLimitations,effectiveLimitations,eligibleExercises,recommendSchedule,recommendWorkout,recommendShortWorkout,plannedSets,exerciseKey,exerciseName,isCompletedWorkoutSet} from './workout-model.js';
 import {exerciseHelp} from './exercise-help.js';
 import {createRestTimer} from './rest-timer.js';
+import {installScreenWake} from './screen-wake.js';
 import {normalizeTemplates,templateIssues} from './workout-templates-model.js';
 import {settingsEqual} from './settings-merge.js';
 import {installWorkoutTemplates} from './workout-templates.js';
@@ -70,6 +71,7 @@ export function installWorkouts(ctx){
  const dialog=$('#workoutDialog');
  const pauseButton=dialog.querySelector('.dialog-actions [data-close]');
  const restTimer=createRestTimer({onChange:()=>saveDraft()});
+ installScreenWake({dialog:$('#workoutDialog'),checkbox:$('#workoutWake'),status:$('#workoutWakeStatus')});
  dialog.addEventListener('close',()=>{if(!dialog.open){restTimer.restore(null);activeDraft=null;storedDraft=null;}});
  dialog.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>dialog.close());
  dialog.addEventListener('close',()=>{if(editorAccount!==key())return;const original=returnFocus?.element,replacement=returnFocus?.id?document.getElementById(returnFocus.id):returnFocus?.start?workspace.querySelector(`[data-workout-start="${returnFocus.start}"]`):returnFocus?.template?[...workspace.querySelectorAll('[data-template-id]')].find(card=>card.dataset.templateId===returnFocus.template)?.querySelector('[data-template-action=start]'):returnFocus?.edit?[...workspace.querySelectorAll('[data-workout-edit]')].find(button=>button.dataset.workoutEdit===returnFocus.edit):null;const target=original?.isConnected&&original.checkVisibility()?original:replacement?.checkVisibility()?replacement:$('#workoutLogToday');target?.focus({preventScroll:true});});

@@ -309,3 +309,9 @@
  #workoutDialog .workout-custom-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
  .workout-effort-buttons{grid-template-columns:repeat(5,minmax(0,1fr))}
 }
+
+/* Keep screen awake, under the rest timer: the rest chime only plays while the screen is on. */
+.workout-wake{margin:-4px 0 12px}
+.workout-wake .wake-control{flex-direction:row;justify-content:flex-start;gap:10px;min-height:36px;font-size:13px}
+.workout-wake p{margin:0;font-size:12px}
+.workout-wake p:empty{display:none}
