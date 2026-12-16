@@ -438,7 +438,7 @@ export function installHousehold(ctx){
   const editable=recipe.custom&&allRecipes().some(row=>row.id===recipe.id),builtIn=!recipe.custom&&recipes.some(row=>row.id===recipe.id)&&!hiddenRecipes().includes(recipe.id);$('#deleteRecipeBtn').classList.toggle('hidden',!editable&&!builtIn);$('#editRecipeBtn').classList.toggle('hidden',!editable);$('#favoriteRecipe').setAttribute('aria-pressed',String(favorites().includes(recipe.id)));$('#planRecipe').textContent=selectedMeal?'Save meal':'Plan this meal';
   $('#recipePlanFields').classList.toggle('hidden',recipeIntent==='log');$('#recipeDate').closest('label').classList.toggle('hidden',recipeIntent!=='plan');$('#recipeServings').disabled=locksCookedRecipe(selectedMeal)||recipeIntent==='cook'&&!!selectedMeal;
   $('#recipeSlot').closest('label').classList.toggle('hidden',recipeIntent!=='plan');
-  $('#recipeLogFields').classList.toggle('hidden',recipeIntent!=='log');$('#recipeDetails').classList.toggle('hidden',recipeIntent==='log');$('#planRecipe').classList.toggle('hidden',recipeIntent!=='plan');$('#startCooking').classList.toggle('hidden',recipeIntent!=='cook'||!!selectedMeal?.done);$('#cookMeal').classList.toggle('hidden',recipeIntent!=='cook'||!selectedMeal||selectedMeal.done);
+  $('#recipeLogFields').classList.toggle('hidden',recipeIntent!=='log');$('#recipeDetails').classList.toggle('hidden',recipeIntent==='log');$('#planRecipe').classList.toggle('hidden',recipeIntent!=='plan');$('#startCooking').classList.toggle('hidden',recipeIntent!=='cook'||!!selectedMeal?.done);$('#cookMeal').classList.toggle('hidden',recipeIntent!=='cook'||!selectedMeal||!!selectedMeal.done);
   for(const tab of $$('[data-recipe-intent]'))tab.setAttribute('aria-pressed',String(tab.dataset.recipeIntent===recipeIntent));
  }
 

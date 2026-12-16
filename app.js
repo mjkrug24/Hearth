@@ -212,7 +212,7 @@ function updatePocketBaseUI(){
   accountBtn?.setAttribute('aria-label',accountText.textContent==='Sign In'?'Sign In to Hearth':accountText.textContent+', Hearth account');
  }
  if(accountBtn){
-  const hasAccount=isAuth||(state.connected&&state.account&&state.account!=='device');
+  const hasAccount=isAuth||!!(state.connected&&state.account&&state.account!=='device');
   accountBtn.classList.toggle('connected',hasAccount);
   accountBtn.title=isAuth?`Signed in as ${pb.user()?.email||'Hearth user'}`:state.connected?`Google Calendar connected as ${state.account}`:'Sign in to Hearth';
  }
