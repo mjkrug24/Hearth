@@ -524,3 +524,6 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 /* Recipe ingredients on a phone: remove sits in the free corner of the amount and unit row,
    so each ingredient takes two lines and the name keeps the full width. */
 @media(max-width:480px){.ingredient-row{position:relative}.ingredient-row .remove-ing-btn{position:absolute;top:0;right:0;width:44px;height:44px}}
+/* Tasks on phones and tablets replace the calendar grid, so the calendar-only controls (dates,
+   view, search) step aside too; the Tasks button stays to switch back. */
+@media(max-width:1199px){#calendarWorkspace.tasks-open .toolbar>:is(#todayBtn,#prevBtn,#nextBtn,#periodTitle,.search,#viewSelect){display:none}}

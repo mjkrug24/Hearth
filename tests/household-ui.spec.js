@@ -319,9 +319,14 @@ test('The Calendar’s Tasks button counts tasks due today or overdue',async({pa
  await expect(toggle.locator('#tasksDue')).toHaveText('2 due');
  await expect(toggle).toHaveAccessibleName('Tasks 2 due');
  await toggle.click();
+ // On a phone the tasks replace the calendar, so its date, view and search controls step aside.
+ for(const id of ['#viewSelect','#todayBtn','#searchInput','#periodTitle'])await expect(page.locator(id)).toBeHidden();
+ await expect(toggle).toBeVisible();await expect(page.getByRole('heading',{name:'Tasks & chores'})).toBeInViewport();
  await page.getByRole('checkbox',{name:'Complete Pay rent'}).click();
  await expect(toggle.locator('#tasksDue')).toHaveText('1 due');
  await page.getByRole('checkbox',{name:'Complete Water the plants'}).click();
  await expect(toggle.locator('#tasksDue')).toBeHidden();
  await expect(toggle).toHaveAccessibleName('Tasks');
+ await toggle.click();
+ for(const id of ['#viewSelect','#todayBtn','#searchInput','#periodTitle'])await expect(page.locator(id)).toBeVisible();
 });
