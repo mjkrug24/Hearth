@@ -277,3 +277,17 @@ test('Clicking a calendar day can add a task due that day',async({page})=>{
  await expect(page.locator('#eventDialog')).not.toBeVisible();
  await expect(page.locator('[data-new-day="2026-09-22"] .cal-task').filter({hasText:'Renew passport'})).toHaveCount(1);
 });
+
+test('Home nutrition counts meals still planned today until they are logged',async({page})=>{
+ const dinner=meal({done:true,mealSlot:'dinner'}),values=recipes[2].macros;
+ const kcal=Math.round(values.calories??values.protein*4+values.carbs*4+values.fat*9);
+ await page.addInitScript(()=>localStorage.setItem('hearth-macro-targets-device',JSON.stringify({protein:150,carbs:200,fat:60})));
+ await local(page,{meals:[dinner]});
+ const card=page.locator('#homeMacroSummary');
+ await expect(card.locator('.summary-figure')).toHaveText('0 / 1,940 kcal');
+ await expect(card.locator('.summary-planned')).toHaveText(`${kcal.toLocaleString()} kcal still planned · ${(1940-kcal).toLocaleString()} left`);
+ await page.evaluate(meal=>localStorage.setItem('hearth-macro-logs-device',JSON.stringify([{id:'l1',date:'2026-09-15',name:meal.name,mealId:meal.id,servings:1,macros:{protein:10,carbs:10,fat:10,calories:170}}])),dinner);
+ await page.reload();
+ await expect(card.locator('.summary-figure')).toHaveText('170 / 1,940 kcal');
+ await expect(card.locator('.summary-planned')).toHaveCount(0);
+});

@@ -346,3 +346,6 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 
 /* Week view: one serving of each planned meal, under the day name. */
 .meal-day>strong .meal-day-total{display:block;margin-top:2px;font-size:12px;font-weight:500;line-height:1.35;color:var(--muted)}
+
+/* Home Nutrition card: what today's planned meals will add. */
+.summary-card .summary-planned{margin:8px 0 0;font-size:13px;color:var(--text)}

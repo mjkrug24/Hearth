@@ -4,6 +4,7 @@ import {workoutFocusNames} from './workout-board.js';
 import {macroNames,macroCalories,dayCalories,dayMacros} from './nutrition.js';
 import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
 import {recipeFor,useSoon,quantity} from './household-model.js';
+import {dayNutrition} from './meal-week.js';
 
 export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today}){
  const slotMinutes={breakfast:8*60,lunch:12*60,dinner:18*60};
@@ -17,14 +18,17 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
  function dailyProgress(date,{stored,profile,schedule,next}){
   const logs=macroLogs().filter(entry=>entry.date===date),totals=dayMacros(logs,date),targets=macroTargets();
   const calories=dayCalories(logs,date),goal=targets?macroCalories(targets):null;
-  const energy=goal?`<p class="summary-figure">${calories} <small>/ ${goal} kcal</small></p><progress value="${Math.min(calories,goal)}" max="${goal}" aria-label="Today's calorie progress"></progress>`:`<p class="summary-figure">${calories} <small>kcal logged</small></p>`;
+  const energy=goal?`<p class="summary-figure">${calories.toLocaleString()} <small>/ ${goal.toLocaleString()} kcal</small></p><progress value="${Math.min(calories,goal)}" max="${goal}" aria-label="Today's calorie progress"></progress>`:`<p class="summary-figure">${calories.toLocaleString()} <small>kcal logged</small></p>`;
+  // Meals planned for today that have no food log entry yet: one serving each, so the card can say what is still coming.
+  const recipes=allRecipes(),logged=new Set(macroLogs().map(entry=>entry.mealId).filter(Boolean)),upcoming=dayNutrition(homeItems('meals').filter(meal=>meal.due===date&&!logged.has(meal.id)),meal=>recipeFor(meal,recipes));
+  const planned=upcoming.counted?`<p class="summary-planned">${upcoming.calories.toLocaleString()}${upcoming.counted<upcoming.total?'+':''} kcal still planned${goal?` · ${Math.max(0,goal-calories-upcoming.calories).toLocaleString()} left`:''}</p>`:'';
   const macroSummary=macroNames.map(name=>`${quantity(totals[name])} g ${name}`).join(' · ');
   const workoutText=!stored?.profile?'Plan strength sessions around your week.':next?`${next.date===date?'Today':parseDay(next.date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})} · about ${profile.minutes} min`:schedule[0]?.reason||'Your recent workouts meet your current plan.';
   // Wide screens (wide-home.css) show the week's training days here, since To do already holds today's session.
   const sessions=normalizeSessions(stored?.sessions).filter(s=>s.date<=date),trained=new Set(sessions.filter(s=>s.date>=dateKey(addDays(parseDay(date),-6))).map(s=>s.date)).size;
   const weekNote=next?.date===date?(sessions[0]?'Last workout '+parseDay(sessions[0].date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}):'Today’s session is on your to-do list'):next?'Next '+workoutText:workoutText;
   const workoutWeek=stored?.profile?`<div class="workout-week-summary" hidden><p class="summary-figure">${trained} <small>/ ${profile.days} training days</small></p><progress value="${Math.min(trained,profile.days)}" max="${profile.days}" aria-label="Training days in the last 7 days"></progress><p class="muted">${esc(weekNote)}</p></div>`:'';
-  return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${energy}<p class="muted">${macroSummary}</p>${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>
+  return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${energy}${planned}<p class="muted">${macroSummary}</p>${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>
    <article class="summary-card" id="homeWorkoutSummary"><h2>Workouts</h2>${workoutWeek}<p class="workout-next">${esc(workoutText)}</p>${button(stored?.profile?'Log workout':'Set up workouts','data-home-workout','text-button')}</article>`;
  }
  function dashboard(){
