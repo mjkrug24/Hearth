@@ -588,3 +588,17 @@ test('With Google connected, a new event can choose between calendars',async({pa
  await page.click('#createBtn');
  await expect(page.locator('#eventCalendar')).toBeVisible();
 });
+
+test('On a narrow phone, editing an event keeps Cancel and Save together on one row',async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await setup(page,false);
+ await page.click('#createBtn');await page.fill('#eventTitle','Dentist');await page.click('#saveEventBtn');
+ await expect(page.locator('#eventDialog')).toBeHidden();
+ await page.locator('#viewSelect').selectOption('day');
+ await page.locator('[data-event]',{hasText:'Dentist'}).first().click();
+ await expect(page.locator('#eventHeading')).toHaveText('Edit event');
+ const dialog=page.locator('#eventDialog');
+ const [cancel,save]=await Promise.all([dialog.getByRole('button',{name:'Cancel'}).boundingBox(),dialog.getByRole('button',{name:'Save',exact:true}).boundingBox()]);
+ expect(Math.abs(cancel.y-save.y)).toBeLessThan(2);
+ expect(save.x).toBeGreaterThan(cancel.x);
+});

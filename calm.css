@@ -537,3 +537,4 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 #eventInfo:empty{display:none}
 .meal-draft-refresh{display:flex;justify-content:flex-end;margin:4px 0 -4px}
 .meal-draft-row>strong{display:block;font-size:13px;line-height:1.55}
+.dialog-primary{display:flex;gap:inherit;margin-left:auto}
