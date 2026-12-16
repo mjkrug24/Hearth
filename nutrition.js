@@ -135,6 +135,6 @@ export function mealFit(recipe,targets,consumed){
   score-=Math.max(0,values[name]-remaining[name])/target*1.75;
  }
  const strongest=macroNames.filter(name=>remaining[name]>0).sort((a,b)=>(values[b]/Math.max(1,targets[b]))-(values[a]/Math.max(1,targets[a])))[0];
- const reason=strongest?`${Math.round(values[strongest])} g ${strongest} toward your remaining ${Math.round(remaining[strongest])} g`:'Daily targets reached';
+ const reason=strongest?`${Math.round(values[strongest])} g ${strongest} of ${Math.round(remaining[strongest])} g left`:'Daily targets reached';
  return {score,reason};
 }

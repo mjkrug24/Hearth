@@ -60,7 +60,7 @@ test('macro suggestions use the selected date and one personal serving',()=>{
  const draft=draftMeals({startDate,recipes:[carbs,protein],servings:4,targets,
   logs:[{date:startDate,macros:{protein:0,carbs:100,fat:0}}]});
  assert.equal(draft[0].recipe,protein);
- assert.ok(draft[0].reasons.includes('34 g protein toward your remaining 50 g'));
+ assert.ok(draft[0].reasons.includes('34 g protein of 50 g left'));
  assert.equal(draft[1].recipe,carbs);
 });
 
