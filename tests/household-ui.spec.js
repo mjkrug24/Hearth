@@ -301,4 +301,8 @@ test('Home reminds you tonight to thaw a frozen meal prep portion due tomorrow',
  const todo=page.locator('.today-todo');
  await expect(todo.locator('.todo-thaw strong')).toHaveText('Thaw tomorrow’s lunch');
  await expect(todo.locator('.todo-thaw small')).toHaveText(`Move the ${recipes[2].name} from the freezer to the fridge tonight.`);
+ // Today's portion names the meal it came from.
+ await expect(page.locator('.timeline-meal',{hasText:'From Friday’s dinner'})).toHaveCount(1);
+ // The Workouts card's line is plain card text, without the Workouts page's surface.
+ await expect(page.locator('#homeWorkoutSummary .workout-next')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
 });

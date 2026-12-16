@@ -30,7 +30,7 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
   const weekNote=next?.date===date?(sessions[0]?'Last workout '+parseDay(sessions[0].date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}):'Today’s session is on your to-do list'):next?'Next '+workoutText:workoutText;
   const workoutWeek=stored?.profile?`<div class="workout-week-summary" hidden><p class="summary-figure">${trained} <small>/ ${profile.days} training days</small></p><progress value="${Math.min(trained,profile.days)}" max="${profile.days}" aria-label="Training days in the last 7 days"></progress><p class="muted">${esc(weekNote)}</p></div>`:'';
   return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${energy}${planned}<p class="muted">${macroSummary}</p>${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>
-   <article class="summary-card" id="homeWorkoutSummary"><h2>Workouts</h2>${workoutWeek}<p class="workout-next">${esc(workoutText)}</p>${button(stored?.profile?'Log workout':'Set up workouts','data-home-workout','text-button')}</article>`;
+   <article class="summary-card" id="homeWorkoutSummary"><h2>Workouts</h2>${workoutWeek}<p class="workout-next muted">${esc(workoutText)}</p>${button(stored?.profile?'Log workout':'Set up workouts','data-home-workout','text-button')}</article>`;
  }
  function dashboard(){
   const dashboard=$('#dashboard');

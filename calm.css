@@ -445,3 +445,7 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 
 /* Meals > Week: the planned week's average, above the days. */
 .meal-week-summary{margin:-4px 0 12px;font-size:13px;color:var(--muted)}
+
+/* Home Workouts card: its line shares .workout-next with the Workouts page, which paints a
+   surface behind it; here it's plain card text like the other summaries. */
+#homeWorkoutSummary>.workout-next{background:none}

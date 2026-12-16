@@ -290,12 +290,18 @@ export function installHousehold(ctx){
  const mealSlot=meal=>mealSlots.includes(meal.mealSlot)?meal.mealSlot:'dinner';
  const slotLabel=meal=>mealSlot(meal).replace(/^./,letter=>letter.toUpperCase());
  const prepDayText=date=>{const day=friendlyDay(date,today());return ['Today','Tomorrow','Yesterday'].includes(day)?day.toLowerCase():'on '+day;};
+ // Where a cooked portion came from: "From Sunday’s dinner". Within a week the weekday is enough.
+ const sourceText=source=>{
+  const day=friendlyDay(source.due,today()),gap=Math.abs(parseDay(source.due)-parseDay(today()))/864e5;
+  const name=['Today','Tomorrow','Yesterday'].includes(day)?day.toLowerCase():gap<7?parseDay(source.due).toLocaleDateString(undefined,{weekday:'long'}):parseDay(source.due).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return `From ${name}’s ${mealSlot(source)}`;
+ };
  const bySlot=(a,b)=>mealSlots.indexOf(mealSlot(a))-mealSlots.indexOf(mealSlot(b));
  function mealActions(meal){
   const eaten=macroLogs().filter(entry=>entry.mealId===meal.id),count=eaten.reduce((total,entry)=>total+(Number(entry.servings)||1),0);
   const primary=meal.done?button(count?'Log another portion':'Log eaten',`data-eaten-meal="${meal.id}"`,'primary'):button('Start cooking',`data-start-meal="${meal.id}"`,'primary');
   const meals=homeItems('meals'),source=meal.leftoverSourceId?meals.find(item=>item.id===meal.leftoverSourceId):null;
-  const stage=meal.leftoverSourceId?(source&&!source.done?'From meal prep '+prepDayText(source.due):'Leftovers'):meal.done?'Cooked':cookingMeal===meal.id?'Cooking':'Planned';
+  const stage=meal.leftoverSourceId?(source&&!source.done?'From meal prep '+prepDayText(source.due):source?sourceText(source):'Leftovers'):meal.done?'Cooked':cookingMeal===meal.id?'Cooking':'Planned';
   const prepped=meal.leftoverSourceId?[]:prepPortions(meal,meals),preppedText=prepped.length?` · ${countText(reservedServings(meal,meals))} prepped for ${prepped.length} ${prepped.length===1?'meal':'meals'}`:'';
   const logged=count?` · Eaten: ${quantity(count)} ${count===1?'serving':'servings'} logged by you`:'';
   const warning=recipeFor(meal,allRecipes())?'':'<small class="error">Choose a replacement recipe.</small>';
