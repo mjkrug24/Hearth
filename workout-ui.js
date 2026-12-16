@@ -422,6 +422,9 @@ export function installWorkouts(ctx){
   if(!skipped){
    const timed=(getExercise(entry.exerciseId)?.measure||entry.measure)==='seconds';
    entry.sets[setIndex]=completedSet({...set,effort,completed:true},timed);
+   // The next sets of this exercise start at the weight you just used, unless you already set one.
+   const load=entry.sets[setIndex].load;
+   if(load>0)for(const next of entry.sets.slice(setIndex+1)){if(isCompletedWorkoutSet(next))continue;if(next.load==null||next.load==='')next.load=load;}
    restTimer.start();
   }else set.skipped=true;
   $('#workoutSessionError').textContent='';
@@ -448,13 +451,16 @@ export function installWorkouts(ctx){
   return '<option value="">—</option>'+options.map(effort=>`<option value="${effort}" ${recorded===effort?'selected':''}>${effort}/10 · ${effortLabel(effort)}</option>`).join('');
  }
 
- function renderSet(set,{name,timed,index,setIndex,prior,exactPrior}){
+ function renderSet(set,{name,timed,index,setIndex,prior,exactPrior,earlier}){
   const measure=timed?'Seconds':'Reps',number=setIndex+1;
-  const previousSet=prior?`${prior.reps} ${timed?'sec':'reps'}${prior.load?' at '+prior.load+' lb':''}${prior.effort?' · '+prior.effort+'/10 effort':''}`:'';
+  const describe=row=>`${row.reps} ${timed?'sec':'reps'}${row.load?' at '+row.load+' lb':''}${row.effort?' · '+row.effort+'/10 effort':''}`;
+  // With no history for this exercise, show the set you just did today instead.
+  const previousSet=prior?describe(prior):earlier?describe(earlier):'';
+  const previousLabel=prior?(exactPrior?'Previous set':'Last logged set'):`Set ${setIndex} today`;
   const priorId=`workout-previous-${index}-${setIndex}`;
   return `<div class="workout-set" data-workout-set="${setIndex}">
    <span class="workout-set-number">Set ${number}<small class="workout-set-state"></small></span>
-   <p id="${priorId}" class="workout-set-previous ${previousSet?setIndex===0?'workout-previous':'':'workout-set-previous-empty'}">${previousSet?`<span>${exactPrior?'Previous set':'Last logged set'}</span>${esc(previousSet)}`:'No previous set'}</p>
+   <p id="${priorId}" class="workout-set-previous ${previousSet?setIndex===0?'workout-previous':'':'workout-set-previous-empty'}">${previousSet?`<span>${previousLabel}</span>${esc(previousSet)}`:'No previous set'}</p>
    <label class="workout-reps-field"><span>${measure}</span><input class="workout-reps" type="number" min="1" max="${timed?3600:200}" step="1" inputmode="numeric" aria-label="${measure} for ${esc(name)} set ${number}" aria-describedby="${priorId}" value="${esc(set.reps??'')}"></label>
    <label class="workout-load-field"><span>Weight (lb)</span><input class="workout-load" type="number" min="0" max="10000" step="any" inputmode="decimal" aria-label="Weight in pounds for ${esc(name)} set ${number}" value="${esc(set.load??'')}"></label>
    <label class="workout-effort-field"><span>Effort</span><select class="workout-effort" aria-label="Effort for ${esc(name)} set ${number}">${effortOptions(set.effort)}</select></label>
@@ -469,7 +475,7 @@ export function installWorkouts(ctx){
    const pattern=patterns[exercise?.pattern||entry.pattern]||'Movement',id=exerciseKey(entry);
    const previous=data.sessions.filter(session=>session.id!==editingId&&session.date<=$('#workoutDate').value).flatMap(session=>session.entries).find(row=>exerciseKey(row)===id);
    const progression=entry.progressionReason?`<p class="workout-progression-note">${esc(entry.progressionReason)}</p>`:'';
-   const rows=entry.sets.map((set,setIndex)=>renderSet(set,{name,timed,index,setIndex,prior:previous?.sets[setIndex]||previous?.sets.at(-1),exactPrior:!!previous?.sets[setIndex]})).join('');
+   const rows=entry.sets.map((set,setIndex)=>renderSet(set,{name,timed,index,setIndex,prior:previous?.sets[setIndex]||previous?.sets.at(-1),exactPrior:!!previous?.sets[setIndex],earlier:setIndex>0&&isCompletedWorkoutSet(entry.sets[setIndex-1])?entry.sets[setIndex-1]:null})).join('');
    return `<section class="workout-entry" data-workout-entry="${index}">
     <div class="workout-entry-head"><div><small>${esc(pattern)}</small><strong>${esc(name)}</strong></div><button type="button" class="icon" data-remove-exercise="${index}" aria-label="Remove ${esc(name)}">×</button></div>
     ${progression}<div class="workout-set-list">${rows}</div>

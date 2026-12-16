@@ -108,3 +108,26 @@ test('Discarding a workout explicitly removes the unfinished draft without a his
  await expect(page.locator('#workoutResume')).toBeHidden();
  expect(await logs(page)).toEqual([]);
 });
+
+test('The next set starts at the weight you just used and shows it as today’s set',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>{
+  localStorage.setItem('hearth-guest','1');
+  if(localStorage.getItem('hearth-workouts-device'))return;
+  localStorage.setItem('hearth-workouts-device',JSON.stringify({profile:{equipment:['dumbbells']},sessions:[],templates:[{
+   id:'carry',name:'Carry',entries:[{exerciseId:'dumbbell-floor-press',sets:[{reps:10,load:''},{reps:10,load:''},{reps:8,load:30}]}]}]}));
+ });
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=workouts]').click();
+ await page.locator('#workoutLibraryTab').click();
+ await page.locator('[data-template-action=start]').click();
+ const dialog=page.locator('#workoutDialog');
+ await dialog.getByLabel('Weight in pounds for Dumbbell floor press set 1').fill('25');
+ await dialog.locator('[data-rate-set="7"]').click();
+ const set2=dialog.locator('[data-workout-set="1"]');
+ await expect(dialog.getByLabel('Weight in pounds for Dumbbell floor press set 2')).toHaveValue('25');
+ await expect(set2.locator('.workout-set-previous')).toHaveText('Set 1 today10 reps at 25 lb · 7/10 effort');
+ // A weight you planned or typed for a later set is kept.
+ await expect(dialog.getByLabel('Weight in pounds for Dumbbell floor press set 3')).toHaveValue('30');
+});
