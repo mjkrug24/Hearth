@@ -158,7 +158,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   if(focusPurchased&&!settled.length&&groceryName.checkVisibility())groceryName.focus({preventScroll:true});
   const pantry=homeItems('pantry'),query=$('#pantrySearch').value.trim().toLowerCase(),sort=$('#pantrySort').value;
   const filtered=pantry.filter(item=>String(item.name).toLowerCase().includes(query)).sort((a,b)=>(sort==='expires'?(Number(a.amount<=0)-Number(b.amount<=0))||(isDateKey(a.expires)?a.expires:'9999-12-31').localeCompare(isDateKey(b.expires)?b.expires:'9999-12-31'):0)||a.name.localeCompare(b.name));
-  const count=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+' pantry items':'';
+  const count=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+(pantry.length===1&&!query?' pantry item':' pantry items'):'';
   if($('#pantryCount').textContent!==count)$('#pantryCount').textContent=count;
   renderRegion($('#pantryList'),filtered.map(i=>renderRow(i,'pantry',i.nutrition?'Nutrition saved':'')).join('')||(query?'<p class="muted">No pantry items match.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>Pantry is empty.</p></div>'),$('#pantrySearch'));
   const soon=useSoon(pantry);$('#useSoon').classList.toggle('hidden',!soon.length);

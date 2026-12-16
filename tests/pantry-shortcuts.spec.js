@@ -79,3 +79,26 @@ test('Moving a meal a day later preserves cooking, shopping quantities and perso
  const moved=await inventory();for(const meal of meals)expect(moved.meals.find(row=>row.id===meal.id)).toMatchObject({...meal,due:'2026-09-16'});expect(moved.groceries).toEqual(groceries);expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')))).toEqual(logs);
  await page.click('#macroDayNext');const menu=page.locator('#todayMealList .meal-menu').filter({has:page.locator('[data-meal-menu="'+meals[1].id+'"]')});await menu.locator('summary').click();await menu.locator('[data-move-meal]').click();await expect.poll(async()=>(await inventory()).meals.find(row=>row.id===meals[1].id)?.due).toBe('2026-09-17');
 });
+
+test('Used up zeroes a pantry item, puts it on the shopping list once, and can be undone',async({page})=>{
+ const spinach={...item('Spinach','2026-09-16',1),unit:'bag'},rice=item('Rice','',2);
+ await setup(page,{pantry:[spinach,rice],groceries:[{id:'listed-rice',kind:'groceries',name:'rice',amount:1,unit:'each',done:false}]});
+ await go(page,'shopping');await page.click('#shoppingTab-pantry');
+ await expect(page.locator('#pantryCount, .pantry-count').first()).toContainText('2 pantry items');
+ const row=name=>page.locator('#pantryList .list-row',{hasText:name});
+ await row('Spinach').locator('summary').click();
+ await page.getByRole('button',{name:'Used up Spinach'}).click();
+ await expect(page.locator('#toast')).toHaveText('Spinach is used up and on your shopping list.');
+ await expect(row('Spinach').locator('small').first()).toHaveText('Used up');
+ await expect(row('Spinach').getByRole('button',{name:'Used up Spinach',includeHidden:true})).toHaveCount(0);
+ // Rice is already on the list, so it isn't added twice.
+ await row('Rice').locator('summary').click();
+ await page.getByRole('button',{name:'Used up Rice'}).click();
+ await expect(page.locator('#toast')).toHaveText("Rice is used up. It's already on your shopping list.");
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));
+ expect(saved.groceries.map(g=>[g.name,g.amount,g.unit,g.aisle])).toEqual([['rice',1,'each',undefined],['Spinach',1,'bag','Produce']]);
+ expect(saved.pantry.find(p=>p.name==='Spinach')).toMatchObject({amount:0,expires:''});
+ // Undo in Recent food changes reverses the latest one.
+ await page.click('#foodActivityHeading');await page.click('#foodActivityUndo');
+ await expect(row('Rice').locator('small').first()).toHaveText('2 each');
+});
