@@ -292,3 +292,6 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 @media(max-width:900px){
  #groceryForm:not(:focus-within):has([name=name]:placeholder-shown) .grocery-options{display:none}
 }
+
+/* Recipe cards: a larger photo on phones and tablets */
+@media(max-width:900px){.recipe-button .recipe-art{width:72px;height:72px}}
