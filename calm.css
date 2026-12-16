@@ -532,3 +532,5 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .preview-group{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 .preview-group>summary{display:list-item;padding:12px 0;cursor:pointer;color:var(--muted);font-weight:600}
 dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size:12px;color:var(--muted)}
+.cooking-step>.step-timer{display:block;margin:-6px 0 8px 40px;min-height:36px;font-size:14px}
+.cooking-dialog .cooking-timer.running{position:sticky;top:-20px;z-index:2;background:var(--card);box-shadow:0 6px 12px -10px rgb(0 0 0/.35)}

@@ -92,3 +92,15 @@ test('ingredientLine reads recipe amounts in plain English',async()=>{
  assert.equal(ingredientLine(400,'g','pasta'),'400 g pasta');
  assert.equal(ingredientLine(1/3,'cup','milk'),'0.33 cup milk');
 });
+
+test('cooking steps offer timers for the durations they mention, shorter end of a range first',async()=>{
+ const {stepTimers,durationText}=await import('../cooking-mode.js');
+ assert.deepEqual(stepTimers('Dice 2 potatoes, toss with oil, and roast 15 minutes.'),[15]);
+ assert.deepEqual(stepTimers('Simmer 10–12 min, then rest 5 minutes.'),[10,5]);
+ assert.deepEqual(stepTimers('Bake 1 hour 15 minutes.'),[75]);
+ assert.deepEqual(stepTimers('Roast 1.5 hrs'),[90]);
+ assert.deepEqual(stepTimers('Cook 3-4 minutes per side'),[3]);
+ assert.deepEqual(stepTimers('Stir every 5 minutes for 20 minutes, then 30 minutes more'),[5,20]);
+ for(const step of ['Add 2 cups broth','Divide into two servings.','Heat oven to 400°F / 200°C.','Cook 300 minutes'])assert.deepEqual(stepTimers(step),[],step);
+ assert.deepEqual([5,60,75,120].map(durationText),['5 min','1 hr','1 hr 15 min','2 hr']);
+});

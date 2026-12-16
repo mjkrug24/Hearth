@@ -129,3 +129,25 @@ test('Quick Add offers to switch a Shopping entry that reads like an event or ta
  await page.press('#quickText','Enter');
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).tasks?.map(task=>task.name))).toContain('Pay rent');
 });
+
+test('A cooking step that mentions a time starts that timer, which stays in view while it runs',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.install({time:new Date('2026-09-16T14:00:00Z')});
+ const recipe=recipes.find(item=>item.steps.some(step=>/roast 15 minutes/i.test(step)));
+ await page.addInitScript(recipe=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-home',JSON.stringify({meals:[{id:'meal',kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:recipe,servings:2,due:'2026-09-16',done:false}]}));},recipe);
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();
+ await page.locator('#todayMealList [data-start-meal]').click();
+ const step=page.locator('#cookingSteps .cooking-step').first();
+ await expect(step.getByRole('checkbox')).toHaveAccessibleName(/^Step 1 .*roast 15 minutes\.$/);
+ await step.getByRole('button',{name:'Start a 15 min timer for step 1'}).click();
+ await expect(page.locator('#timerMinutes')).toHaveValue('15');
+ await expect(page.locator('#timerDisplay')).toHaveText('15:00');
+ await expect(page.locator('#cookingSteps .step-timer')).toHaveCount(1);
+ await page.locator('#cookingSteps .cooking-step').last().scrollIntoViewIfNeeded();
+ await expect(page.locator('#timerDisplay')).toBeInViewport();
+ await page.locator('#stopTimer').click();
+ await page.locator('#cookingSteps .cooking-step').last().scrollIntoViewIfNeeded();
+ await expect(page.locator('#timerDisplay')).not.toBeInViewport();
+});
