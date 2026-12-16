@@ -435,7 +435,9 @@ function render(){
   $('#createBtn').disabled=state.connected&&!state.calendars.some(c=>['owner','writer'].includes(c.accessRole));decorateTimedEvents();renderSyncDetails();
 }
 function navigate(delta){if(state.view==='month'){state.date=new Date(state.date.getFullYear(),state.date.getMonth()+delta,1);}else state.date=addDays(state.date,delta*(state.view==='week'?7:1));state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();}
-function toggleAllDay(){for(const el of $$('.time-field'))el.classList.toggle('hidden',$('#allDay').checked);$('#eventTime').required=$('#eventEnd').required=!$('#allDay').checked;}
+// A new event explains all-day end dates only once All day is on.
+const allDayNote='All-day end dates include the selected last day.';
+function toggleAllDay(){for(const el of $$('.time-field'))el.classList.toggle('hidden',$('#allDay').checked);if(!state.editing)$('#eventInfo').textContent=$('#allDay').checked?allDayNote:'';$('#eventTime').required=$('#eventEnd').required=!$('#allDay').checked;}
 function openEvent(e=null,day=dateKey(state.date),time='10:00',preset={}){
  const writable=state.calendars.filter(c=>(!state.connected||c.id!=='local')&&['owner','writer'].includes(c.accessRole));
  if(state.mutating||state.loading&&(!preset.end||!writable.length))return toast('Wait for the current calendar operation to finish.');
@@ -448,9 +450,11 @@ function openEvent(e=null,day=dateKey(state.date),time='10:00',preset={}){
  $('#eventHeading').textContent=readOnly?'Event details':e?'Edit event':'New event';$('#eventTitle').value=e?.title||preset.title||'';$('#eventDate').value=e?.date||day;$('#eventTime').value=e?.time||time;$('#eventEnd').value=e?.end||preset.end||clock(end);$('#allDay').checked=e?.allDay||false;
  $('#eventEndDate').value=e?(e.allDay?dateKey(addDays(parseDay(e.endDate),-1)):e.endDate):preset.endDate||dateKey(end);
  $('#eventCalendar').innerHTML=(e?[c]:writable).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');$('#eventCalendar').value=c.id;
+ // With one calendar to choose from, a new event has nothing to pick; an edit still shows its calendar.
+ $('#eventCalendar').closest('label').classList.toggle('hidden',!e&&writable.length<2);
  $('#eventLocation').value=e?.location||'';$('#eventNotes').value=e?.notes||'';$('#eventReminder').value=e?.reminder||'default';$('#eventTimezone').textContent='Times shown in '+zone;
  $('#eventRepeat').value=e?.repeat||'none';$('#eventRepeatCount').value=e?.repeatCount||12;$('#eventConflicts').classList.add('hidden');
- $('#eventInfo').textContent=readOnly?'This event is read-only here. Open it in Google for more options.':e?.recurringEventId||e?.localParentId?'Changes apply to this occurrence only. Create a new series to use a different repeat pattern.':e?'The event stays on its original calendar.':'All-day end dates include the selected last day.';
+ $('#eventInfo').textContent=readOnly?'This event is read-only here. Open it in Google for more options.':e?.recurringEventId||e?.localParentId?'Changes apply to this occurrence only. Create a new series to use a different repeat pattern.':e?'The event stays on its original calendar.':$('#allDay').checked?allDayNote:'';
  for(const input of $$('#eventForm input, #eventForm textarea, #eventForm select'))input.disabled=readOnly;
  $('#eventCalendar').disabled=!!e||readOnly;$('#eventRepeat').disabled=$('#eventRepeatCount').disabled=!!e||readOnly;$('#deleteBtn').classList.toggle('hidden',!e||readOnly);$('#eventAsTask').classList.toggle('hidden',!!e);$('#duplicateEvent').classList.toggle('hidden',!e||!writable.length);$('#saveEventBtn').classList.toggle('hidden',readOnly);
  $('#googleEventLink').classList.toggle('hidden',!e?.htmlLink);$('#googleEventLink').href=e?.htmlLink?.startsWith('https://')?e.htmlLink:'#';

@@ -562,3 +562,29 @@ test('The calendar week title matches the meal week format',async({page})=>{
  await page.selectOption('#viewSelect','week');
  await expect(page.locator('#periodTitle')).toHaveText(/^Sep 13\s–\s19$/);
 });
+
+test('A new event shows the calendar picker and all-day note only when they apply',async({page})=>{
+ await setup(page,false);
+ await page.click('#createBtn');
+ const picker=page.locator('#eventCalendar'),info=page.locator('#eventInfo');
+ // On this device is the only calendar, so there is nothing to pick.
+ await expect(picker).toBeHidden();
+ await expect(info).toBeHidden();
+ await page.locator('#allDay').check();
+ await expect(info).toHaveText('All-day end dates include the selected last day.');
+ await page.locator('#allDay').uncheck();
+ await expect(info).toBeHidden();
+ await page.fill('#eventTitle','Dentist');await page.click('#saveEventBtn');
+ await expect(page.locator('#eventDialog')).toBeHidden();
+ // Editing shows the calendar the event is on.
+ await page.locator('.event,.chip,[data-event]',{hasText:'Dentist'}).first().click();
+ await expect(page.locator('#eventHeading')).toHaveText('Edit event');
+ await expect(picker).toBeVisible();
+ await expect(info).toHaveText('The event stays on its original calendar.');
+});
+
+test('With Google connected, a new event can choose between calendars',async({page})=>{
+ await setup(page);
+ await page.click('#createBtn');
+ await expect(page.locator('#eventCalendar')).toBeVisible();
+});
