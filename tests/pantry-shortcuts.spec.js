@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
-import {openApp} from './navigation.js';
+import {openApp,openList} from './navigation.js';
 
 const day='2026-09-15';
 const item=(name,expires='',amount=1)=>({id:crypto.randomUUID(),kind:'pantry',name,expires,amount,unit:'each'});
@@ -101,4 +101,21 @@ test('Used up zeroes a pantry item, puts it on the shopping list once, and can b
  // Undo in Recent food changes reverses the latest one.
  await page.click('#foodActivityHeading');await page.click('#foodActivityUndo');
  await expect(row('Rice').locator('small').first()).toHaveText('2 each');
+});
+
+test('Find meals to use these lists recipes that say which expiring item they use',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.install({time:new Date('2026-09-15T14:00:00Z')});
+ await page.addInitScript(()=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-home',JSON.stringify({pantry:[
+  {id:'s',kind:'pantry',name:'Spinach',amount:1,unit:'bag',expires:'2026-09-16',done:false},
+  {id:'m',kind:'pantry',name:'Milk',amount:1,unit:'cup',expires:'2026-09-14',done:false}]}));});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await openList(page,'shopping');await page.click('#shoppingTab-pantry');
+ await page.getByRole('button',{name:'Find meals to use these'}).click();
+ await expect(page.locator('#recipeUseSoon')).toBeChecked();
+ const cards=page.locator('#recipeList .recipe-button');
+ await expect(cards.first()).toBeVisible();
+ for(const text of await cards.allInnerTexts())expect(text).toMatch(/Use soon: (Spinach \(tomorrow\)|Milk \(date passed\))/);
+ await expect(page.locator('#recipeList .recipe-button',{hasText:'Tomato & spinach pasta'}).locator('.recipe-soon')).toHaveText('Use soon: Spinach (tomorrow)');
 });
