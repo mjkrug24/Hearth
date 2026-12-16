@@ -315,3 +315,8 @@
 .workout-wake .wake-control{flex-direction:row;justify-content:flex-start;gap:10px;min-height:36px;font-size:13px}
 .workout-wake p{margin:0;font-size:12px}
 .workout-wake p:empty{display:none}
+
+/* Movements to avoid fold into one line until needed. */
+.workout-limits>summary{cursor:pointer;font-size:13px;font-weight:700;padding:4px 0}
+.workout-limits[open]>summary{margin-bottom:8px}
+.workout-profile-card .workout-limits fieldset{border:1px solid var(--line);border-radius:12px;padding:8px 12px}

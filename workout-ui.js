@@ -80,11 +80,16 @@ export function installWorkouts(ctx){
   $('#workoutFocus').value=profile.focus;$('#workoutDays').value=String(profile.days);$('#workoutMinutes').value=String(profile.minutes);$('#workoutNotes').value=profile.notes;
   $('#workoutEquipment').innerHTML='<legend>Equipment you can use</legend>'+EQUIPMENT.map(item=>`<label class="check"><input type="checkbox" value="${item.id}" ${profile.equipment.includes(item.id)?'checked':''} ${item.id==='bodyweight'?'disabled':''}>${item.label}</label>`).join('');
   $('#workoutAvailableDays').innerHTML='<legend>Days you can train</legend>'+weekdays.map(item=>`<label class="check"><input type="checkbox" value="${item.id}" ${profile.availableDays.includes(item.id)?'checked':''}>${item.label}</label>`).join('');
-  $('#workoutLimitations').innerHTML='<legend>Movements to avoid</legend>'+LIMITATIONS.map(item=>`<label class="check"><input type="checkbox" value="${item.id}" ${profile.limitations.includes(item.id)?'checked':''}>${item.label}</label>`).join('');
+  $('#workoutLimitations').innerHTML='<legend class="sr-only">Movements to avoid</legend>'+LIMITATIONS.map(item=>`<label class="check"><input type="checkbox" value="${item.id}" ${profile.limitations.includes(item.id)?'checked':''}>${item.label}</label>`).join('');
   showInferred(profile.notes,profile.limitations);
+  // The 12 movement filters stay folded away unless some are chosen or a note needs them.
+  $('#workoutLimitsMore').open=profile.limitations.length>0||unmappedNote(profile.notes);
+  showLimitsCount();
  }
+ const unmappedNote=notes=>!!String(notes).trim()&&!inferredLimitations(notes).length;
+ function showLimitsCount(){const count=document.querySelectorAll('#workoutLimitations input:checked').length;$('#workoutLimitsCount').textContent=count?`· ${count} chosen`:'(optional)';}
 
- function showInferred(notes){const inferred=inferredLimitations(notes),names=inferred.map(id=>LIMITATIONS.find(x=>x.id===id)?.label.toLowerCase());$('#workoutInferred').textContent=names.length?'Notes also exclude: '+names.join(', ')+'.':String(notes).trim()?'This note does not map to a movement exclusion. Choose areas or movements to avoid before using the plan.':'';}
+ function showInferred(notes){const inferred=inferredLimitations(notes),names=inferred.map(id=>LIMITATIONS.find(x=>x.id===id)?.label.toLowerCase());$('#workoutInferred').textContent=names.length?'Notes also exclude: '+names.join(', ')+'.':String(notes).trim()?'This note does not map to a movement exclusion. Choose areas or movements to avoid below before using the plan.':'';if(unmappedNote(notes))$('#workoutLimitsMore').open=true;}
 
  function exerciseOptions(entry,profile,index=null,planKey=''){
   const exercise=getExercise(entry.exerciseId),id=exerciseKey(entry),name=esc(exerciseName(entry)),pattern=exercise?.pattern||entry.pattern;
@@ -535,7 +540,7 @@ export function installWorkouts(ctx){
  };
  const markProfileDirty=()=>{if(!profileDirty)profileBefore=current().profile;profileDirty=true;$('#workoutProfileStatus').textContent='Unsaved setup changes';};
  $('#workoutProfileForm').addEventListener('input',markProfileDirty);
- $('#workoutProfileForm').addEventListener('change',markProfileDirty);
+ $('#workoutProfileForm').addEventListener('change',event=>{markProfileDirty();if(event.target.closest('#workoutLimitations'))showLimitsCount();});
  $('#workoutNotes').addEventListener('input',()=>showInferred($('#workoutNotes').value,[...$('#workoutLimitations').querySelectorAll('input:checked')].map(input=>input.value)));
  $('#workoutLimitations').addEventListener('change',()=>showInferred($('#workoutNotes').value,[...$('#workoutLimitations').querySelectorAll('input:checked')].map(input=>input.value)));
  $('#workoutLogToday').onclick=()=>openSession(dayKey(new Date()));

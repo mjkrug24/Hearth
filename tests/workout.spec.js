@@ -126,3 +126,24 @@ test('workout sections keep setup drafts, support keyboard navigation, and focus
  await page.keyboard.press('Escape');await expect(page.locator('.workout-next [data-workout-start]')).toBeFocused();
  for(const size of [{width:390,height:844},{width:768,height:1024},{width:1440,height:1000}]){await page.setViewportSize(size);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect(page.locator('.workout-next [data-workout-start]')).toBeVisible();}
 });
+
+test('Movements to avoid stay folded until chosen or needed by a note',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',route=>route.fulfill({json:{connected:false,configured:false}}));
+ await page.goto('/');
+ await page.locator('.app-tabs [data-app=workouts]').click();
+ const more=page.locator('#workoutLimitsMore'),summary=more.locator('summary');
+ await expect(more).not.toHaveAttribute('open','');
+ await expect(summary).toHaveText('Movements to avoid (optional)');
+ // A note Hearth can't map to a movement opens the filters so you can pick one.
+ await page.locator('#workoutNotes').fill('Recovering from surgery');
+ await expect(more).toHaveAttribute('open','');
+ await more.getByLabel('Knee loading').check();
+ await expect(summary).toHaveText('Movements to avoid · 1 chosen');
+ await page.getByRole('button',{name:'Save setup'}).click();
+ await page.reload();
+ await page.locator('.app-tabs [data-app=workouts]').click();
+ await page.locator('#workoutEditSetup').click();
+ await expect(more).toHaveAttribute('open','');
+ await expect(more.getByLabel('Knee loading')).toBeChecked();
+});

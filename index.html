@@ -50,9 +50,9 @@
           <div class="workout-profile-grid"><label>Strength days per week<select id="workoutDays"><option value="2">2 days</option><option value="3">3 days</option><option value="4">4 days</option></select></label><label>Time per workout<select id="workoutMinutes"><option value="20">20 minutes</option><option value="35">35 minutes</option><option value="50">50 minutes</option></select></label></div>
           <fieldset id="workoutEquipment"><legend>Equipment you can use</legend></fieldset>
           <fieldset id="workoutAvailableDays"><legend>Days you can train</legend></fieldset>
-          <fieldset id="workoutLimitations"><legend>Movements to avoid</legend></fieldset>
           <label class="workout-notes-label">Injuries or other limitations<textarea id="workoutNotes" rows="3" maxlength="500" placeholder="For example: sore knee, no overhead work, or an activity restriction from my clinician"></textarea></label>
           <p id="workoutInferred" class="muted" aria-live="polite"></p><p class="muted">Hearth recognizes common limitations in notes. Review the exercises it suggests.</p>
+          <details id="workoutLimitsMore" class="workout-limits"><summary>Movements to avoid <span class="muted" id="workoutLimitsCount">(optional)</span></summary><fieldset id="workoutLimitations"><legend class="sr-only">Movements to avoid</legend></fieldset></details>
           <button type="submit" class="primary">Save setup</button><p id="workoutProfileStatus" class="muted" role="status"></p>
         </form>
       </article>
