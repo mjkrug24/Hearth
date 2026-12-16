@@ -28,7 +28,7 @@ test('the service worker caches every shell asset under a content-based version'
  const source=serviceWorkerSource(root);
  const assets=JSON.parse(source.match(/^const ASSETS=(.*);$/m)[1]);
  assert.deepEqual(assets,['/',...shellAssets(root).map(file=>'/'+file)]);
- assert.ok(assets.includes('/workout-board.js')&&assets.includes('/images/hearth-emblem.jpg'));
+ assert.ok(assets.includes('/workout-board.js')&&assets.includes('/images/recipes/vegetable-omelet.jpg'));
  assert.ok(!assets.includes('/sw.js'));
  assert.match(source,/^const CACHE='hearth-shell-[0-9a-f]{12}';$/m);
  assert.equal(serviceWorkerSource(root),source);
