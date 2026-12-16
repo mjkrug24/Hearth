@@ -45,7 +45,7 @@ test('Shopping reductions flag only tracked surplus and respect other plans, pur
  assert.deepEqual(shoppingReductions([],[],[],groceries),[{item:mixed,amount:4}]);
  assert.deepEqual(shoppingReductions(meals,[],[],[manual,bought,other]),[]);
 });
-test('Cooking takes earliest-expiring stock first, reports shortages and never goes negative',()=>{const late=stock('tomato',3,'each',{expires:'2026-10-01'}),early=stock('tomato',1,'each',{expires:'2026-09-16'});const result=cookingPreview({recipeSnapshot:recipe,servings:2},[],[late,early],'2026-09-16');assert.equal(result.rows[0].id,early.id);assert.equal(result.rows[0].amount,1);assert.equal(result.rows[1].amount,2);const shortage=cookingPreview({recipeSnapshot:recipe,servings:4},[],[early,stock('tomato',50,'g')],'2026-09-16');assert.match(shortage.warnings.join(' '),/5 each/);assert.match(shortage.warnings.join(' '),/other units/);});
+test('Cooking takes earliest-expiring stock first, reports shortages and never goes negative',()=>{const late=stock('tomato',3,'each',{expires:'2026-10-01'}),early=stock('tomato',1,'each',{expires:'2026-09-16'});const result=cookingPreview({recipeSnapshot:recipe,servings:2},[],[late,early],'2026-09-16');assert.equal(result.rows[0].id,early.id);assert.equal(result.rows[0].amount,1);assert.equal(result.rows[1].amount,2);const shortage=cookingPreview({recipeSnapshot:recipe,servings:4},[],[early,stock('tomato',50,'g')],'2026-09-16');assert.match(shortage.warnings.join(' '),/5 tomatoes not in the pantry\./);assert.match(shortage.warnings.join(' '),/Pantry tomato in other units needs checking by hand\./);});
 
 test('Shopping and cooking use compatible quantities in the original pantry units',()=>{
  const date='2026-09-16',chicken=stock('Chicken',500,'g',{expires:date});
@@ -56,7 +56,7 @@ test('Shopping and cooking use compatible quantities in the original pantry unit
  assert.deepEqual(cooking.warnings,[]);
  const expired=cookingPreview(meal,[],[chicken],'2026-09-17');
  assert.deepEqual(expired.rows,[]);
- assert.match(expired.warnings.join(' '),/dates that have passed/);
+ assert.match(expired.warnings.join(' '),/past its date was skipped/);
  assert.equal(plannedShoppingChanges([meal],[],[chicken],[],'2026-09-17')[0].item.amount,1);
 });
 

@@ -212,12 +212,12 @@ export function cookingPreview(meal,recipes,pantry,date=localDay()){
   if(!Number.isFinite(required)||required<=0)continue;
   const remaining=remainingAfterStock(lots,required,date);
   const shortage=quantity(inUnit(remaining,portion.unit));
-  if(shortage>0)warnings.add(`${portion.name}: ${shortage} ${portion.unit} not available in pantry.`);
+  if(shortage>0)warnings.add(`${ingredientLine(shortage,portion.unit,portion.name)} not in the pantry.`);
   if(lots.some(({item,remaining})=>remaining>0&&!pantryAvailableOn(item,date))){
-   warnings.add(`${portion.name}: pantry dates that have passed were skipped.`);
+   warnings.add(`Pantry ${portion.name} past its date was skipped.`);
   }
   if(pantry.some(item=>normalizedFood(item.name)===normalizedFood(portion.name)&&ingredientKey(item)!==key)){
-   warnings.add(`${portion.name}: other units need manual review.`);
+   warnings.add(`Pantry ${portion.name} in other units needs checking by hand.`);
   }
  }
  const rows=[...stock.values()].flat().sort((a,b)=>byExpiry(a.item,b.item)).flatMap(({item,remaining})=>{

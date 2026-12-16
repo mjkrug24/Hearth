@@ -587,7 +587,7 @@ export function installHousehold(ctx){
   }catch(error){if(preview===draft&&dialog.open)$('#previewError').textContent=error.message;}
   finally{if(preview===draft)confirm.disabled=false;}
  };
- function cook(meal,startedRecipe=null){
+ async function cook(meal,startedRecipe=null){
   if(!meal)return;
   const current=homeItems('meals').find(row=>row.id===meal.id);
   if(current?.done)return toast('This meal is already marked cooked.');
@@ -598,6 +598,15 @@ export function installHousehold(ctx){
   try{
    const {rows,warnings}=cookingPreview(current,allRecipes(),homeItems('pantry'));
    const cooked={...current,done:true};
+   // With nothing in the pantry to deduct there is nothing to review: mark it cooked and go on to logging.
+   if(!rows.length){
+    const title='Made '+current.name;let result;
+    try{result=await saveFoodChange(title,[{item:cooked}],{notes:warnings});}catch(error){toast(error.message);return;}
+    if(!result)return;
+    toast(`${title}. Nothing in the pantry to deduct. ${result.pending?'Waiting to sync.':result.activitySaved?'See Recent food changes.':'Saved.'}`);
+    logMealEaten(cooked);
+    return;
+   }
    showPreview('Made '+current.name,`Review pantry amounts for ${current.servings} servings. Stock with the earliest expiration comes first.`,
     rows.map(row=>({...row,note:'Available '+row.maximum+' '+row.unit})),
     adjusted=>[...adjusted.filter(row=>row.amount>0).map(row=>({item:{...homeItems('pantry').find(item=>item.id===row.id),amount:quantity(row.maximum-row.amount)}})),{item:cooked}],
