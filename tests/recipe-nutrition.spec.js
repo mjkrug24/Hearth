@@ -56,7 +56,7 @@ test('On a phone, each recipe ingredient takes two lines with remove in the corn
  expect(geometry.remove.left).toBeGreaterThan(geometry.unit.right);
  expect(geometry.remove.right).toBeLessThanOrEqual(geometry.row.right+1);
  expect(geometry.remove.width).toBeGreaterThanOrEqual(44);
- expect(geometry.name.width).toBeGreaterThan(150);
+ expect(geometry.remove.bottom).toBeLessThanOrEqual(geometry.name.top+1);
  await expect(page.locator('#customRecipeCalories')).toHaveAttribute('placeholder','Auto');
  await rows.first().getByRole('button',{name:'Remove ingredient'}).click();
  await expect(rows).toHaveCount(1);
