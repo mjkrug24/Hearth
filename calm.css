@@ -314,3 +314,29 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 #updateBar{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:12px;max-width:95%;width:max-content;padding:10px 12px 10px 18px;border-radius:12px;background:var(--text);color:var(--bg);box-shadow:var(--shadow);font-size:14px}
 #updateBar .text-button{color:var(--bg);opacity:.8}
 #updateBar:not(.hidden){animation:hearth-fade var(--motion-base) var(--ease-out) backwards}
+
+/* Food log: last 7 days of calories. One series in a validated green (light #2e7d4f, dark #57b37c);
+   text stays in text colours, the target is a dashed reference line with its name and number. */
+:root{--chart-series:#2e7d4f}
+:root[data-theme=dark]{--chart-series:#57b37c}
+.week-chart{margin:18px 0 6px}
+.week-chart figcaption{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.week-chart figcaption strong{font-size:15px}
+.week-chart figcaption span{font-size:12px;color:var(--muted)}
+.week-chart-plot{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:120px;margin-top:22px;border-bottom:1px solid var(--line)}
+.week-chart-col{position:relative;display:flex;align-items:flex-end;justify-content:center;height:100%;border-radius:8px;outline-offset:2px;cursor:default}
+.week-chart-col:hover,.week-chart-col:focus-visible{background:var(--soft)}
+.week-chart-bar{display:block;width:min(24px,60%);border-radius:4px 4px 0 0;background:var(--chart-series)}
+.week-chart-value{position:absolute;left:0;right:0;margin-bottom:4px;text-align:center;font-size:12px;font-weight:650;color:var(--text);pointer-events:none}
+.week-chart-target{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted);pointer-events:none;z-index:1}
+.week-chart-target span{position:absolute;left:0;bottom:3px;padding:0 4px;font-size:11px;color:var(--muted);background:var(--card);border-radius:4px}
+.week-chart-axis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:6px;text-align:center;font-size:12px;color:var(--muted)}
+.week-chart-axis .is-selected{color:var(--text);font-weight:650}
+.week-chart-tip{position:absolute;top:-8px;transform:translateY(-100%);z-index:2;display:grid;gap:2px;padding:8px 10px;border-radius:10px;background:var(--text);color:var(--bg);font-size:12px;white-space:nowrap;pointer-events:none;box-shadow:var(--card-shadow)}
+.week-chart-tip strong{font-size:14px}
+.week-chart-tip[hidden]{display:none}
+.week-chart-table{margin-top:10px;font-size:13px}
+.week-chart-table summary{color:var(--muted);font-size:12px}
+.week-chart-table table{width:100%;margin-top:8px;border-collapse:collapse}
+.week-chart-table :is(th,td){padding:4px 6px;text-align:right;border-bottom:1px solid var(--line)}
+.week-chart-table :is(th:first-child){text-align:left}

@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chartMax,recentDays,weekChartHTML} from '../macro-history.js';
+
+test('recent days total calories and protein per day, oldest first',()=>{
+ const logs=[
+  {date:'2026-09-15',macros:{protein:30,carbs:40,fat:10,calories:400}},
+  {date:'2026-09-15',macros:{protein:20,carbs:0,fat:0}},
+  {date:'2026-09-10',macros:{protein:10,carbs:10,fat:10,calories:200}},
+  {date:'2026-09-08',macros:{protein:99,carbs:0,fat:0,calories:999}}
+ ];
+ const days=recentDays(logs,'2026-09-15');
+ assert.deepEqual(days.map(day=>day.date),['2026-09-09','2026-09-10','2026-09-11','2026-09-12','2026-09-13','2026-09-14','2026-09-15']);
+ assert.deepEqual(days.map(day=>day.calories),[0,200,0,0,0,0,480]);
+ assert.equal(days[6].protein,50);
+});
+
+test('the scale leaves headroom above the tallest column or the target',()=>{
+ assert.equal(chartMax([1640,900],1905),2500);
+ assert.equal(chartMax([2600],1905),3000);
+ assert.equal(chartMax([0,0]),0);
+});
+
+test('the chart is empty without logged food, and labels only the selected day',()=>{
+ const empty=recentDays([], '2026-09-15');
+ assert.equal(weekChartHTML(empty,{selected:'2026-09-15',target:1905}),'');
+ const days=recentDays([{date:'2026-09-14',macros:{protein:40,carbs:0,fat:0,calories:1640}},{date:'2026-09-15',macros:{protein:10,carbs:0,fat:0,calories:500}}],'2026-09-15');
+ const html=weekChartHTML(days,{selected:'2026-09-15',target:1905});
+ assert.equal((html.match(/class="week-chart-value"/g)||[]).length,1);
+ assert.match(html,/Target 1,905/);
+ assert.match(html,/<td>1,640<\/td><td>40<\/td>/);
+ assert.doesNotMatch(weekChartHTML(days,{selected:'2026-09-15'}),/week-chart-target/);
+});
