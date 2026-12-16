@@ -26,6 +26,17 @@ export function parseGrocery(text){
  return {name,amount:1,unit:'each'};
 }
 
+// What a Shopping entry looks like it really is: a time makes it an event, a day or a clear chore verb a task.
+// Only offered as a suggestion; Quick Add never switches on its own.
+const taskVerbs=/^(call|email|e-mail|text|pay|book|schedule|clean|fix|return|renew|cancel|mow|vacuum|mail|reply|submit|register|sign up|change|replace|repair|wash)\b/i;
+export function suggestQuickType(text){
+ const words=String(text||'').trim();
+ if(!words)return '';
+ if(/\b\d{1,2}(?::\d{2})?\s*(am|pm)\b|\bat\s+\d{1,2}(?::\d{2})?\b|\bnoon\b/i.test(words))return 'event';
+ if(/\b(today|tomorrow|tonight|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.test(words)||taskVerbs.test(words))return 'tasks';
+ return '';
+}
+
 export function parseQuickAdd(text,type,now=new Date()){
  let name=text.trim(),due='',time='';
  if(type==='groceries')return parseGrocery(name);
@@ -48,6 +59,7 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
    <label>Add or find<select id="quickType"><option value="groceries">Shopping</option><option value="tasks">Tasks</option><option value="event">Calendar</option><option value="recipe">Recipe</option><option value="food">Recent food</option><option value="workout">Saved workout</option></select></label>
    <label>What do you need?<input id="quickText" maxlength="500" placeholder="Milk, 2 cartons" list="quickRecent" required></label>
    <datalist id="quickRecent"></datalist>
+   <p id="quickSuggest" class="quick-suggest hidden"><button type="button" class="text-button" id="quickSwitch"></button></p>
    <button type="submit" class="primary" id="quickAddNow">Add</button>
    <button type="button" class="button" id="quickReview">Review details</button>
    <button type="button" class="text-button" id="quickPaste">Paste list</button>
@@ -125,6 +137,9 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
   // Shopping and Tasks save straight from the text; Calendar always reviews its date and time.
   $('#quickAddNow').classList.toggle('hidden',!direct(type.value));
   paste.classList.toggle('hidden',type.value!=='groceries');
+  const suggestion=type.value==='groceries'?suggestQuickType(text.value):'';
+  $('#quickSuggest').classList.toggle('hidden',!suggestion);
+  $('#quickSwitch').dataset.type=suggestion;$('#quickSwitch').textContent=suggestion==='event'?'Add to Calendar instead':suggestion?'Add as a task instead':'';
   renderResults();
  }
 
@@ -241,6 +256,7 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
  });
  text.oninput=resetView;
  type.onchange=()=>{$('#quickAdded').textContent='';resetView();};
+ $('#quickSwitch').onclick=()=>{type.value=$('#quickSwitch').dataset.type;type.onchange();text.focus();};
  resultList.onclick=event=>{
   const button=event.target.closest('[data-quick-result]');
   if(!button||!scopeIsCurrent())return;

@@ -105,3 +105,27 @@ test('Quick Add understands amounts written naturally and event times without "a
  await expect(page.locator('#quickDue')).toHaveValue('2026-09-18');
  await expect(page.locator('#quickTime')).toHaveValue('15:00');
 });
+
+test('Quick Add offers to switch a Shopping entry that reads like an event or task',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await setup(page);
+ await page.click('#quickAddBtn');
+ const offer=page.locator('#quickSwitch');
+ await page.fill('#quickText','2 cartons of milk');
+ await expect(offer).toBeHidden();
+ await page.fill('#quickText','Dentist Friday 3pm');
+ await expect(offer).toHaveText('Add to Calendar instead');
+ await offer.click();
+ await expect(page.locator('#quickType')).toHaveValue('event');
+ await expect(page.locator('#quickText')).toHaveValue('Dentist Friday 3pm');
+ await expect(page.locator('#quickText')).toBeFocused();
+ await expect(offer).toBeHidden();
+ await page.click('#quickReview');
+ await expect(page.locator('#quickTime')).toHaveValue('15:00');
+ await page.keyboard.press('Escape');
+ await page.click('#quickAddBtn');
+ await page.fill('#quickText','Pay rent');
+ await expect(offer).toHaveText('Add as a task instead');
+ await offer.click();
+ await page.press('#quickText','Enter');
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).tasks?.map(task=>task.name))).toContain('Pay rent');
+});

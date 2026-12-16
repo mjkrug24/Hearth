@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HouseholdStore} from '../household-store.js';
-import {parseQuickAdd} from '../quick-add.js';
+import {parseQuickAdd,suggestQuickType} from '../quick-add.js';
 const storage=()=>{const map=new Map();return {getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};};
 const client=(id='a')=>({getUrl:()=> 'https://test.example',user:()=>({id}),snapshot:async()=>({household:{id:'home'},items:[],events:[],settings:{}}),saveSettings:async()=>{}});
 test('Lost response reuses its operation ID across reload and commits once',async()=>{const memory=storage(),pb=client(),receipts=new Map();let calls=0;pb.apply=async op=>{calls++;if(!receipts.has(op.operationId))receipts.set(op.operationId,{items:op.changes.map(c=>({...c.item,updated_at:'v1'})),removed:[]});if(calls===1)throw Error('Connection dropped');return receipts.get(op.operationId);};const first=new HouseholdStore(pb,memory);await first.refresh();const op=first.enqueue('items',[{item:{id:'rice',name:'Rice',amount:3}}],'Add rice');await first.flush();assert.equal(first.data.queue[0].operationId,op.operationId);const reload=new HouseholdStore(pb,memory);await reload.flush();assert.equal(receipts.size,1);assert.equal(reload.data.queue.length,0);assert.equal(reload.view('items').length,1);});
@@ -197,4 +197,10 @@ test('Quick Add events take a time with am/pm even without "at", and noon',()=>{
  assert.deepEqual(e('Lunch with Sam noon tomorrow'),{name:'Lunch with Sam',due:'2026-09-17',time:'12:00'});
  assert.deepEqual(e('Room 101 meeting tomorrow'),{name:'Room 101 meeting',due:'2026-09-17',time:''});
  assert.equal(e('Dinner at 7').time,'07:00');
+});
+
+test('Quick Add suggests Calendar for a time and Tasks for a day or chore verb, and nothing for groceries',()=>{
+ for(const text of ['Dentist Friday 3pm','Standup at 9','Lunch with Sam noon','call mom tomorrow at 5pm'])assert.equal(suggestQuickType(text),'event',text);
+ for(const text of ['Recycling tomorrow','Pay rent','book flights','Return library books','text Sam'])assert.equal(suggestQuickType(text),'tasks',text);
+ for(const text of ['2 cartons of milk','chicken thighs 2 lb','sparkling water','bananas','7up',''])assert.equal(suggestQuickType(text),'',text);
 });
