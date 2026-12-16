@@ -8,17 +8,36 @@ export function createMonthView({state,$,events,chip,taskChips,tasks,esc,renderM
  let monthWin=null,monthFocus='',monthScrollPending=false,monthSyncTimer=0;
  function monthWindowDates(){const first=monthWin.start,last=new Date(first.getFullYear(),first.getMonth()+monthWin.months,0),dates=[];for(let d=addDays(first,-first.getDay()),end=dateKey(addDays(last,6-last.getDay()));dateKey(d)<=end;d=addDays(d,1))dates.push(d);return dates;}
  function monthWindowRange(){if(!monthWin)return null;const dates=monthWindowDates();return {from:dateKey(dates[0]),to:dateKey(dates[dates.length-1])};}
+ // All-day and multi-day events first, then by start time.
+ const dayOrder=(a,b)=>Number(!!b.allDay)-Number(!!a.allDay)||String(a.time||'').localeCompare(String(b.time||''));
+ // A day with more than its cell holds shows what fits and "+N more", which opens that day.
+ // Reads are batched before writes so a long month lays out once, then only full days are adjusted.
+ function fitCells(grid){
+  for(const more of grid.querySelectorAll('.more-events'))more.remove();
+  for(const item of grid.querySelectorAll('.chip-overflow'))item.classList.remove('chip-overflow');
+  const items=cell=>[...cell.querySelectorAll(':scope>.event-chip,:scope>.cal-task')];
+  const full=[...grid.querySelectorAll('.day-cell')].filter(cell=>cell.childElementCount>2&&cell.scrollHeight>cell.clientHeight+1);
+  for(const cell of full){
+   const list=items(cell),more=document.createElement('button');
+   more.type='button';more.className='more-events';more.dataset.dayView=cell.dataset.newDay;more.textContent='+1 more';cell.append(more);
+   let hidden=0;
+   for(let i=list.length-1;i>0&&cell.scrollHeight>cell.clientHeight+1;i--){list[i].classList.add('chip-overflow');hidden++;more.textContent='+'+hidden+' more';}
+   if(!hidden){more.remove();continue;}
+   more.setAttribute('aria-label',`Show all ${list.length} items on ${parseDay(cell.dataset.newDay).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}`);
+  }
+ }
  function renderMonth(){
   const focus=addMonths(state.date,0);
   if(!monthWin||monthKey(focus)!==monthFocus){monthWin={start:addMonths(focus,-MONTH_STEP),months:MONTH_STEP*2+1};monthFocus=monthKey(focus);monthScrollPending=true;}
   const dates=monthWindowDates(),today=dateKey(new Date()),byDay=eventsByDay(events(),dateKey(dates[0]),dateKey(dates.at(-1)));
   const due=new Map();for(const t of tasks())if(t.due)(due.get(t.due)||due.set(t.due,[]).get(t.due)).push(t);
-  return `<div class="month month-infinite"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(s=>`<span>${s}</span>`).join('')}</div><div class="month-grid" data-start="${dateKey(dates[0])}">${dates.map(d=>{const key=dateKey(d),month=key.slice(0,7),first=d.getDate()===1;return `<div class="day-cell ${key===today?'today':''} ${first?'month-start':''}" data-new-day="${key}" data-month="${month}"><button class="day-num ${month!==monthFocus?'dim':''}" data-new-day="${key}" aria-label="${esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}))}, create event">${first?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</button>${(byDay.get(key)||[]).map(e=>chip(e,key)).join('')}${due.has(key)?taskChips(key,due.get(key)):''}</div>`;}).join('')}</div></div>`;}
+  return `<div class="month month-infinite"><div class="weekdays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(s=>`<span>${s}</span>`).join('')}</div><div class="month-grid" data-start="${dateKey(dates[0])}">${dates.map(d=>{const key=dateKey(d),month=key.slice(0,7),first=d.getDate()===1;return `<div class="day-cell ${key===today?'today':''} ${first?'month-start':''}" data-new-day="${key}" data-month="${month}"><button class="day-num ${month!==monthFocus?'dim':''}" data-new-day="${key}" aria-label="${esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}))}, create event">${first?esc(d.toLocaleDateString(undefined,{month:'short'}))+' ':''}${d.getDate()}</button>${(byDay.get(key)||[]).slice().sort(dayOrder).map(e=>chip(e,key)).join('')}${due.has(key)?taskChips(key,due.get(key)):''}</div>`;}).join('')}</div></div>`;}
  // Sizes week rows so about five fit, then restores or sets the scroll position.
  function layoutMonth(anchor){
   const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid||!content.clientHeight)return;
   const header=content.querySelector('.weekdays')?.offsetHeight||32,row=Math.max(96,Math.floor((content.clientHeight-header)/5));
   grid.style.gridAutoRows=row+'px';grid.dataset.row=row;
+  fitCells(grid);
   const cellTop=key=>{const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?cell.getBoundingClientRect().top-content.getBoundingClientRect().top:null;};
   if(anchor){const top=cellTop(anchor.key);if(top!==null)content.scrollTop+=top-anchor.top;}
   else if(monthScrollPending){monthScrollPending=false;const top=cellTop(monthFocus+'-01');if(top!==null)content.scrollTop+=top-header;}

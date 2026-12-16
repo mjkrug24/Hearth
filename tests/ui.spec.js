@@ -515,3 +515,23 @@ test('Moving a new event\'s start carries its end along',async({page})=>{
  await page.fill('#eventTitle','Moved');await page.click('#saveEventBtn');
  await expect(page.locator('#eventDialog')).not.toBeVisible();
 });
+
+for(const size of [{name:'phone',width:390,height:844},{name:'desktop',width:1440,height:1000}])test(`A full day in the month view shows what fits and "+N more" (${size.name})`,async({page})=>{
+ await page.setViewportSize({width:size.width,height:size.height});
+ await page.addInitScript(d=>{const ev=(id,title,time,end)=>({id,title,date:d,endDate:d,time,end,allDay:false});localStorage.setItem('hearth-events',JSON.stringify([ev('e5','Soccer practice','17:30','19:00'),ev('e1','Standup','09:00','09:15'),ev('e3','Lunch with Sam','12:00','13:00'),ev('e2','Dentist','10:30','11:30'),ev('e4','Errands','15:00','16:00'),{id:'e0',title:'Trash day',date:d,endDate:'2026-09-16',allDay:true}]));},day);
+ await setup(page,false);
+ const cell=page.locator(`#calendarContent .day-cell[data-new-day="${day}"]`),more=cell.locator('.more-events');
+ await expect(more).toBeVisible();
+ const shown=cell.locator('.event-chip:visible');
+ // All-day events first, then by start time; the visible chips plus "+N more" account for every event.
+ await expect(shown.first()).toContainText('Trash day');
+ await expect(shown.nth(1)).toContainText('Standup');
+ const visible=await shown.count(),hidden=Number((await more.textContent()).match(/\+(\d+) more/)[1]);
+ expect(visible+hidden).toBe(6);expect(visible).toBeGreaterThanOrEqual(2);
+ expect(await cell.evaluate(element=>element.scrollHeight<=element.clientHeight+1)).toBe(true);
+ await expect(more).toHaveAttribute('aria-label',/Show all 6 items on Tuesday, September 15/);
+ await more.click();
+ await expect(page.locator('#viewSelect')).toHaveValue('day');
+ await expect(page.locator('#periodTitle')).toContainText('Sep 15');
+ await expect(page.locator('.timed-event')).toHaveCount(5);
+});

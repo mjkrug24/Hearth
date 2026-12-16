@@ -508,3 +508,9 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 #mealWeekTitle{white-space:nowrap}
 .week-plan .card-heading>div>.text-button{white-space:nowrap}
 @media(max-width:700px){.week-plan .card-heading>div{flex-wrap:wrap;row-gap:0}#mealWeekNext{margin-right:auto}}
+
+/* Month view: chips past what a day holds are hidden behind "+N more", which opens that day. */
+.day-cell .chip-overflow{display:none!important}
+.more-events{display:block;width:100%;min-height:0;margin:2px 0 0;padding:1px 4px;border:0;border-radius:4px;background:none;color:var(--muted);font-size:12px;font-weight:600;line-height:16px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.more-events:hover{background:var(--soft);color:var(--ink)}
+@media(max-width:700px){.month-infinite .more-events{font-size:10px;line-height:12px;padding:1px 3px}}
