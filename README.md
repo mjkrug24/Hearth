@@ -162,7 +162,7 @@ The workout redesign draws on previous-set references and quick logging, reuse o
 
 Menus and dialogs restore keyboard focus when closed; validation expands any collapsed fields that need attention. Settings writes and refreshes run in order so an in-flight refresh cannot replace a pending local food or workout log.
 
-On a computer, drag a meal in **Week** onto another day to move it; on any device, a meal's menu has **Move to tomorrow** and **Edit plan**. A meal-prep batch stays on or before its first prepped portion, and a portion on or after its batch.
+On phones and tablets, the day strip at the top of **Week** shows a dot for each planned meal (up to three), so empty days stand out. On a computer, drag a meal in **Week** onto another day to move it; on any device, a meal's menu has **Move to tomorrow** and **Edit plan**. A meal-prep batch stays on or before its first prepped portion, and a portion on or after its batch.
 
 Each day in **Week** shows its planned calories and protein under the date, counting one serving of each meal; a **+** after the calories means some meals have no nutrition yet.
 

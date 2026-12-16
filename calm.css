@@ -475,3 +475,8 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 /* Count of tasks due today or overdue on the Calendar's Tasks button. */
 .tasks-due{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:var(--on-action);font-size:12px;font-weight:700;line-height:1}
 .tasks-due.hidden{display:none}
+
+/* Week strip: a dot per planned meal under each date (up to three). */
+.week-day-dots{display:flex;gap:3px;justify-content:center;min-height:5px}
+.week-day-dots b{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.55}
+.week-day-selector button[aria-pressed=true] .week-day-dots b{opacity:.9}

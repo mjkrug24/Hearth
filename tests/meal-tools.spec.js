@@ -239,3 +239,19 @@ test('Cooking an ordinary meal shows no portioning',async({page})=>{
  await expect(page.locator('#cookingDialog')).toBeVisible();
  await expect(page.locator('#cookingPortions')).toBeHidden();
 });
+
+test('On a phone, the week strip marks how many meals each day has',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ // 2026-09-14 is the Monday of this week.
+ await setup(page,{meals:[meal(today),{...meal(today),id:crypto.randomUUID()},meal('2026-09-14'),...['a','b','c','d'].map(id=>({...meal('2026-09-17'),id}))]});
+ await page.locator('[data-meal-view=week]').click();
+ const day=key=>page.locator(`#mealWeekDays [data-week-day="${key}"]`);
+ await expect(day(today).locator('.week-day-dots b')).toHaveCount(2);
+ await expect(day(today)).toHaveAccessibleName('Tuesday, Sep 15, 2 meals');
+ await expect(day('2026-09-14')).toHaveAccessibleName('Monday, Sep 14, 1 meal');
+ await expect(day('2026-09-16').locator('.week-day-dots b')).toHaveCount(0);
+ await expect(day('2026-09-16')).toHaveAccessibleName('Wednesday, Sep 16, nothing planned');
+ // Four meals still show at most three dots.
+ await expect(day('2026-09-17').locator('.week-day-dots b')).toHaveCount(3);
+ await expect(page.locator(`#mealWeekGrid .meal-day[data-day="${today}"] > strong`)).toContainText('Tue, Sep 15');
+});
