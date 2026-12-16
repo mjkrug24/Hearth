@@ -49,7 +49,7 @@ export function stapleShoppingChanges(rows,groceries){
   const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row))||
    groceries.find(item=>!item.done&&ingredientKey(item)===ingredientKey(row));
   if(!existing)return {item:{id:crypto.randomUUID(),kind:'groceries',name:row.name,
-   amount:row.amount,unit:row.unit,done:false,aisle:aisleFor(row.name)}};
+   amount:row.amount,unit:row.unit,done:false,aisle:aisleFor(row.name,row.unit)}};
 
   const existingAmount=measured(existing),combined=existingAmount+measured(row);
   const existingFactor=ingredientMeasure(existing.unit).factor,existingTotal=combined/existingFactor;

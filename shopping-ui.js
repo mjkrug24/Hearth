@@ -120,7 +120,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  let renderedScope;
  const staples=installStaples({homeItems,readRules,saveRules,showPreview,toast,getScope});
 
- function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),aisles=[...new Set(active.map(i=>i.aisle||aisleFor(i.name)))].sort();
+ function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),aisles=[...new Set(active.map(i=>i.aisle||aisleFor(i.name,i.unit)))].sort();
   renderGrocerySuggestions();
   const meals=homeItems('meals'),recipes=allRecipes(),reductions=shoppingReductions(meals,recipes,homeItems('pantry'),groceries);
   const review=$('#reviewGroceryChanges');review.classList.toggle('hidden',!reductions.length);
@@ -142,7 +142,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const summary=`Purchased (${done.length})`;
   if(purchasedSummary.textContent!==summary)purchasedSummary.textContent=summary;
   $('#groceryEmpty').classList.toggle('hidden',groceries.length>0);
-  renderRegion($('#activeGroceries'),aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${active.filter(i=>(i.aisle||aisleFor(i.name))===a).map(i=>renderRow(i,'groceries',groceryNote(i))).join('')}</section>`).join(''),groceryName);
+  renderRegion($('#activeGroceries'),aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${active.filter(i=>(i.aisle||aisleFor(i.name,i.unit))===a).map(i=>renderRow(i,'groceries',groceryNote(i))).join('')}</section>`).join(''),groceryName);
   renderRegion($('#purchasedGroceries'),done.map(i=>renderRow(i,'groceries')).join(''),done.length?purchasedSummary:groceryName);
   if(focusPurchased&&!done.length&&groceryName.checkVisibility())groceryName.focus({preventScroll:true});
   const pantry=homeItems('pantry'),query=$('#pantrySearch').value.trim().toLowerCase(),sort=$('#pantrySort').value;
@@ -177,7 +177,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    return adjusted.filter(row=>row.amount>0).map(row=>{
     const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row));
     return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,
-     amount:quantity((existing?.amount||0)+row.amount),unit:row.unit,done:false,aisle:existing?.aisle||aisleFor(row.name)}};
+     amount:quantity((existing?.amount||0)+row.amount),unit:row.unit,done:false,aisle:existing?.aisle||aisleFor(row.name,row.unit)}};
    });
   },warnings);
  }

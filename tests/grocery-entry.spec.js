@@ -198,3 +198,14 @@ test('Bought before fills a checked-off item and its unit, ready for an amount',
  await name.fill('bana');
  await expect(suggestions).not.toContainText('Bought before');
 });
+
+test('The list capitalizes names and says how many to buy of half-used countable items',async({page})=>{
+ await setup(page,[{id:'a',kind:'groceries',name:'onion',amount:0.5,unit:'each'},{id:'b',kind:'groceries',name:'tomato',amount:1,unit:'can'},{id:'c',kind:'groceries',name:'olive oil',amount:0.5,unit:'cup'}]);
+ await openList(page,'shopping');
+ const onion=page.locator('#activeGroceries .list-row',{hasText:'Onion'});
+ await expect(onion.locator('strong')).toHaveText('Onion');
+ await expect(onion.locator('small').first()).toHaveText('0.5 each · buy 1');
+ await expect(page.locator('#activeGroceries .list-row',{hasText:'Olive oil'}).locator('small').first()).toHaveText('0.5 cup');
+ // A canned tomato is shelved with the pantry staples, not produce.
+ await expect(page.locator('#activeGroceries .list-group',{hasText:'Tomato'}).locator('h3')).toHaveText('Pantry & other');
+});

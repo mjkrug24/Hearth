@@ -23,6 +23,18 @@ export function groceryMatches(groceries,name,unit){
   return unit===undefined?itemName.includes(query):itemName===query&&groceryUnit(item.unit).toLowerCase()===groceryUnit(unit).toLowerCase();
  }):[];
 }
+// Units bought whole: half an onion or half a can still means buying one. Returns the whole
+// number to buy when the amount is fractional, otherwise null.
+const wholeUnits=new Set(['each','loaf','pack','bag','box','bottle','carton','can','fillet']);
+export function wholeToBuy(amount,unit){
+ const value=Number(amount);
+ if(!(value>0)||!wholeUnits.has(String(unit||'each').toLowerCase()))return null;
+ const whole=Math.ceil(value-1e-9);
+ return whole>value?whole:null;
+}
+// Names as shown in lists: recipe ingredients are stored lowercase, so start with a capital.
+export const listName=name=>{const text=String(name??'');return text.charAt(0).toLocaleUpperCase()+text.slice(1);};
+
 // Things bought before whose names contain the query (two letters or more): pantry items and
 // checked-off groceries, most recent first, one per name, leaving out anything already on the list.
 export function groceryHistory(pantry,groceries,name,limit=5){
@@ -136,7 +148,7 @@ export function plannedShoppingChanges(meals,recipes,pantry,groceries,asOf=local
   const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row));
   return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,unit:row.unit,
    amount:quantity((Number(existing?.amount)||0)+row.amount),planAmount:quantity((existing?plannedGroceryAmount(existing):0)+row.amount),
-   done:false,aisle:existing?.aisle||aisleFor(row.name)}};
+   done:false,aisle:existing?.aisle||aisleFor(row.name,row.unit)}};
  });
 }
 export function plannedGrocerySources(meals,recipes){
@@ -236,12 +248,26 @@ export async function advanceChore(item,skipped=false,actor){
   ...(checklist.length?{checklist:checklist.map(step=>({...step,done:false}))}:{})}}];
 }
 export function useSoon(pantry,today=dateKey(new Date())){const end=dateKey(addDays(parseDay(today),7));return pantry.filter(i=>i.expires&&i.expires<=end&&i.amount>0).sort((a,b)=>a.expires.localeCompare(b.expires));}
-export function aisleFor(name){const n=normalizedFood(name);return /milk|cheese|yogurt|butter|egg/.test(n)?'Dairy & eggs':/chicken|beef|salmon|fish/.test(n)?'Meat & seafood':/tomato|potato|broccoli|spinach|carrot|onion|fruit|banana|lemon|cucumber|avocado|pepper|garlic/.test(n)?'Produce':/frozen/.test(n)?'Frozen':'Pantry & other';}
+// The store aisle for a grocery. Pantry staples that share a word with fresh food (peanut butter,
+// black pepper, chicken broth) and anything sold in a can or bottle go to Pantry & other.
+const aisleRules=[
+ ['Frozen',/\bfrozen\b|\bice cream\b/],
+ ['Pantry & other',/\b(peanut|almond|cashew|nut) butter\b|\bblack pepper\b|\bpepper flakes\b|\bbroth\b|\bstock\b|\bsauce\b|\bpowder\b|\bcanned\b|\bdried\b|\bpaste\b|\bcoconut milk\b|\bbouillon\b/],
+ ['Produce',/\beggplant\b/],
+ ['Dairy & eggs',/\bmilk\b|\bcheese\b|\byogurt\b|\bbutter\b|\begg\b|\bcream\b|\bmozzarella\b|\bparmesan\b|\bcheddar\b|\bfeta\b/],
+ ['Meat & seafood',/\bchicken\b|\bbeef\b|\bsalmon\b|\bfish\b|\bturkey\b|\bpork\b|\bshrimp\b|\bbacon\b|\bsausage\b|\bham\b|\bsteak\b|\bcod\b|\btilapia\b/],
+ ['Produce',/tomato|potato|broccoli|spinach|carrot|onion|fruit|banana|lemon|lime|cucumber|avocado|pepper|garlic|lettuce|kale|apple|berr(y|ies)|mushroom|celery|zucchini|cabbage|ginger|cilantro|parsley|basil|squash|herb/],
+];
+export function aisleFor(name,unit){
+ const n=normalizedFood(name);
+ if(['can','bottle'].includes(String(unit||'').toLowerCase())&&!/\bmilk\b|\bcream\b/.test(n))return 'Pantry & other';
+ return aisleRules.find(([,pattern])=>pattern.test(n))?.[0]||'Pantry & other';
+}
 
 // Plain text of the groceries still to buy, grouped by aisle, for pasting into a message or another app.
 export function shoppingListText(groceries=[]){
  const active=groceries.filter(item=>item?.name&&!item.done),aisles=new Map();
- for(const item of active){const aisle=item.aisle||aisleFor(item.name);if(!aisles.has(aisle))aisles.set(aisle,[]);aisles.get(aisle).push(item);}
+ for(const item of active){const aisle=item.aisle||aisleFor(item.name,item.unit);if(!aisles.has(aisle))aisles.set(aisle,[]);aisles.get(aisle).push(item);}
  return [...aisles].sort(([a],[b])=>a.localeCompare(b)).map(([aisle,items])=>aisle+'\n'+items.map(item=>{
   const amount=Number(item.amount)>0?`${item.amount} ${item.unit||'each'}`:'',details=[amount,item.quantity].filter(Boolean).join(', ');
   return '- '+item.name+(details?` (${details})`:'');
