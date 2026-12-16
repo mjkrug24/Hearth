@@ -10,6 +10,7 @@ import {installMealTools} from './meal-tools-ui.js';
 import {dayNutrition,repeatWeekPlan} from './meal-week.js';
 import {recentDays,weekChartHTML} from './macro-history.js';
 import {installColumnChartTips} from './column-chart.js';
+import {normalizeBodyWeights,recordWeight,weightTrendHTML,installWeightTrend} from './body-weight.js';
 import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
@@ -59,6 +60,8 @@ export function installHousehold(ctx){
    ...(sameCalories&&source.calorieSource?{calorieSource:source.calorieSource}:{})};
  }
  const macroDate=()=>$('#macroDate').value||today();
+ const bodyWeights=()=>normalizeBodyWeights(read('hearth-body-weights-'+state.homeAccount,[]));
+ function saveBodyWeights(next){if(write('hearth-body-weights-'+state.homeAccount,next)===false)throw Error('Could not save your weight. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.({bodyWeights:next});}
  function saveMacro(part,value){if(write(macroKey(part),value)===false)throw Error('Could not save the food log. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.({[part==='logs'?'macroLogs':'macroTargets']:value});renderMacros();recipeCards();renderWeek();dashboard();}
  const memberOptions=(value='')=>'<option value="">Anyone</option>'+members().map(m=>`<option value="${esc(m)}" ${m===value?'selected':''}>${esc(person(m))}</option>`).join('');
  const headings={home:'Today',meals:'Meals',shopping:'Shopping'};
@@ -235,6 +238,11 @@ export function installHousehold(ctx){
   const calories=dayCalories(entries,date),calorieGoal=targets?macroCalories(targets):null;
   renderRegion($('#macroProgress'),targets?`<div class="macro-progress-grid"><div class="macro-progress calorie-progress"><div><strong>Calories</strong><span>${calories} / ${calorieGoal} kcal</span></div><progress value="${Math.min(calories,calorieGoal)}" max="${calorieGoal}" aria-label="Calories progress"></progress><small>${Math.abs(calorieGoal-calories)} kcal ${calories>calorieGoal?'over target':'remaining'}</small></div>${macroNames.map(name=>{const value=Math.round(totals[name]*10)/10,target=targets[name],remaining=Math.round((target-value)*10)/10;return `<div class="macro-progress"><div><strong>${name[0].toUpperCase()+name.slice(1)}</strong><span>${value} / ${target} g</span></div><progress value="${Math.min(value,target)}" max="${target}" aria-label="${name} progress"></progress><small>${remaining>=0?remaining+' g remaining':Math.abs(remaining)+' g over target'}</small></div>`;}).join('')}</div>`:`<p class="macro-calories"><strong>${calories} kcal logged</strong><span>${Math.round(totals.protein*10)/10} g protein · ${Math.round(totals.carbs*10)/10} g carbs · ${Math.round(totals.fat*10)/10} g fat</span></p>`);
   renderRegion($('#macroWeek'),weekChartHTML(recentDays(macroLogs(),date),{selected:date,target:calorieGoal}),$('#macroProgress'));
+  const weights=bodyWeights(),dayWeight=weights.find(entry=>entry.date===date),weightInput=$('#bodyWeightInput');
+  $('#bodyWeightLabel').textContent=`Weight ${date===today()?'today':'on '+parseDay(date).toLocaleDateString(undefined,{month:'short',day:'numeric'})} (lb)`;
+  $('#bodyWeightSave').textContent=dayWeight?'Update':'Save';
+  if(document.activeElement!==weightInput)weightInput.value=dayWeight?String(dayWeight.weight):'';
+  renderRegion($('#bodyWeightTrend'),weightTrendHTML(weights,date),$('#bodyWeightInput'));
   $('#macroLogCount').textContent=entries.length?`${entries.length} logged`:'';
   renderRegion($('#macroLogList'),entries.map(entry=>`<div class="macro-log-row"><span><strong>${esc(entry.name)}</strong><small>${entry.servings?`${esc(entry.servings)} serving${entry.servings===1?'':'s'} · `:''}${Math.round(entry.macros.protein*10)/10} g protein · ${Math.round(entry.macros.carbs*10)/10} g carbs · ${Math.round(entry.macros.fat*10)/10} g fat · ${macroCalories(entry.macros)} kcal</small><small>${esc(nutritionDescription(entry))}</small></span><div class="macro-log-actions">${button(icon('edit'),`data-edit-macro="${esc(entry.id)}" aria-label="Edit ${esc(entry.name)} in macro log"`,'icon')}${button(icon('close'),`data-delete-macro="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)} from macro log"`,'icon')}</div></div>`).join('')||'<p class="muted">No food logged for this day.</p>',$('#macroTracker'));
   const recent=recentFoods(8);
@@ -581,6 +589,18 @@ export function installHousehold(ctx){
   $('#macroDate').value=entry.date;saveMacro('logs',[...macroLogs(),entry]);
  }});
  installColumnChartTips($('#macroWeek'));
+ installWeightTrend($('#bodyWeightTrend'));
+ $('#bodyWeightForm').onsubmit=event=>{
+  event.preventDefault();
+  try{const date=macroDate(),updating=bodyWeights().some(entry=>entry.date===date);saveBodyWeights(recordWeight(bodyWeights(),date,$('#bodyWeightInput').valueAsNumber));$('#bodyWeightInput').blur();renderMacros();toast(updating?'Weight updated.':'Weight saved.');}
+  catch(error){toast(error.message);}
+ };
+ $('#bodyWeightTrend').addEventListener('click',event=>{
+  const button=event.target.closest('[data-delete-weight]');if(!button)return;
+  const entry=bodyWeights().find(row=>row.id===button.dataset.deleteWeight);if(!entry)return;
+  if(!confirm(`Delete the weight for ${parseDay(entry.date).toLocaleDateString(undefined,{month:'short',day:'numeric'})}?`))return;
+  try{saveBodyWeights(bodyWeights().filter(row=>row.id!==entry.id));renderMacros();toast('Weight deleted.');}catch(error){toast(error.message);}
+ });
  // Desktop week view: drag a meal onto another day. Move to tomorrow and Edit plan stay the keyboard and touch way.
  const weekGrid=$('#mealWeekGrid');let draggedMeal='';
  const clearDrop=()=>{for(const day of weekGrid.querySelectorAll('.drop-target'))day.classList.remove('drop-target');};

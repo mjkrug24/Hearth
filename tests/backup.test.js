@@ -40,3 +40,8 @@ test('a backup with nothing new restores nothing',()=>{
  assert.equal(plan.empty,true);
  assert.equal(restoreSummary(plan),'');
 });
+
+test('restoring adds body weights that are missing by id',()=>{
+ const plan=restorePlan({app:'Hearth',format:1,personal:{bodyWeights:[{id:'w1',date:'2026-09-01',weight:182},{id:'w2',date:'2026-09-08',weight:181}]}},{personal:{bodyWeights:[{id:'w1',date:'2026-09-01',weight:182}]}},kinds);
+ assert.deepEqual(plan.personal.bodyWeights.map(entry=>entry.id),['w1','w2']);
+});

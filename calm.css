@@ -354,3 +354,25 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 @media (hover:hover) and (pointer:fine){#mealWeekGrid .planned-meal[draggable=true]{cursor:grab}}
 #mealWeekGrid .planned-meal.is-dragging{opacity:.5}
 #mealWeekGrid .meal-day.drop-target{outline:2px dashed var(--brand);outline-offset:-2px;background:var(--brand-wash)}
+
+/* Food log: body weight. A stat with a neutral 30-day change, a 2px sparkline in the chart green with
+   a ringed end dot, and the nearest weigh-in under the pointer. */
+.body-weight{margin:20px 0 6px;padding-top:16px;border-top:1px solid var(--line)}
+.body-weight h3{margin:0 0 10px;font-size:15px}
+.body-weight-form label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.body-weight-entry{display:flex;gap:8px;align-items:center;max-width:260px}
+.body-weight-entry input{flex:1;min-width:0}
+.body-weight-stat{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-top:14px}
+.body-weight-latest{display:flex;align-items:baseline;gap:8px;margin:0}
+.body-weight-latest strong{font-size:22px;font-weight:650}
+.body-weight-latest span,.body-weight-change{font-size:13px;color:var(--muted);margin:0}
+.body-weight-spark{position:relative;height:56px;margin:12px 4px 0}
+.body-weight-spark svg{display:block;width:100%;height:100%;overflow:visible}
+.body-weight-spark polyline{fill:none;stroke:var(--chart-series);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.body-weight-dot,.body-weight-hover{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--chart-series);box-shadow:0 0 0 2px var(--card);pointer-events:none}
+.body-weight-hover{background:var(--text)}
+.body-weight-hover[hidden],.body-weight-tip[hidden]{display:none}
+.body-weight-tip{position:absolute;top:0;z-index:2;display:grid;gap:2px;padding:6px 10px;border-radius:10px;background:var(--text);color:var(--bg);font-size:12px;white-space:nowrap;pointer-events:none}
+.body-weight-tip strong{font-size:14px}
+.body-weight-axis{display:flex;justify-content:space-between;margin:6px 0 0;font-size:12px;color:var(--muted)}
+.body-weight-empty{font-size:13px;margin:10px 0 0}

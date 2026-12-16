@@ -49,7 +49,7 @@ export function restorePlan(backup,current,kinds,{sharedIds=false}={}){
  counts.items=household.length;
  const from=object(backup.personal),have=object(current.personal),personal={};
  const addList=(key,count)=>{const added=missing(from[key],have[key]);if(added.length)personal[key]=[...list(have[key]),...added];if(count)counts[count]+=added.length;else counts.other+=added.length;};
- addList('macroLogs','foodLog');addList('rememberedProducts');addList('stapleRules');
+ addList('macroLogs','foodLog');addList('rememberedProducts');addList('stapleRules');addList('bodyWeights');
  for(const key of ['favorites','hiddenRecipes']){const added=missingValues(from[key],have[key]);if(added.length){personal[key]=[...list(have[key]),...added];counts.other+=added.length;}}
  if(!have.macroTargets&&from.macroTargets&&typeof from.macroTargets==='object'){personal.macroTargets=from.macroTargets;counts.other++;}
  const workouts=object(have.workouts),saved=object(from.workouts);
