@@ -192,7 +192,7 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
  #calendarWorkspace.tasks-open>.calendar-tasks{grid-column:2;grid-row:3/5;border-left:1px solid var(--line)}
  #calendarWorkspace.tasks-open>#calendarFooter{grid-column:1;grid-row:4}
 }
-@media(max-width:700px){.tasks-toggle span{display:none}.tasks-toggle{padding-inline:10px}}
+@media(max-width:700px){.tasks-toggle .tasks-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.tasks-toggle{padding-inline:10px}}
 
 /* Month view scrolls endlessly: weekday names stay pinned while weeks run on continuously. */
 .month.month-infinite{display:block;height:auto;min-height:0;position:relative}
@@ -471,3 +471,7 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 #quickForm>#quickAddNow{margin-right:6px}
 .quick-added{margin:12px 0 0;font-size:13px;color:var(--brand);font-weight:600}
 .quick-added:empty{display:none}
+
+/* Count of tasks due today or overdue on the Calendar's Tasks button. */
+.tasks-due{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--brand);color:var(--on-action);font-size:12px;font-weight:700;line-height:1}
+.tasks-due.hidden{display:none}

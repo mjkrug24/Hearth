@@ -306,3 +306,22 @@ test('Home reminds you tonight to thaw a frozen meal prep portion due tomorrow',
  // The Workouts card's line is plain card text, without the Workouts page's surface.
  await expect(page.locator('#homeWorkoutSummary .workout-next')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
 });
+
+test('The Calendar’s Tasks button counts tasks due today or overdue',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await local(page,{tasks:[
+  {id:'late',kind:'tasks',name:'Pay rent',due:'2026-09-14',done:false},
+  {id:'now',kind:'tasks',name:'Water the plants',due:day,done:false},
+  {id:'later',kind:'tasks',name:'Book flights',due:'2026-09-20',done:false},
+  {id:'done',kind:'tasks',name:'Old chore',due:'2026-09-13',done:true}]});
+ await go(page,'Calendar');
+ const toggle=page.locator('#tasksToggle');
+ await expect(toggle.locator('#tasksDue')).toHaveText('2 due');
+ await expect(toggle).toHaveAccessibleName('Tasks 2 due');
+ await toggle.click();
+ await page.getByRole('checkbox',{name:'Complete Pay rent'}).click();
+ await expect(toggle.locator('#tasksDue')).toHaveText('1 due');
+ await page.getByRole('checkbox',{name:'Complete Water the plants'}).click();
+ await expect(toggle.locator('#tasksDue')).toBeHidden();
+ await expect(toggle).toHaveAccessibleName('Tasks');
+});

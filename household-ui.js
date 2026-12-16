@@ -79,7 +79,7 @@ export function installHousehold(ctx){
  const taskCard=$('#taskForm').closest('article'),groceryCard=$('#groceryForm').closest('article'),pantryCard=$('#pantryForm').closest('article'),recipeCard=$('#recipeList').closest('article');
  taskCard.classList.add('calendar-tasks','hidden');$('#calendarContent').after(taskCard);
  const calendarActions=document.createElement('div');calendarActions.className='calendar-actions';$('.calendar-create').before(calendarActions);
- calendarActions.innerHTML=button(icon('tasks')+'<span>Tasks</span>','id="tasksToggle" aria-controls="tasksPanel" aria-pressed="false" title="Show tasks"','button tasks-toggle');calendarActions.append($('.calendar-create'));
+ calendarActions.innerHTML=button(icon('tasks')+'<span class="tasks-label">Tasks</span> <b class="tasks-due hidden" id="tasksDue"></b>','id="tasksToggle" aria-controls="tasksPanel" aria-pressed="false" title="Show tasks"','button tasks-toggle');calendarActions.append($('.calendar-create'));
  let tasksOpen=false;const wideCalendar=()=>matchMedia('(min-width:1200px)').matches;
  // Narrowing the window hands the space back to the calendar; widening restores the saved panel.
  matchMedia('(min-width:1200px)').addEventListener('change',e=>{if(state.app!=='calendar')return;tasksOpen=e.matches&&settings.calendarTasks!==false;applyTasksPanel();});
@@ -211,6 +211,9 @@ export function installHousehold(ctx){
  function renderTasks(){const filter=$('#taskFilter').value;let tasks=homeItems('tasks').filter(t=>filter==='all'||filter==='done'&&t.done||filter==='mine'&&!t.done&&t.assignedTo===(ctx.currentMember?.()||'device')||filter==='upcoming'&&!t.done);tasks.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||({high:0,normal:1,low:2}[a.priority||'normal']-{high:0,normal:1,low:2}[b.priority||'normal']));
   const restoreTaskFocus=checklists.beforeRender();
   const groups=['Overdue','Today','Later','Completed'].map(group=>{const list=tasks.filter(t=>(t.done?'Completed':t.due&&t.due<today()?'Overdue':t.due===today()?'Today':'Later')===group);return list.length?`<section class="list-group"><h3>${group}<span>${list.length}</span></h3>${list.map(t=>row(t,'tasks')).join('')}</section>`:'';}).join('');
+  // The Tasks button counts what's due today or overdue, so the list is findable from the calendar.
+  const due=homeItems('tasks').filter(t=>!t.done&&t.due&&t.due<=today()).length,badge=$('#tasksDue');
+  badge.innerHTML=due?`${due}<span class="sr-only"> due</span>`:'';badge.classList.toggle('hidden',!due);
   renderRegion($('#taskList'),groups||'<div class="empty empty-illustrated"><img src="/images/empty-tasks.jpg" class="empty-art" alt=""><p>No tasks in this view.</p></div>',$('#taskForm [name=name]'));
   restoreTaskFocus();
  }
