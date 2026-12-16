@@ -291,3 +291,14 @@ test('Home nutrition counts meals still planned today until they are logged',asy
  await expect(card.locator('.summary-figure')).toHaveText('170 / 1,940 kcal');
  await expect(card.locator('.summary-planned')).toHaveCount(0);
 });
+
+test('Home reminds you tonight to thaw a frozen meal prep portion due tomorrow',async({page})=>{
+ // The batch was cooked 4 days ago, so tomorrow's lunch is past the fridge window and was frozen.
+ const batch=meal({id:'batch',due:'2026-09-11',done:true,mealSlot:'dinner',servings:6});
+ const frozen=meal({due:'2026-09-16',mealSlot:'lunch',servings:1,leftoverSourceId:'batch'});
+ const fridge=meal({due:'2026-09-15',mealSlot:'lunch',servings:1,leftoverSourceId:'batch'});
+ await local(page,{meals:[batch,fridge,frozen]});
+ const todo=page.locator('.today-todo');
+ await expect(todo.locator('.todo-thaw strong')).toHaveText('Thaw tomorrow’s lunch');
+ await expect(todo.locator('.todo-thaw small')).toHaveText(`Move the ${recipes[2].name} from the freezer to the fridge tonight.`);
+});

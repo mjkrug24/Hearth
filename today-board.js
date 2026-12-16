@@ -5,6 +5,7 @@ import {macroNames,macroCalories,dayCalories,dayMacros} from './nutrition.js';
 import {normalizeProfile,normalizeSessions,recommendSchedule} from './workout-model.js';
 import {recipeFor,useSoon,quantity} from './household-model.js';
 import {dayNutrition} from './meal-week.js';
+import {thawReminders} from './leftovers.js';
 
 export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today}){
  const slotMinutes={breakfast:8*60,lunch:12*60,dinner:18*60};
@@ -48,6 +49,7 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
   const later=homeItems('tasks').filter(t=>!t.done&&t.due>day).length;
   const taskRows=tasks.slice(0,6).map(task=>`<li><label class="todo-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}${task.due&&task.due<day?`<small class="error">${esc(friendlyDay(task.due,day))}</small>`:''}</span></label></li>`).join('');
   const workoutRow=workout.stored?.profile&&workout.next?.date===day?`<li class="todo-workout"><div><strong>${esc((workoutFocusNames[workout.profile.focus]||'Full body')+' strength')}</strong><small class="muted">${workout.next.workout.exercises.length} exercises · about ${workout.profile.minutes} min</small></div>${button('Start workout','data-home-workout','button')}</li>`:'';
+  const thawRows=thawReminders(homeItems('meals'),day).map(meal=>`<li class="todo-thaw"><div><strong>Thaw tomorrow’s ${esc(mealSlot(meal))}</strong><small class="muted">Move the ${esc(recipeFor(meal,allRecipes())?.name||meal.name)} from the freezer to the fridge tonight.</small></div></li>`).join('');
   const groceries=homeItems('groceries').filter(item=>!item.done).length,expiring=useSoon(homeItems('pantry')).length;
   const remaining=tasks.length-6;
   // Wide screens show two upcoming meals and link to the week plan for the rest.
@@ -59,7 +61,7 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
      <div class="today-actions">${button(icon('plus')+' Plan a meal',`data-plan-day="${day}"`,'text-button')}${button('Open calendar '+icon('next'),'data-go="calendar"','text-button')}</div>
     </section>
     <section class="today-section today-todo" aria-labelledby="todayTodoHeading"><h2 id="todayTodoHeading">To do</h2>
-     ${workoutRow||taskRows?`<ul class="todo-list">${workoutRow}${taskRows}</ul>`:'<p class="muted">Nothing due today.</p>'}
+     ${workoutRow||thawRows||taskRows?`<ul class="todo-list">${workoutRow}${thawRows}${taskRows}</ul>`:'<p class="muted">Nothing due today.</p>'}
      <div class="today-actions">${button((remaining>0?remaining+' more · ':'')+(later?`${later} upcoming · `:'')+'All tasks '+icon('next'),'data-go="tasks"','text-button')}</div>
     </section>
    </div>

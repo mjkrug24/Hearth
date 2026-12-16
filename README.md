@@ -137,7 +137,7 @@ For meal prep, open **Meal prep** while planning a recipe (or from a planned mea
 
 When you start cooking a meal prep batch, cooking mode adds **Portioning**: the servings to keep for the cooking day and one container per prepped portion, in date order, each marked Fridge or Freezer.
 
-Cooked food keeps 3–4 days in the fridge, so when a prepped portion falls more than 4 days after cooking, **Meal prep** suggests freezing it on cooking day and thawing it in the fridge the night before.
+Cooked food keeps 3–4 days in the fridge, so when a prepped portion falls more than 4 days after cooking, **Meal prep** suggests freezing it on cooking day and thawing it in the fridge the night before. The evening before a frozen portion is due, Home's **To do** reminds you to move it from the freezer to the fridge.
 
 After cooking, choose **Count leftovers** in the meal menu. The **Leftovers** card shows the household portions available to schedule. **Plan leftovers** reserves servings and carries the cooked recipe and nutrition to the new date. Removing the reservation offers a choice to return servings to the original batch. Personal food logs keep their own portions.
 

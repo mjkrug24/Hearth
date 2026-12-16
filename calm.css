@@ -107,6 +107,8 @@ hr,.list-row,.list-group{border-color:var(--line)}
 .todo-list .todo-task small{display:block;font-size:13px}
 .todo-workout{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
 .todo-workout small{display:block;font-size:13px}
+.todo-thaw{padding:12px 0}
+.todo-thaw small{display:block;font-size:13px}
 .upcoming-meal{display:flex;flex-direction:column;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
 .upcoming-meal:first-of-type{border-top:0}
 .upcoming-meal small{color:var(--muted);font-size:12px}

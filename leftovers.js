@@ -1,4 +1,4 @@
-import {isDateKey,parseDay} from './calendar-model.js';
+import {isDateKey,parseDay,dateKey,addDays} from './calendar-model.js';
 import {mealSlots,recipeFor} from './household-model.js';
 
 function servingCount(value){
@@ -196,4 +196,14 @@ export function portionPlan(batch,meals=[]){
  const rows=portions.map(meal=>({due:meal.due,slot:meal.mealSlot||'dinner',servings:servingCount(meal.servings)??1,freeze:freeze.has(meal.due)}));
  const reserved=rows.reduce((total,row)=>total+row.servings,0);
  return {cookDay:batch.due,cookSlot:batch.mealSlot||'dinner',keep:Math.max(0,Math.round(((servingCount(batch.servings)??0)-reserved)*100)/100),portions:rows};
+}
+
+// Frozen meal prep portions due tomorrow: thaw them in the fridge tonight.
+export function thawReminders(meals=[],day){
+ if(!isDateKey(day))return [];
+ const next=dateKey(addDays(parseDay(day),1));
+ return meals.filter(meal=>!meal?.done&&meal?.due===next&&meal.leftoverSourceId).filter(meal=>{
+  const batch=meals.find(row=>row?.id===meal.leftoverSourceId);
+  return batch&&freezeDays(batch.due,[meal.due]).length===1;
+ });
 }

@@ -168,3 +168,14 @@ test('a cooked batch is split into the cooking-day servings and one container pe
  assert.deepEqual(plan.portions.map(row=>[row.due,row.slot,row.servings,row.freeze]),[['2026-09-14','lunch',1,false],['2026-09-15','lunch',1,false],['2026-09-16','lunch',1,false],['2026-09-17','lunch',1,false],['2026-09-18','lunch',1,true]]);
  assert.equal(portionPlan(batch,[batch]),null);
 });
+
+test('a frozen portion due tomorrow gets a thaw reminder today',async()=>{
+ const {thawReminders}=await import('../leftovers.js');
+ const batch={id:'batch',due:'2026-09-13',mealSlot:'dinner',done:true};
+ const portion=(id,due,extra={})=>({id,due,mealSlot:'lunch',leftoverSourceId:'batch',...extra});
+ const meals=[batch,portion('thu','2026-09-17'),portion('fri','2026-09-18'),portion('sat','2026-09-19',{done:true}),{id:'plain',due:'2026-09-18'}];
+ assert.deepEqual(thawReminders(meals,'2026-09-17').map(meal=>meal.id),['fri']);
+ assert.deepEqual(thawReminders(meals,'2026-09-16'),[]);
+ assert.deepEqual(thawReminders(meals,'2026-09-18'),[]);
+ assert.deepEqual(thawReminders(meals,'bad'),[]);
+});
