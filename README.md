@@ -166,6 +166,8 @@ On a computer, drag a meal in **Week** onto another day to move it; on any devic
 
 Each day in **Week** shows its planned calories and protein under the date, counting one serving of each meal; a **+** after the calories means some meals have no nutrition yet.
 
+Above the days, **Week** shows what the planned meals average per day (one serving of each, over the days that have plans) next to your daily calorie target.
+
 **Clear day** under a day in **Week** removes every meal planned that day after a confirmation. Meal-prep portions and planned leftovers on other days that come from those meals go too, and leftovers borrowed from an earlier cooked batch go back into its count. Undo restores them together.
 
 **Repeat last week** next to the week dates copies the previous week's meals into the week shown, as uncooked plans, and adds their missing ingredients to shopping. Meal-prep portions stay linked to their copied batch. Slots you already planned and days before today are skipped.

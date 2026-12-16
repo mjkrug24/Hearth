@@ -37,3 +37,13 @@ test('a day total counts one serving of each meal and says when some have no nut
  assert.deepEqual(dayNutrition(meals,meal=>recipes[meal.recipeId]),{calories:567,protein:50,counted:2,total:3});
  assert.deepEqual(dayNutrition([],()=>null),{calories:0,protein:0,counted:0,total:0});
 });
+
+test('the week averages planned nutrition over the days with planned meals',async()=>{
+ const {weekNutrition}=await import('../meal-week.js');
+ const book={a:{macros:{protein:30,carbs:50,fat:10}},b:{macros:{protein:20,carbs:20,fat:20}}};
+ const recipeOf=meal=>book[meal.recipe];
+ const week=[[{recipe:'a'},{recipe:'b'}],[],[{recipe:'a'}],[{recipe:'missing'}],[],[],[]];
+ // Day one: 410 + 340 kcal, 50 g protein; day three: 410 kcal, 30 g protein.
+ assert.deepEqual(weekNutrition(week,recipeOf),{days:2,calories:580,protein:40});
+ assert.equal(weekNutrition([[],[{recipe:'missing'}]],recipeOf),null);
+});

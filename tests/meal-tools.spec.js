@@ -162,12 +162,15 @@ test('Clear day in the week view removes that day and the prepped meals it feeds
  await expect(day.locator('.planned-meal')).toHaveCount(2);
  const calories=Math.round(macroCalories(normalizeMacros(recipe.macros)));
  await expect(day.locator('.meal-day-total')).toHaveText(`${(calories*2).toLocaleString()} kcal · ${Math.round(recipe.macros.protein*2)} g protein`);
+ // Both days plan two servings, so the week averages the same.
+ await expect(page.locator('#mealWeekSummary')).toHaveText(`Planned meals average ${(calories*2).toLocaleString()} kcal · ${Math.round(recipe.macros.protein*2)} g protein a day over 2 days.`);
  page.once('dialog',dialog=>{expect(dialog.message()).toBe('Clear 2 meals planned for Tuesday, Sep 15? This also removes 1 prepped or leftover meal on other days.');dialog.accept();});
  await day.getByRole('button',{name:'Clear meals on Tuesday, Sep 15'}).click();
  await expect.poll(async()=>(await saved(page)).meals.map(row=>row.id)).toEqual([later.id]);
  await expect(day.locator('.planned-meal')).toHaveCount(0);
  await expect(day.locator('[data-clear-day]')).toHaveCount(0);
  await expect(page.locator('#mealWeekGrid')).toContainText(recipe.name);
+ await expect(page.locator('#mealWeekSummary')).toHaveText(`Planned meals average ${calories.toLocaleString()} kcal · ${Math.round(recipe.macros.protein)} g protein a day over 1 day.`);
  await page.click('#foodActivityHeading');await page.click('#foodActivityUndo');
  await expect.poll(async()=>(await saved(page)).meals.map(row=>row.id).sort()).toEqual([batch.id,portion.id,breakfast.id,later.id].sort());
  await expect(day.locator('.planned-meal')).toHaveCount(2);

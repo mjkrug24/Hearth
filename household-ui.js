@@ -7,7 +7,7 @@ import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
-import {dayNutrition,repeatWeekPlan} from './meal-week.js';
+import {dayNutrition,weekNutrition,repeatWeekPlan} from './meal-week.js';
 import {recentDays,weekChartHTML,copyDayEntries} from './macro-history.js';
 import {installColumnChartTips} from './column-chart.js';
 import {normalizeBodyWeights,recordWeight,weightTrendHTML,installWeightTrend} from './body-weight.js';
@@ -372,6 +372,9 @@ export function installHousehold(ctx){
   renderRegion($('#mealWeekDays'),dates.map(date=>button('<span>'+esc(date.toLocaleDateString(undefined,{weekday:'short'}))+'</span><strong>'+date.getDate()+'</strong>',`data-week-day="${dateKey(date)}" aria-pressed="${dateKey(date)===weekDay}" aria-label="${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}"`)).join(''),$('#mealWeekPrev'));
   const lastWeek=new Set(dates.map(date=>dateKey(addDays(date,-7))));$('#repeatMealWeek').classList.toggle('hidden',!homeItems('meals').some(meal=>lastWeek.has(meal.due)));
   const recipes=allRecipes(),dayTotal=meals=>{const n=dayNutrition(meals,meal=>recipeFor(meal,recipes));return n.counted?`<small class="meal-day-total" title="One serving of each planned meal${n.counted<n.total?`; ${n.total-n.counted} without nutrition`:''}">${n.calories.toLocaleString()}${n.counted<n.total?'+':''} kcal · ${n.protein} g protein</small>`:'';};
+  const planned=weekNutrition(dates.map(date=>homeItems('meals').filter(meal=>meal.due===dateKey(date))),meal=>recipeFor(meal,recipes)),targets=macroTargets(),goal=targets?macroCalories(targets):null;
+  $('#mealWeekSummary').textContent=planned?`Planned meals average ${planned.calories.toLocaleString()} kcal · ${planned.protein} g protein a day over ${planned.days} ${planned.days===1?'day':'days'}.${goal?` Daily target ${goal.toLocaleString()} kcal.`:''}`:'';
+  $('#mealWeekSummary').classList.toggle('hidden',!planned);
   renderRegion($('#mealWeekGrid'),dates.map(date=>{const key=dateKey(date),meals=homeItems('meals').filter(meal=>meal.due===key).sort(bySlot);return `<section class="meal-day ${key===today()?'is-today':''} ${key===weekDay?'selected-day':''}" data-day="${key}"><strong>${esc(date.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}${dayTotal(meals)}</strong>${meals.map(meal=>plannedMealCard(meal).replace('<div class="planned-meal','<div draggable="true" data-drag-meal="'+esc(meal.id)+'" class="planned-meal')).join('')}${button(icon('plus')+' Plan',`data-plan-day="${key}"`)}${meals.length?button('Clear day',`data-clear-day="${key}" aria-label="Clear meals on ${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}"`,'text-button meal-day-clear'):''}</section>`;}).join(''),$('#mealTab-week'));
   renderToday();
  }

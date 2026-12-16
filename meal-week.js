@@ -38,3 +38,12 @@ export function dayNutrition(meals,recipeOf){
  }
  return {calories:Math.round(calories),protein:Math.round(protein),counted,total:meals.length};
 }
+
+// The week's planned nutrition: one serving of each planned meal, averaged over the days that
+// have meals with nutrition. Null when nothing in the week has nutrition.
+export function weekNutrition(weeks,recipeOf){
+ const days=weeks.map(meals=>dayNutrition(meals,recipeOf)).filter(day=>day.counted);
+ if(!days.length)return null;
+ const average=key=>Math.round(days.reduce((total,day)=>total+day[key],0)/days.length);
+ return {days:days.length,calories:average('calories'),protein:average('protein')};
+}
