@@ -326,3 +326,4 @@
 .workout-done-today>svg{width:18px;height:18px;color:var(--brand);flex:none}
 .workout-done-today strong{color:var(--brand)}
 .workout-done-today>.text-button{margin-left:auto;min-height:32px;padding:0 4px}
+.workout-history-summary strong{font-weight:650;color:var(--text)}
