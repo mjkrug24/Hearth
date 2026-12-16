@@ -320,3 +320,9 @@
 .workout-limits>summary{cursor:pointer;font-size:13px;font-weight:700;padding:4px 0}
 .workout-limits[open]>summary{margin-bottom:8px}
 .workout-profile-card .workout-limits fieldset{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+
+/* After today's workout: a done note above the next session's preview. */
+.workout-done-today{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:0 0 14px;padding:10px 12px;border-radius:12px;background:var(--card);color:var(--text);font-size:14px}
+.workout-done-today>svg{width:18px;height:18px;color:var(--brand);flex:none}
+.workout-done-today strong{color:var(--brand)}
+.workout-done-today>.text-button{margin-left:auto;min-height:32px;padding:0 4px}

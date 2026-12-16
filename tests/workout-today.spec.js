@@ -60,3 +60,25 @@ test('Repeat and save a routine from real history without copying completion or 
  expect(stored.sessions).toHaveLength(1);
  expect(stored.templates[0].entries[0].sets).toEqual([{reps:11,load:25}]);
 });
+
+test('After today’s workout, Workouts and Home say it is done and the next session is a preview',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.install({time:new Date('2026-12-15T16:00:00Z')});
+ await page.addInitScript(({profile})=>{
+  localStorage.setItem('hearth-guest','1');
+  localStorage.setItem('hearth-workouts-device',JSON.stringify({profile,sessions:[{id:'today-strength',date:'2026-12-15',entries:[
+   {exerciseId:'dumbbell-floor-press',sets:[{reps:10,load:25,effort:7},{reps:10,load:25,effort:8}]},{exerciseId:'goblet-squat',sets:[{reps:10,load:30,effort:7}]}]}]}));
+ },{profile});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ const home=page.locator('#homeWorkoutSummary');
+ await expect(home.locator('.workout-done-home')).toHaveText('Done today · 3 sets');
+ await expect(home.locator('.workout-next')).toContainText(/^Next /);
+ await expect(home.locator('[data-home-workout]')).toHaveText('Open workouts');
+ await page.locator('[data-app=workouts]').click();
+ const done=page.locator('.workout-next .workout-done-today');
+ await expect(done).toContainText('Done for today · 3 sets logged');
+ await expect(page.locator('.workout-next [data-workout-start]')).not.toHaveClass(/primary/);
+ await done.getByRole('button',{name:'Review log'}).click();
+ await expect(page.locator('#workoutDialog')).toBeVisible();
+});

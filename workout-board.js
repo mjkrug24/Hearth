@@ -8,13 +8,21 @@ const dateTitle=(date,today)=>date===today?'Today':dateFormat.format(parseDay(da
 const wordCount=(count,word)=>`${count} ${word}${count===1?'':'s'}`;
 const dayTypes={done:'Completed',planned:'Strength',recovery:'Recovery',unavailable:'Unavailable',limited:'No match'};
 
-function startActions(day,today,canSchedule){
+function startActions(day,today,canSchedule,doneToday=null){
  const label=day.date===today?'Start workout':'Use this workout today';
- return `<button type="button" class="primary" data-workout-start="${day.date}">${label}</button>${canSchedule?`<button type="button" class="button" data-workout-schedule="${day.date}">Find calendar time</button>`:''}`;
+ // After today's workout, a later session is a preview, not the next thing to do.
+ return `<button type="button" class="${doneToday&&day.date!==today?'button':'primary'}" data-workout-start="${day.date}">${label}</button>${canSchedule?`<button type="button" class="button" data-workout-schedule="${day.date}">Find calendar time</button>`:''}`;
 }
 
-function renderSession({next,today,variant,shorter,focusOptions,canSchedule,recovery,renderExercises}){
- if(!next)return `<section class="card workout-next workout-no-session"><h2>No session scheduled</h2><p class="muted">${esc(recovery||'Check your training days or start a routine.')}</p></section>`;
+const check='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+function doneTodayNote(day){
+ if(!day)return '';
+ const sets=day.sessions.reduce((sum,session)=>sum+sessionSets(session).length,0),last=day.sessions.at(-1);
+ return `<p class="workout-done-today">${check}<span><strong>Done for today</strong> · ${wordCount(sets,'set')} logged</span>${last?`<button type="button" class="text-button" data-workout-edit="${esc(last.id)}">Review log</button>`:''}</p>`;
+}
+
+function renderSession({next,today,variant,shorter,focusOptions,canSchedule,recovery,renderExercises,doneToday}){
+ if(!next)return `<section class="card workout-next workout-no-session">${doneTodayNote(doneToday)}<h2>No session scheduled</h2><p class="muted">${esc(recovery||'Check your training days or start a routine.')}</p></section>`;
  const {workout,minutes,focus,short}=variant;
  const totalSets=workout.exercises.reduce((sum,item)=>sum+item.sets,0);
  const easyNote=recovery&&workout.light?`${recovery.replace(/\.$/,'')}, so this session uses lighter volume.`
@@ -25,9 +33,10 @@ function renderSession({next,today,variant,shorter,focusOptions,canSchedule,reco
  </select></label>`:'';
  return `<section class="card workout-next workout-day workout-day-planned" aria-labelledby="nextWorkoutHeading">
   <div class="workout-session-banner">
+   ${doneTodayNote(doneToday)}
    <div class="workout-session-title"><p>${esc(next.date===today?'Today’s session':'Next session · '+dateTitle(next.date,today))}</p><h2 id="nextWorkoutHeading">${workoutFocusNames[focus]} strength</h2></div>
    <dl class="workout-session-stats"><div><dt>Time</dt><dd>About ${minutes} min</dd></div><div><dt>Exercises</dt><dd>${workout.exercises.length}</dd></div><div><dt>Sets</dt><dd>${totalSets}</dd></div></dl>
-   <div class="workout-start-actions">${startActions(next,today,canSchedule)}</div>
+   <div class="workout-start-actions">${startActions(next,today,canSchedule,doneToday)}</div>
    ${shortAction||focusControl?`<div class="workout-session-adjust">${focusControl}${shortAction}</div>`:''}
    ${easyNote?`<p class="workout-easy-note">${esc(easyNote)}</p>`:''}
   </div>
@@ -69,6 +78,7 @@ function renderQuickStarts(templates,recent){
 }
 
 export function workoutBoard(options){
- const {templates,recent,notices}=options;
- return `${notices?`<div class="workout-plan-notices">${notices}</div>`:''}${renderSession(options)}<div class="workout-board-side">${renderSchedule(options)}${renderQuickStarts(templates,recent)}</div>`;
+ const {templates,recent,notices,schedule=[],today}=options;
+ const doneToday=schedule.find(day=>day.date===today&&day.type==='done'&&day.sessions?.length)||null;
+ return `${notices?`<div class="workout-plan-notices">${notices}</div>`:''}${renderSession({...options,doneToday})}<div class="workout-board-side">${renderSchedule(options)}${renderQuickStarts(templates,recent)}</div>`;
 }
