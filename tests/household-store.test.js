@@ -176,3 +176,25 @@ test('resolving a personal conflict keeps independent settings and reviews a new
  assert.equal(store.data.settingsConflicts,undefined);
  assert.deepEqual(remote.settings,{macroLogs:[{id:'lunch',servings:2}],theme:'dark'});
 });
+
+test('Quick Add reads grocery amounts before or after the name, and leaves numbers that are part of it',()=>{
+ const g=text=>parseQuickAdd(text,'groceries');
+ assert.deepEqual(g('2 cartons of milk'),{name:'milk',amount:2,unit:'cartons'});
+ assert.deepEqual(g('6 eggs'),{name:'eggs',amount:6,unit:'each'});
+ assert.deepEqual(g('a gallon of milk'),{name:'milk',amount:1,unit:'gallon'});
+ assert.deepEqual(g('an apple'),{name:'apple',amount:1,unit:'each'});
+ assert.deepEqual(g('three bags of spinach'),{name:'spinach',amount:3,unit:'bags'});
+ assert.deepEqual(g('1.5 lb salmon'),{name:'salmon',amount:1.5,unit:'lb'});
+ assert.deepEqual(g('chicken thighs 2 lb'),{name:'chicken thighs',amount:2,unit:'lb'});
+ assert.deepEqual(g('eggs x12'),{name:'eggs',amount:12,unit:'each'});
+ for(const name of ['2% milk','7up','V8 juice','Three cheese pasta sauce','olive oil'])assert.deepEqual(g(name),{name,amount:1,unit:'each'});
+});
+
+test('Quick Add events take a time with am/pm even without "at", and noon',()=>{
+ const now=new Date(2026,8,16,12),e=text=>parseQuickAdd(text,'event',now);
+ assert.deepEqual(e('dentist friday 3pm'),{name:'dentist',due:'2026-09-18',time:'15:00'});
+ assert.deepEqual(e('standup 9:30am'),{name:'standup',due:'',time:'09:30'});
+ assert.deepEqual(e('Lunch with Sam noon tomorrow'),{name:'Lunch with Sam',due:'2026-09-17',time:'12:00'});
+ assert.deepEqual(e('Room 101 meeting tomorrow'),{name:'Room 101 meeting',due:'2026-09-17',time:''});
+ assert.equal(e('Dinner at 7').time,'07:00');
+});

@@ -8,12 +8,36 @@ const placeholder={
  recipe:'Search recipes',food:'Search recently logged foods',workout:'Search saved workouts'
 };
 
+// Grocery amounts can come first or last: "Milk, 2 cartons", "2 cartons of milk", "6 eggs", "a gallon of milk",
+// "chicken thighs 2 lb", "eggs x12". A number joined to the name ("2% milk", "7up") stays part of it.
+const groceryUnits='(?:lbs?|pounds?|oz|ounces?|g|grams?|kg|ml|l|liters?|litres?|cups?|cartons?|cans?|jars?|bottles?|bags?|box(?:es)?|packs?|packages?|bunch(?:es)?|dozen|loaf|loaves|gallons?|quarts?|pints?|heads?|cloves?|slices?|containers?|tubs?|blocks?|sticks?|bars?|rolls?|fillets?|each)';
+const wordAmounts={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
+const leadingAmount=new RegExp(`^(\\d+(?:\\.\\d+)?|${Object.keys(wordAmounts).join('|')})\\s+(?:(${groceryUnits})\\s+(?:of\\s+)?)?(\\S.*)$`,'i');
+const trailingAmount=new RegExp(`^(\\S.*?)\\s+(?:x\\s*)?(\\d+(?:\\.\\d+)?)\\s*(${groceryUnits})?$`,'i');
+export function parseGrocery(text){
+ const name=String(text||'').trim();
+ let m=name.match(/^(.+?),\s*(\d+(?:\.\d+)?)\s*(.*)$/);
+ if(m)return {name:m[1].trim(),amount:Number(m[2]),unit:m[3]||'each'};
+ m=name.match(leadingAmount);
+ // A spelled-out amount needs a unit ("two bags of spinach") unless it is just an article ("an apple").
+ if(m&&(m[2]||/^\d/.test(m[1])||/^(a|an|one)$/i.test(m[1])))return {name:m[3].trim(),amount:wordAmounts[m[1].toLowerCase()]??Number(m[1]),unit:m[2]||'each'};
+ m=name.match(trailingAmount);
+ if(m)return {name:m[1].trim(),amount:Number(m[2]),unit:m[3]||'each'};
+ return {name,amount:1,unit:'each'};
+}
+
 export function parseQuickAdd(text,type,now=new Date()){
  let name=text.trim(),due='',time='';
- if(type==='groceries'){const m=name.match(/^(.+?),\s*(\d+(?:\.\d+)?)\s*(.*)$/);return {name:m?m[1].trim():name,amount:m?Number(m[2]):1,unit:m?.[3]||'each'};}
+ if(type==='groceries')return parseGrocery(name);
  const days=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
  name=name.replace(/\b(today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i,word=>{const lower=word.toLowerCase();due=dateKey(addDays(now,lower==='today'?0:lower==='tomorrow'?1:(days.indexOf(lower)-now.getDay()+7)%7||7));return '';});
- if(type==='event')name=name.replace(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i,(whole,h,m,period)=>{h=Number(h);if(h>23||Number(m||0)>59||period&&(h<1||h>12))return whole;if(period)h=h%12+(period.toLowerCase()==='pm'?12:0);time=String(h).padStart(2,'0')+':'+(m||'00');return '';});
+ // "at 7" keeps 07:00 (no guessing PM); without "at", a time needs am/pm ("3pm", "3:30 pm"), and "noon" is 12:00.
+ const clock=(whole,h,m,period)=>{h=Number(h);if(h>23||Number(m||0)>59||period&&(h<1||h>12))return whole;if(period)h=h%12+(period.toLowerCase()==='pm'?12:0);time=String(h).padStart(2,'0')+':'+(m||'00');return '';};
+ if(type==='event'){
+  name=name.replace(/\b(?:at\s+)?noon\b/i,()=>{time='12:00';return '';});
+  if(!time)name=name.replace(/\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i,clock);
+  if(!time)name=name.replace(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i,clock);
+ }
  return {name:name.replace(/\s+/g,' ').trim(),due,time};
 }
 

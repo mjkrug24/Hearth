@@ -89,3 +89,19 @@ test('Quick Add saves groceries and tasks on Enter and stays open for the next o
  await quick.locator('#quickType').selectOption('groceries');await field.fill('Milk, 2 cartons');await quick.getByRole('button',{name:'Review details'}).click();
  await expect(quick.getByRole('button',{name:'Add',exact:true})).toBeHidden();await expect(quick.locator('#quickSave')).toBeVisible();
 });
+
+test('Quick Add understands amounts written naturally and event times without "at"',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await setup(page);
+ await page.click('#quickAddBtn');
+ await page.fill('#quickText','2 cartons of oat milk');await page.press('#quickText','Enter');
+ await expect(page.locator('#quickAdded')).toContainText('oat milk');
+ await page.fill('#quickText','chicken thighs 2 lb');await page.press('#quickText','Enter');
+ await expect(page.locator('#quickAdded')).toContainText('chicken thighs');
+ const groceries=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).groceries);
+ expect(groceries.map(item=>[item.name.toLowerCase(),item.amount,item.unit])).toEqual(expect.arrayContaining([['oat milk',2,'cartons'],['chicken thighs',2,'lb']]));
+ await page.selectOption('#quickType','event');
+ await page.fill('#quickText','Dentist Friday 3pm');await page.click('#quickReview');
+ await expect(page.locator('#quickName')).toHaveValue('Dentist');
+ await expect(page.locator('#quickDue')).toHaveValue('2026-09-18');
+ await expect(page.locator('#quickTime')).toHaveValue('15:00');
+});
