@@ -12,7 +12,8 @@ export const pantryAvailableOn=(item,date)=>!isDateKey(item.expires)||item.expir
 export const quantity=n=>Math.round(Number(n)*100)/100;
 // Recipe ingredient lines in plain English: "2 potatoes", "2 cups broccoli", "2 salmon fillets",
 // "1 tbsp olive oil". Abbreviated and metric units never change; counted units take a plural above one.
-const pluralUnits={slice:'slices',loaf:'loaves',serving:'servings',pack:'packs',bag:'bags',box:'boxes',bottle:'bottles',carton:'cartons',can:'cans',cup:'cups',clove:'cloves',fillet:'fillets',pinch:'pinches'};
+const pluralUnits={slice:'slices',loaf:'loaves',serving:'servings',pack:'packs',bag:'bags',box:'boxes',bottle:'bottles',carton:'cartons',can:'cans',cup:'cups',clove:'cloves',fillet:'fillets',pinch:'pinches',
+ gallon:'gallons',quart:'quarts',pint:'pints',jar:'jars',bunch:'bunches',head:'heads',package:'packages',container:'containers',tub:'tubs',stick:'sticks',bar:'bars',roll:'rolls',block:'blocks',piece:'pieces'};
 const unitAfterName=new Set(['clove','fillet']);
 function pluralWord(word){
  const lower=word.toLowerCase();
@@ -25,6 +26,11 @@ function pluralWord(word){
 }
 // Pluralizes the last word before any comma or bracket: "onion, diced" → "onions, diced".
 function pluralName(name){const match=String(name).match(/^(.*?)([A-Za-z]+)(\s*[,(].*)?$/);return match?match[1]+pluralWord(match[2])+(match[3]||''):name;}
+// "3 cups", "1 cup", "0.5 gallon", "2 lb": an amount and its unit for list rows ("each" and abbreviations stay as they are).
+export function amountWithUnit(amount,unit){
+ const count=quantity(amount),base=String(unit||'each').trim();
+ return count+' '+(count>1&&pluralUnits[base.toLowerCase()]?pluralUnits[base.toLowerCase()]:base);
+}
 export function ingredientLine(amount,unit,name){
  const count=quantity(amount),many=count>1,base=String(unit||'each').trim().toLowerCase(),label=String(name||'').trim();
  if(base==='each'||!base)return count+' '+(many?pluralName(label):label);

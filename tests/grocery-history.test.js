@@ -48,3 +48,9 @@ test('typicalKeepDays guesses short keep-by times for fresh food and none for sh
   ['Black pepper','each'],['Tomato sauce','jar'],['Canned tomatoes','can'],['',''],
  ])assert.equal(typicalKeepDays(name,unit),null,name);
 });
+
+test('amountWithUnit pluralizes counted units for list rows and leaves each and abbreviations alone',async()=>{
+ const {amountWithUnit}=await import('../household-model.js');
+ assert.deepEqual([[3,'cup'],[1,'cup'],[0.5,'gallon'],[2,'gallon'],[1.5,'cup'],[2,'fillet'],[2,'lb'],[3,'g'],[8,'each'],[2,''],[2,'cartons']].map(([n,u])=>amountWithUnit(n,u)),
+  ['3 cups','1 cup','0.5 gallon','2 gallons','1.5 cups','2 fillets','2 lb','3 g','8 each','2 each','2 cartons']);
+});

@@ -267,3 +267,12 @@ test('Putting groceries away fills typical keep-by dates for fresh food, marked 
  const pantry=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).pantry);
  expect(Object.fromEntries(pantry.map(item=>[item.name,item.expires]))).toEqual({Milk:'2026-12-28',Rice:'',Spinach:'2026-12-19'});
 });
+
+test('Grocery rows show amounts in plain English',async({page})=>{
+ await setup(page,[{id:'a',kind:'groceries',name:'Broccoli',amount:2,unit:'cup'},{id:'b',kind:'groceries',name:'Rice',amount:1,unit:'cup'},{id:'c',kind:'groceries',name:'Salmon',amount:2,unit:'fillet'}]);
+ await openList(page,'shopping');
+ const amount=name=>page.locator('#activeGroceries .list-row',{hasText:name}).locator('small').first();
+ await expect(amount('Broccoli')).toHaveText(/^2 cups\b/);
+ await expect(amount('Rice')).toHaveText(/^1 cup\b/);
+ await expect(amount('Salmon')).toHaveText(/^2 fillets\b/);
+});
