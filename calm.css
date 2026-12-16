@@ -439,3 +439,6 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 
 /* Phones: the cook-time and sort menus share one row of the recipe filters. */
 @media(max-width:700px){.recipe-filters select{flex:1 1 calc(50% - 5px);min-width:0}}
+
+/* Grocery suggestions: room between "Already on your list" and "Bought before". */
+#grocerySuggestions ul+p{margin-top:14px}

@@ -23,6 +23,18 @@ export function groceryMatches(groceries,name,unit){
   return unit===undefined?itemName.includes(query):itemName===query&&groceryUnit(item.unit).toLowerCase()===groceryUnit(unit).toLowerCase();
  }):[];
 }
+// Things bought before whose names contain the query (two letters or more): pantry items and
+// checked-off groceries, most recent first, one per name, leaving out anything already on the list.
+export function groceryHistory(pantry,groceries,name,limit=5){
+ const query=normalizedFood(name);if(query.length<2)return [];
+ const onList=new Set(groceries.filter(item=>!item.done).map(item=>normalizedFood(item.name))),seen=new Set();
+ const stamp=item=>String(item.updatedAt||item.createdAt||'');
+ return [...groceries.filter(item=>item.done),...pantry]
+  .filter(item=>typeof item?.name==='string'&&normalizedFood(item.name).includes(query))
+  .sort((a,b)=>stamp(b).localeCompare(stamp(a)))
+  .flatMap(item=>{const key=normalizedFood(item.name);if(onList.has(key)||seen.has(key))return [];seen.add(key);return [{name:item.name,unit:item.unit||'each'}];})
+  .slice(0,limit);
+}
 export function groceryQuantityChanges(rows,groceries){
  const updated=new Map();
  for(const row of rows){

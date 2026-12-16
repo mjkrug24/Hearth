@@ -177,3 +177,24 @@ test.describe('on a touch screen',()=>{
   await expect(page.locator('#toast')).not.toHaveText(/copied|Could not/);
  });
 });
+
+test('Bought before fills a checked-off item and its unit, ready for an amount',async({page})=>{
+ await setup(page,[{id:'a',kind:'groceries',name:'Greek yogurt',amount:2,unit:'cup',done:true},{id:'b',kind:'groceries',name:'Bananas',amount:6,unit:'each'}]);
+ await openList(page,'shopping');
+ const name=page.locator('#groceryForm [name=name]');
+ await name.fill('yog');
+ const suggestions=page.locator('#grocerySuggestions');
+ await expect(suggestions).toContainText('Bought before');
+ await suggestions.getByRole('button',{name:/Greek yogurt/}).click();
+ await expect(name).toHaveValue('Greek yogurt');
+ await expect(page.locator('#groceryForm [name=unit]')).toHaveValue('cup');
+ const amount=page.locator('#groceryForm [name=amount]');
+ await expect(amount).toBeFocused();
+ await expect(suggestions).toBeHidden();
+ await amount.fill('3');
+ await page.locator('#groceryForm button.primary').click();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).groceries.filter(item=>item.name==='Greek yogurt'&&!item.done).map(item=>[item.amount,item.unit]))).toEqual([[3,'cup']]);
+ // An item already on the list isn't offered again.
+ await name.fill('bana');
+ await expect(suggestions).not.toContainText('Bought before');
+});

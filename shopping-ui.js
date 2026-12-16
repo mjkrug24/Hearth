@@ -1,6 +1,6 @@
 import {dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {ingredientUnits} from './nutrition.js';
-import {shoppingListText,aisleFor,foodKey,groceryMatches,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
+import {shoppingListText,aisleFor,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
@@ -42,16 +42,23 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   if(pickedGrocery){
    const current=Number(pickedGrocery.amount)>0?`${pickedGrocery.amount} ${pickedGrocery.unit||'each'} on the list`:'Quantity not set';
    markup=`<span class="muted">${esc(current)}</span> ${button('Add separately','data-grocery-separate','text-button')}`;
-  }else if(matches.length){
-   markup='<p class="muted">Already on your list</p><ul class="quick-result-list">'+matches.map(item=>{
+  }else{
+   if(matches.length)markup='<p class="muted">Already on your list</p><ul class="quick-result-list">'+matches.map(item=>{
     const detail=[Number(item.amount)>0?`${item.amount} ${item.unit||'each'}`:'Quantity not set',item.quantity].filter(Boolean).join(' · ');
     return `<li><button type="button" class="button quick-result" data-grocery-match="${esc(item.id)}"><strong>${esc(item.name)}</strong><small>${esc(detail)}</small></button></li>`;
    }).join('')+'</ul>';
+   const again=groceryHistory(homeItems('pantry'),homeItems('groceries'),groceryName.value);
+   if(again.length)markup+='<p class="muted">Bought before</p><ul class="quick-result-list">'+again.map(item=>`<li><button type="button" class="button quick-result" data-grocery-again="${esc(item.name)}" data-unit="${esc(item.unit)}"><strong>${esc(item.name)}</strong><small>${esc(item.unit)}</small></button></li>`).join('')+'</ul>';
   }
   grocerySuggestions.classList.toggle('hidden',!markup);
   renderRegion(grocerySuggestions,markup,groceryName);
  }
 
+ function chooseUnit(unit){
+  temporaryUnit?.remove();temporaryUnit=null;
+  if(![...groceryUnit.options].some(option=>option.value===unit)){temporaryUnit=new Option(unit,unit);groceryUnit.add(temporaryUnit);}
+  groceryUnit.value=unit;
+ }
  function clearGroceryMatch(){
   pickedGrocery=null;
   groceryUnit.disabled=groceryNotes.disabled=false;
@@ -64,17 +71,19 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   if(event.target.closest('[data-grocery-separate]')){
    clearGroceryMatch();renderGrocerySuggestions();groceryName.focus();return;
   }
+  const again=event.target.closest('[data-grocery-again]');
+  if(again){
+   // Fill the name and its usual unit; the amount is up to you.
+   groceryName.value=again.dataset.groceryAgain;chooseUnit(again.dataset.unit||'each');
+   if(!(Number(groceryAmount.value)>0))groceryAmount.value='1';
+   grocerySuggestions.classList.add('hidden');groceryAmount.focus();groceryAmount.select();return;
+  }
   const id=event.target.closest('[data-grocery-match]')?.dataset.groceryMatch;
   const item=homeItems('groceries').find(item=>item.id===id&&!item.done);
   if(!item)return;
   pickedGrocery={...item};
   groceryName.value=item.name;
-  const unit=item.unit||'each';
-  temporaryUnit?.remove();temporaryUnit=null;
-  if(![...groceryUnit.options].some(option=>option.value===unit)){
-   temporaryUnit=new Option(unit,unit);groceryUnit.add(temporaryUnit);
-  }
-  groceryUnit.value=unit;groceryUnit.disabled=groceryNotes.disabled=true;
+  chooseUnit(item.unit||'each');groceryUnit.disabled=groceryNotes.disabled=true;
   if(!(Number(groceryAmount.value)>0))groceryAmount.value='1';
   groceryAmount.min='.01';groceryAmount.required=true;
   addGrocery.textContent='Add quantity';
