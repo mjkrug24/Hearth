@@ -273,3 +273,13 @@ test('Review shopping needs says when everything is covered and still lets you a
  await expect(dialog).toBeHidden();
  await expect.poll(async()=>(await saved(page)).groceries.find(item=>item.name===first.name).amount).toBe(before+1);
 });
+
+test('Meals → Today hides Upcoming cooking until something is planned in the next two days',async({page})=>{
+ await setup(page,{meals:[meal(today)],groceries:[],pantry:[]});
+ await expect(page.locator('#todayMealList')).toContainText(recipe.name);
+ await expect(page.locator('#upcomingCooking')).toBeHidden();
+ await page.click('#macroDayPrev');
+ // Seen from yesterday, today's meal is upcoming.
+ await expect(page.locator('#upcomingCooking')).toBeVisible();
+ await expect(page.locator('#upcomingCookingList')).toContainText(recipe.name);
+});

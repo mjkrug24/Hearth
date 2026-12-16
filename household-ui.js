@@ -348,7 +348,9 @@ export function installHousehold(ctx){
   const date=macroDate(),meals=homeItems('meals').filter(meal=>meal.due===date).sort(bySlot),tab=$('#mealTab-today');
   $('#todayMealHeading').textContent=date===today()?"Today's meals":parseDay(date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
   renderRegion($('#todayMealList'),meals.map(plannedMealCard).join('')||'<div class="today-empty"><p class="muted">No meals planned.</p>'+button('Log a food','id="jumpToFoodLog"','text-button')+'</div>',tab);
-  renderRegion($('#upcomingCookingList'),cookingRows(date),tab);
+  const upcoming=cookingRows(date);renderRegion($('#upcomingCookingList'),upcoming,tab);
+  // An empty Upcoming cooking card only repeats Home's Coming up, so it steps aside on Meals → Today.
+  $('#upcomingCooking').classList.toggle('hidden',!upcoming.includes('class="upcoming-meal"'));
   renderLeftoverBatches();
  }
  function renderLeftoverBatches(){
