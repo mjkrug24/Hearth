@@ -39,3 +39,25 @@ test('ingredient nutrition calculates from a label, then flags a changed incompa
  await expect(page.locator('#customRecipeDialog')).toBeHidden();
  expect(await getRecipe()).toMatchObject({macroSource:'review',macros:null,portions:[{unit:'cup',nutrition:{unit:'g'}}]});
 });
+
+test('On a phone, each recipe ingredient takes two lines with remove in the corner',async({page})=>{
+ await page.setViewportSize({width:360,height:740});
+ await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();
+ await page.click('#mealTab-recipes');
+ await page.click('#addRecipeBtn');
+ const rows=page.locator('#customRecipeDialog .ingredient-row');
+ await expect(rows).toHaveCount(2);
+ const geometry=await rows.first().evaluate(row=>{const box=selector=>row.querySelector(selector).getBoundingClientRect();return {amount:box('.ing-amount'),unit:box('.ing-unit'),remove:box('.remove-ing-btn'),name:box('.ing-name'),row:row.getBoundingClientRect()};});
+ // Remove shares the amount line, at the right, without covering the unit; the name keeps room.
+ expect(Math.abs(geometry.remove.top-geometry.amount.top)).toBeLessThan(4);
+ expect(geometry.remove.left).toBeGreaterThan(geometry.unit.right);
+ expect(geometry.remove.right).toBeLessThanOrEqual(geometry.row.right+1);
+ expect(geometry.remove.width).toBeGreaterThanOrEqual(44);
+ expect(geometry.name.width).toBeGreaterThan(150);
+ await expect(page.locator('#customRecipeCalories')).toHaveAttribute('placeholder','Auto');
+ await rows.first().getByRole('button',{name:'Remove ingredient'}).click();
+ await expect(rows).toHaveCount(1);
+});

@@ -142,7 +142,7 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
   $('#customRecipeIngredientsList').appendChild(div);
   attachPantryPicker(div);
  }
- $('#customRecipeProtein').closest('.form-grid').insertAdjacentHTML('afterbegin','<label>Calories per serving (optional)<input id="customRecipeCalories" type="number" min="0" max="9000" step="1" placeholder="Calculate from macros"></label>');
+ $('#customRecipeProtein').closest('.form-grid').insertAdjacentHTML('afterbegin','<label>Calories<input id="customRecipeCalories" type="number" min="0" max="9000" step="1" placeholder="Auto"></label>');
  const recipeNutritionFields=$('#customRecipeProtein').closest('fieldset');
  recipeNutritionFields.querySelector('.form-grid').insertAdjacentHTML('afterend','<label>Source of entered totals<select id="customRecipeMacroSource"><option value="entered">Entered values</option><option value="label">Package label</option><option value="reference">Reference values</option><option value="estimate">Estimate</option></select></label><p class="muted" id="ingredientNutritionPreview" aria-live="polite"></p>');
  const recipePictures=installRecipeImages();
