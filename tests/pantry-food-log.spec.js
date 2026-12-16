@@ -109,3 +109,22 @@ test('Logging a food you logged before fills in its nutrition, only in empty fie
  const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')));
  expect(logs.at(-1)).toMatchObject({date:'2026-12-14',name:'protein bar',perServing:{protein:21,carbs:23,fat:10}});
 });
+
+test('With no daily targets, the food log says so and Set targets opens the form',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-14T18:00:00Z')});
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();
+ await expect(page.locator('#macroTargetSummary')).toHaveText('Not set');
+ await expect(page.locator('.macro-targets-prompt')).toContainText("Set daily targets to see what's left each day");
+ await page.getByRole('button',{name:'Set targets',exact:true}).click();
+ await expect(page.locator('#macroTargetsDetails')).toHaveAttribute('open','');
+ await expect(page.locator('#macroTargetProtein')).toBeFocused();
+ await page.keyboard.type('150');await page.fill('#macroTargetCarbs','200');await page.fill('#macroTargetFat','60');
+ await page.getByRole('button',{name:'Save targets'}).click();
+ await expect(page.locator('#macroTargetSummary')).toHaveText('150 P · 200 C · 60 F');
+ await expect(page.locator('.macro-targets-prompt')).toHaveCount(0);
+ await expect(page.locator('#macroProgress')).toContainText('remaining');
+});
