@@ -6,7 +6,7 @@ import {validateChanges} from '../api/_lib/household.js';
 const stock=(name,amount,unit='each',extra={})=>({id:crypto.randomUUID(),kind:'pantry',name,amount,unit,...extra});
 const recipe={id:'custom',name:'Dinner',servings:2,minutes:10,ingredients:['tomato'],portions:[{name:'tomato',amount:3,unit:'each'}],steps:['Cook.']};
 test('Legacy meal references become stable snapshots and survive reordered/deleted recipes',()=>{const meals=migrateMeals([{name:recipes[2].name,recipeId:2,servings:2}],recipes);assert.equal(meals[0].recipeId,recipes[2].id);assert.deepEqual(recipeFor(meals[0],[]),recipes[2]);const original=recipes[2].name;meals[0].recipeSnapshot.name='Copy';assert.equal(recipes[2].name,original);assert.equal(recipeFor({name:'Lost',recipeId:999},recipes),undefined);});
-test('Shopping subtracts pantry and all groceries, retaining unit mismatches',()=>{const rows=shoppingPreview([{recipeSnapshot:recipe,servings:4}],[],[stock('tomatoes',2),stock('tomato',500,'g')],[stock('tomato',1,'each',{done:true})]);assert.equal(rows[0].required,6);assert.equal(rows[0].amount,3);assert.match(rows[0].warning,/Different units/);assert.throws(()=>shoppingPreview([{name:'Missing',recipeId:'missing'}],[],[],[]),/replacement/);});
+test('Shopping subtracts pantry and all groceries, retaining unit mismatches',()=>{const rows=shoppingPreview([{recipeSnapshot:recipe,servings:4}],[],[stock('tomatoes',2),stock('tomato',500,'g')],[stock('tomato',1,'each',{done:true})]);assert.equal(rows[0].required,6);assert.equal(rows[0].amount,3);assert.match(rows[0].warning,/^Tomato: there is also 500 g at home, which can't be counted in each\. Check it by hand\.$/);assert.throws(()=>shoppingPreview([{name:'Missing',recipeId:'missing'}],[],[],[]),/replacement/);});
 test('Planned shopping pools uncooked meals and subtracts pantry, purchased, and listed groceries once',()=>{
  const meals=[{recipeSnapshot:recipe,servings:2},{recipeSnapshot:recipe,servings:4},{recipeSnapshot:recipe,servings:20,done:true}];
  const pantry=[stock('tomatoes',2)],listed=stock('tomato',1,'each',{kind:'groceries',done:false,aisle:'Farm stand',notes:'Buy ripe',assignedTo:'alex',updated_at:'2026-12-01T12:00:00Z'}),purchased=stock('tomato',2,'each',{kind:'groceries',done:true});
@@ -92,4 +92,15 @@ test('Undo restores touched inventory and refuses a newer server revision',()=>{
  assert.deepEqual(reverseFoodChanges(before,after,{pantry:[saved]}),[{item:original}]);
  assert.throws(()=>reverseFoodChanges(before,after,{pantry:[{...saved,updated_at:'later'}]}),/changed/);
  assert.throws(()=>reverseFoodChanges(before,after,{pantry:[{...saved,pending:true}]}),/changed/);
+});
+
+test('Shopping review names food kept in units that cannot be counted against the recipe',()=>{
+ const recipe={id:'salad',name:'Salad',servings:2,portions:[{name:'olive oil',amount:1,unit:'tbsp'},{name:'eggs',amount:2,unit:'each'}]};
+ const meal={id:'m',name:'Salad',recipeId:'salad',servings:2,due:'2026-09-16'};
+ const pantry=[{name:'Olive oil',amount:1,unit:'bottle',kind:'pantry'},{name:'Olive oil',amount:0,unit:'jar',kind:'pantry'}];
+ const groceries=[{name:'Olive oil',amount:2,unit:'bottle',kind:'groceries'}];
+ const [oil,eggs]=shoppingPreview([meal],[recipe],pantry,groceries,'2026-09-15');
+ assert.equal(oil.warning,"Olive oil: there is also 1 bottle at home and 2 bottles on the list, which can't be counted in tbsp. Check it by hand.");
+ assert.equal(oil.amount,1);
+ assert.equal(eggs.warning,'');
 });

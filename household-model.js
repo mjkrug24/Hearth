@@ -156,8 +156,11 @@ export function shoppingPreview(meals,recipes,pantry,groceries,asOf=localDay()){
   const listed=groceries.filter(item=>ingredientKey(item)===key).reduce((sum,item)=>sum+measuredAmount(item),0);
   const display=amount=>quantity(inUnit(amount,portion.unit));
   const warnings=[];
-  if([...pantry,...groceries].some(item=>normalizedFood(item.name)===normalizedFood(portion.name)&&ingredientKey(item)!==key)){
-   warnings.push('Different units also listed. Review them separately.');
+  const otherUnits=(items,where)=>items.filter(item=>normalizedFood(item.name)===normalizedFood(portion.name)&&ingredientKey(item)!==key&&quantity(item.amount)>0).map(item=>amountWithUnit(item.amount,item.unit)+' '+where);
+  const others=[...otherUnits(pantry,'at home'),...otherUnits(groceries,'on the list')];
+  if(others.length){
+   const food=portion.name.charAt(0).toUpperCase()+portion.name.slice(1);
+   warnings.push(`${food}: there is also ${others.join(' and ')}, which can't be counted in ${portion.unit||'each'}. Check it by hand.`);
   }
   if(skippedDatedStock)warnings.push(`${portion.name}: some pantry dates pass before the meal.`);
   const warning=warnings.join(' ');
