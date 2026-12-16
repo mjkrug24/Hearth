@@ -1,7 +1,7 @@
 {
   "name": "Hearth",
   "short_name": "Hearth",
-  "description": "Shared household calendar, tasks, groceries, and meal planning.",
+  "description": "Shared household calendar, tasks, groceries, meal planning, food log, and workouts.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -31,6 +31,60 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Shopping list",
+      "short_name": "Shopping",
+      "description": "Open the grocery list",
+      "url": "/#shopping",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Food log",
+      "short_name": "Food log",
+      "description": "Log what you ate today",
+      "url": "/#food-log",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Workouts",
+      "short_name": "Workouts",
+      "description": "Open today’s workout",
+      "url": "/#workouts",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Calendar",
+      "short_name": "Calendar",
+      "description": "Open the calendar and tasks",
+      "url": "/#calendar",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

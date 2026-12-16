@@ -2,6 +2,7 @@ import {installRecipeEditor} from './recipe-editor.js';
 import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
+import {shortcutLinks} from './shortcuts.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
 import {buildBackup,backupFileName,downloadJSON,readBackup,restorePlan,restoreSummary} from './backup.js';
 import {createMonthView} from './calendar-month.js';
@@ -1066,6 +1067,9 @@ let householdUI=installHousehold({
 await householdUI.migrateLocal();
 installQuickAdd({homeChange,homeItems,openEvent,toast,saveGroceries:householdUI.saveGroceries,getShoppingScope:householdUI.getShoppingScope,getActions:householdUI.quickAddActions,getScope:()=>state.homeAccount});
 householdUI.navigate(state.app,false);theme();render();renderHome();
+// Installed-app shortcuts open one place by hash; the hash is cleared so a reload returns to the remembered page.
+function openShortcut(){const link=shortcutLinks[location.hash];if(!link)return;history.replaceState(null,'',location.pathname+location.search);householdUI.openPlace(link.go,link.section);}
+openShortcut();addEventListener('hashchange',openShortcut);
 let callbackError='';
 if(provider==='supabase'){
  try{

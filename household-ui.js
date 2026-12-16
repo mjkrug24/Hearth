@@ -695,8 +695,8 @@ export function installHousehold(ctx){
  };
  $('#restoreRecipes').onclick=()=>{const count=hiddenRecipes().length;if(!count||!saveHiddenRecipes([]))return;recipeCards();toast(count===1?'Recipe restored.':count+' recipes restored.');};
  let postponed=null;$('#postponeForm').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('.primary');b.disabled=true;try{await homeChange('tasks',{...postponed,due:$('#postponeDate').value,scheduledDue:postponed.scheduledDue||postponed.due});$('#postponeDialog').close();}catch(err){$('#postponeError').textContent=err.message;}finally{b.disabled=false;}};
- function openDashboardLink(link){
-  const {go,goSection}=link.dataset;
+ function openDashboardLink(link){openPlace(link.dataset.go,link.dataset.goSection);}
+ function openPlace(go,goSection){
   if(goSection)sections[go]=goSection;
   if(goSection==='today')$('#macroDate').value=today();
   navigate(go);
@@ -773,5 +773,5 @@ export function installHousehold(ctx){
   }}));
   return [...recipes,...foods,...workouts.quickAddActions()];
  }
- return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,saveGroceries,getShoppingScope:activityKey,restoreItems:changes=>batch('Restore from backup',changes)};
+ return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,saveGroceries,getShoppingScope:activityKey,openPlace,restoreItems:changes=>batch('Restore from backup',changes)};
 }

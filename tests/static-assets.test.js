@@ -44,3 +44,16 @@ test('index.html preloads every startup module, and only published ones',()=>{
  assert.deepEqual(links,modules);
  assert.ok(html.indexOf('modulepreload')<html.indexOf('<script type="module" src="app.js"></script>'));
 });
+
+test('every installed-app shortcut opens a place the app knows, with a published icon',async()=>{
+ const {shortcutLinks}=await import('../shortcuts.js');
+ const manifest=JSON.parse(readFileSync(root+'manifest.json','utf8'));
+ assert.ok(manifest.shortcuts.length>=1);
+ for(const shortcut of manifest.shortcuts){
+  const url=new URL(shortcut.url,'https://hearth.example/');
+  assert.equal(url.pathname,'/');
+  assert.equal(url.search,'',`${shortcut.name} must use a hash so the cached app loads it offline`);
+  assert.ok(shortcutLinks[url.hash],`${shortcut.name} opens ${url.hash}`);
+  for(const icon of shortcut.icons||[])assert.ok(publicFiles.includes(icon.src),`${icon.src} is published`);
+ }
+});
