@@ -26,3 +26,11 @@ export function weekChartHTML(days,{selected,target}){
   table:{head:['Day','Calories','Protein (g)'],rows:days.map(day=>[dayLabel(day.date,{weekday:'short',month:'short',day:'numeric'}),number(day.calories),String(day.protein)])}
  });
 }
+
+// One day's food copied to another: new ids, in the original order, and no link to a planned
+// meal (the copy isn't a serving eaten from that meal).
+export function copyDayEntries(logs,from,to,{now=new Date(),newId=()=>crypto.randomUUID()}={}){
+ return logs.filter(entry=>entry.date===from)
+  .sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')))
+  .map((entry,index)=>{const {id:_id,mealId:_meal,createdAt:_created,updatedAt:_updated,...rest}=entry;return {...rest,id:newId(),date:to,createdAt:new Date(now.getTime()+index).toISOString()};});
+}

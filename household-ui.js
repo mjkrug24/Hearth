@@ -8,7 +8,7 @@ import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
 import {dayNutrition,repeatWeekPlan} from './meal-week.js';
-import {recentDays,weekChartHTML} from './macro-history.js';
+import {recentDays,weekChartHTML,copyDayEntries} from './macro-history.js';
 import {installColumnChartTips} from './column-chart.js';
 import {normalizeBodyWeights,recordWeight,weightTrendHTML,installWeightTrend} from './body-weight.js';
 import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings} from './leftovers.js';
@@ -224,6 +224,12 @@ export function installHousehold(ctx){
   }
   return [...recent.values()];
  }
+ // On an empty day, offer the day before's food in one tap: handy when meals repeat, such as meal prep.
+ function copyDayButton(date){
+  const before=dateKey(addDays(parseDay(date),-1)),count=macroLogs().filter(entry=>entry.date===before).length;if(!count)return '';
+  const day=friendlyDay(before,today()),label=day==='Yesterday'?'yesterday':day==='Today'?'today':day;
+  return button(`Copy ${esc(label)}’s food (${count} ${count===1?'item':'items'})`,`data-copy-food-day="${before}"`);
+ }
  function renderMacros(){
   const targets=macroTargets(),date=macroDate(),entries=macroLogs().filter(entry=>entry.date===date).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))),totals=dayMacros(entries,date);
   const accountChanged=$('#macroTargetsForm').dataset.account!==state.homeAccount;
@@ -244,7 +250,7 @@ export function installHousehold(ctx){
   if(document.activeElement!==weightInput)weightInput.value=dayWeight?String(dayWeight.weight):'';
   renderRegion($('#bodyWeightTrend'),weightTrendHTML(weights,date),$('#bodyWeightInput'));
   $('#macroLogCount').textContent=entries.length?`${entries.length} logged`:'';
-  renderRegion($('#macroLogList'),entries.map(entry=>`<div class="macro-log-row"><span><strong>${esc(entry.name)}</strong><small>${entry.servings?`${esc(entry.servings)} serving${entry.servings===1?'':'s'} · `:''}${Math.round(entry.macros.protein*10)/10} g protein · ${Math.round(entry.macros.carbs*10)/10} g carbs · ${Math.round(entry.macros.fat*10)/10} g fat · ${macroCalories(entry.macros)} kcal</small><small>${esc(nutritionDescription(entry))}</small></span><div class="macro-log-actions">${button(icon('edit'),`data-edit-macro="${esc(entry.id)}" aria-label="Edit ${esc(entry.name)} in macro log"`,'icon')}${button(icon('close'),`data-delete-macro="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)} from macro log"`,'icon')}</div></div>`).join('')||'<p class="muted">No food logged for this day.</p>',$('#macroTracker'));
+  renderRegion($('#macroLogList'),entries.map(entry=>`<div class="macro-log-row"><span><strong>${esc(entry.name)}</strong><small>${entry.servings?`${esc(entry.servings)} serving${entry.servings===1?'':'s'} · `:''}${Math.round(entry.macros.protein*10)/10} g protein · ${Math.round(entry.macros.carbs*10)/10} g carbs · ${Math.round(entry.macros.fat*10)/10} g fat · ${macroCalories(entry.macros)} kcal</small><small>${esc(nutritionDescription(entry))}</small></span><div class="macro-log-actions">${button(icon('edit'),`data-edit-macro="${esc(entry.id)}" aria-label="Edit ${esc(entry.name)} in macro log"`,'icon')}${button(icon('close'),`data-delete-macro="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)} from macro log"`,'icon')}</div></div>`).join('')||'<p class="muted">No food logged for this day.</p>'+copyDayButton(date),$('#macroTracker'));
   const recent=recentFoods(8);
   $('.macro-recent').classList.toggle('hidden',!recent.length);
   renderRegion($('#macroRecentFoods'),recent.map(entry=>button(esc(entry.name),`data-repeat-macro="${esc(entry.id)}"`)).join(''),$('.macro-manual summary'));
@@ -678,6 +684,7 @@ export function installHousehold(ctx){
  $('#undoMacroDelete').onclick=()=>{try{if(!deletedMacro||deletedMacro.account!==state.homeAccount)return;const entry=deletedMacro.entry,logs=macroLogs();if(!logs.some(row=>row.id===entry.id))saveMacro('logs',[...logs,entry]);deletedMacro=null;renderMacros();toast('Food restored');}catch(error){toast(error.message);}};
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.mealView)chooseSection('meals',b.dataset.mealView);if(b.dataset.shoppingView){if(state.app!=='shopping')navigate('shopping');chooseSection('shopping',b.dataset.shoppingView);}if(b.dataset.weekDay){weekDay=b.dataset.weekDay;renderWeek();$('#mealWeekDays [data-week-day="'+weekDay+'"]')?.focus({preventScroll:true});}if(b.dataset.recipeIntent)setRecipeIntent(b.dataset.recipeIntent);if(b.dataset.editMeal){const meal=homeItems('meals').find(item=>item.id===b.dataset.editMeal);if(meal)openMeal(meal,'plan');}
+  if(b.dataset.copyFoodDay){try{const date=macroDate(),copied=copyDayEntries(macroLogs(),b.dataset.copyFoodDay,date);if(!copied.length||macroLogs().some(entry=>entry.date===date))return;saveMacro('logs',[...macroLogs(),...copied]);toast(`Copied ${copied.length} ${copied.length===1?'item':'items'} to this day.`);}catch(error){toast(error.message);}}
   if(b.dataset.editMacro)openMacroEditor(b.dataset.editMacro);
   if(b.dataset.repeatMacro)openMacroEditor(b.dataset.repeatMacro,true);
   if(b.dataset.deleteMacro){try{const logs=macroLogs(),entry=logs.find(row=>row.id===b.dataset.deleteMacro);if(!entry)return;saveMacro('logs',logs.filter(row=>row.id!==entry.id));deletedMacro={entry,account:state.homeAccount};renderMacros();toast('Removed from macro log');}catch(error){toast(error.message);}}
