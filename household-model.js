@@ -286,6 +286,36 @@ export function aisleFor(name,unit){
  return aisleRules.find(([,pattern])=>pattern.test(n))?.[0]||'Pantry & other';
 }
 
+// Typical days a fresh grocery keeps once home (fridge, or counter for bananas, bread and onions), kept on
+// the short side of common food-safety guidance. Used only to prefill an editable Expires date when
+// groceries are put away; shelf-stable, frozen and unknown foods get no guess. First match wins.
+const keepRules=[
+ [3,/\b(deli|ham|lunch ?meat|cold cuts?)\b/],
+ [7,/\bbacon\b/],
+ [2,/\b(chicken|turkey|ground|mince|sausages?|fish|salmon|tuna steak|cod|tilapia|shrimp|prawns?|scallops?)\b/],
+ [3,/\b(beef|pork|steak|lamb|chops?|roast)\b/],
+ [21,/\beggs?\b/],
+ [30,/\bbutter\b/],
+ [7,/\b(mozzarella|feta|ricotta|cottage|brie|goat cheese|cream cheese|burrata|paneer)\b/],
+ [21,/\b(cheddar|parmesan|swiss|gouda|gruyere|pecorino|provolone|monterey|colby)\b/],
+ [7,/\b(milk|cream|yogurt|kefir|cheese|tofu|hummus)\b/],
+ [3,/\b(berr(y|ies)|strawberr(y|ies)|raspberr(y|ies)|blueberr(y|ies)|blackberr(y|ies))\b/],
+ [7,/\b(green onions?|scallions?|spring onions?|leeks?)\b/],
+ [4,/\b(bananas?|avocados?|bread|sourdough|baguette)\b/],
+ [5,/\b(lettuce|spinach|kale|arugula|greens|salad|cilantro|parsley|basil|mint|dill|herbs?|mushrooms?|tomato|broccoli|cauliflower|zucchini|squash|asparagus|green beans?|corn|peach(es)?|plums?|grapes?|pears?)\b/],
+ [7,/\b(cucumbers?|peppers?|jalape(n|ñ)os?|eggplants?|brussels sprouts?)\b/],
+ [14,/\b(celery|cabbage|lemons?|limes?)\b/],
+ [21,/\b(apples?|oranges?|carrots?|ginger|potato|beets?|sweet potato)\b/],
+ [30,/\b(onions?|garlic|shallots?)\b/],
+];
+const keepsLong=/\b(chips?|juice|crumbs?|jerky|crackers?|cereal|flour|sugar|oil|vinegar|jam|jelly|honey|syrup|pickles?|soup|beans in)\b/;
+export function typicalKeepDays(name,unit){
+ const n=normalizedFood(name),aisle=aisleFor(name,unit);
+ if(!n||aisle==='Frozen'||keepsLong.test(n)||aisleRules[1][1].test(n)||['can','jar'].includes(String(unit||'').toLowerCase()))return null;
+ if(String(unit||'').toLowerCase()==='bottle'&&!/\b(milk|cream|kefir)\b/.test(n))return null;
+ return keepRules.find(([,pattern])=>pattern.test(n))?.[0]??null;
+}
+
 // Plain text of the groceries still to buy, grouped by aisle, for pasting into a message or another app.
 export function shoppingListText(groceries=[]){
  const active=groceries.filter(item=>item?.name&&!item.done),aisles=new Map();

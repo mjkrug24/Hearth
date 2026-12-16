@@ -33,3 +33,18 @@ test('groceries land in the right aisle, using the unit for canned and bottled g
   ['frozen peas',,'Frozen'],['ice cream',,'Frozen'],['soy sauce',,'Pantry & other'],['heavy cream',,'Dairy & eggs'],['brown rice',,'Pantry & other']];
  for(const [name,unit,aisle] of cases)assert.equal(aisleFor(name,unit),aisle,`${name} (${unit||'no unit'})`);
 });
+
+test('typicalKeepDays guesses short keep-by times for fresh food and none for shelf-stable or frozen',async()=>{
+ const {typicalKeepDays}=await import('../household-model.js');
+ for(const [name,unit,days] of [
+  ['Milk','gallon',7],['Greek yogurt','cup',7],['Eggs','each',21],['Cheddar cheese','each',21],['Fresh mozzarella','each',7],
+  ['Chicken breast','lb',2],['Ground beef','lb',2],['Pork chops','lb',3],['Deli turkey','lb',3],['Salmon','fillet',2],
+  ['Strawberries','pint',3],['Bananas','each',4],['Bread','loaf',4],['Spinach','bag',5],['Bell pepper','each',7],
+  ['Green onions','bunch',7],['Onions','each',30],['Sweet potatoes','each',21],['Lemons','each',14],
+ ])assert.equal(typicalKeepDays(name,unit),days,name);
+ for(const [name,unit] of [
+  ['Chicken broth','carton'],['Coconut milk','can'],['Peanut butter','jar'],['Olive oil','bottle'],['Rice','bag'],['Pasta','box'],
+  ['Frozen peas','bag'],['Ice cream','each'],['Bread crumbs','box'],['Potato chips','bag'],['Orange juice','carton'],
+  ['Black pepper','each'],['Tomato sauce','jar'],['Canned tomatoes','can'],['',''],
+ ])assert.equal(typicalKeepDays(name,unit),null,name);
+});

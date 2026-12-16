@@ -1,6 +1,6 @@
-import {dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
+import {addDays,dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {ingredientUnits} from './nutrition.js';
-import {shoppingListText,aisleFor,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
+import {shoppingListText,aisleFor,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,typicalKeepDays,useSoon} from './household-model.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
@@ -202,7 +202,9 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const details=purchased.map(item=>{
    const unit=preferredPantryUnit(item.name,item.unit||'each'),slices=unit==='slice'&&item.unit!=='slice',whole=wholeToBuy(item.amount,item.unit);
    const note=slices?'Enter the total slices or choose the purchased unit.':[whole?`Recipes need ${item.amount} ${item.unit||'each'}`:'',item.quantity].filter(Boolean).join(' · ');
-   return {...item,unit,expires:'',amount:slices?'':bought(item).amount,note};
+   // Fresh food starts with a typical keep-by date; the dialog marks it as an estimate until it's changed.
+   const keep=typicalKeepDays(item.name,item.unit);
+   return {...item,unit,expires:'',suggestedExpires:keep?dateKey(addDays(new Date(),keep)):'',amount:slices?'':bought(item).amount,note};
   });
   const editors=new Map();
   let confirmedProducts=[];
@@ -241,7 +243,12 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    wrap.className='pantry-transfer';
    line.before(wrap);wrap.append(line);
    wrap.insertAdjacentHTML('beforeend',`<label class="compact-field pantry-transfer-expiry">Expires<input type="date" aria-label="${esc(item.name)} expiration date"></label>`);
-   const expiry=wrap.querySelector('input[type=date]');expiry.value=item.expires||'';
+   const expiry=wrap.querySelector('input[type=date]');expiry.value=details[index].suggestedExpires;
+   if(details[index].suggestedExpires){
+    const hint=document.createElement('small');hint.className='expiry-estimate';hint.id='expiryEstimate-'+index;hint.textContent='Estimate · check the package';
+    expiry.closest('label').after(hint);expiry.setAttribute('aria-describedby',hint.id);
+    expiry.addEventListener('change',()=>{hint.remove();expiry.removeAttribute('aria-describedby');},{once:true});
+   }
    let editedAmount=false,editedUnit=false;
    amount.addEventListener('input',()=>{editedAmount=true;});
    const editor=installPantryNutrition(wrap,{stockUnit:unit,findProduct,isCurrent:()=>dialog.open,onProduct(result){

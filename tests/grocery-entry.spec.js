@@ -248,3 +248,22 @@ test('Clear checked appears once something is ticked and says the items skip the
  await expect(clear).toBeHidden();
  await expect(page.locator('#activeGroceries')).toContainText('Bananas');
 });
+
+test('Putting groceries away fills typical keep-by dates for fresh food, marked as estimates',async({page})=>{
+ await setup(page,[{id:'a',kind:'groceries',name:'Milk',amount:1,unit:'gallon',done:true},{id:'b',kind:'groceries',name:'Rice',amount:1,unit:'bag',done:true},{id:'c',kind:'groceries',name:'Spinach',amount:1,unit:'bag',done:true}]);
+ await openList(page,'shopping');
+ await page.locator('#transferPurchased').click();
+ const dialog=page.locator('#previewDialog');
+ // The clock is 2026-12-14: milk keeps about a week, spinach about five days, rice gets no guess.
+ await expect(dialog.getByLabel('Milk expiration date')).toHaveValue('2026-12-21');
+ await expect(dialog.getByLabel('Spinach expiration date')).toHaveValue('2026-12-19');
+ await expect(dialog.getByLabel('Rice expiration date')).toHaveValue('');
+ await expect(dialog.getByText('Estimate · check the package')).toHaveCount(2);
+ await expect(dialog.getByLabel('Milk expiration date')).toHaveAccessibleDescription('Estimate · check the package');
+ await dialog.getByLabel('Milk expiration date').fill('2026-12-28');
+ await expect(dialog.getByText('Estimate · check the package')).toHaveCount(1);
+ await dialog.locator('#confirmPreview').click();
+ await expect(dialog).toBeHidden();
+ const pantry=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).pantry);
+ expect(Object.fromEntries(pantry.map(item=>[item.name,item.expires]))).toEqual({Milk:'2026-12-28',Rice:'',Spinach:'2026-12-19'});
+});

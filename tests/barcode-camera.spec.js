@@ -106,7 +106,9 @@ test('A confirmed barcode remembers package size and nutrition for the next purc
  await expect(dialog.getByLabel(`${loaf} quantity`)).toHaveValue('40',{timeout:15000});
  await expect(dialog.locator('[data-label-macro=calories]')).toHaveValue('70');
  await expect(dialog.getByLabel(`${loaf} unit`)).toHaveValue('slice');
- await expect(dialog.getByLabel(`${loaf} expiration date`)).toHaveValue('');
+ // The last purchase's date isn't reused; fresh bread starts with a typical keep-by estimate instead.
+ await expect(dialog.getByLabel(`${loaf} expiration date`)).not.toHaveValue('2026-12-31');
+ await expect(dialog.getByText('Estimate · check the package')).toBeVisible();
  expect(requested).toHaveLength(1);
  await dialog.getByLabel(`${loaf} expiration date`).fill('2027-01-02');
  await dialog.locator('#confirmPreview').click();
