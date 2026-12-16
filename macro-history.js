@@ -38,13 +38,15 @@ export function weekChartHTML(days,{selected,target}){
 }
 
 // Hover and keyboard focus show the same tooltip; the column slot is the hit target, not just the bar.
+// The tooltip sits beside the column, inside the plot, so it never covers the bar or the caption.
 export function installWeekChartTips(root){
  const show=column=>{
   const tip=root.querySelector('.week-chart-tip');if(!tip)return;
   tip.querySelector('strong').textContent=column.dataset.kcal;tip.querySelector('span').textContent=column.dataset.detail;
   tip.hidden=false;
   const plot=column.parentElement.getBoundingClientRect(),box=column.getBoundingClientRect();
-  tip.style.left=Math.min(Math.max(box.left-plot.left+box.width/2-tip.offsetWidth/2,0),plot.width-tip.offsetWidth)+'px';
+  const right=box.right-plot.left+6,left=box.left-plot.left-tip.offsetWidth-6;
+  tip.style.left=(right+tip.offsetWidth<=plot.width||left<0?Math.min(right,plot.width-tip.offsetWidth):left)+'px';
  };
  const hide=()=>{const tip=root.querySelector('.week-chart-tip');if(tip)tip.hidden=true;};
  root.addEventListener('pointerover',event=>{const column=event.target.closest?.('.week-chart-col');if(column)show(column);});
