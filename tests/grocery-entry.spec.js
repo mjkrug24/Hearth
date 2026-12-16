@@ -132,3 +132,13 @@ test('On phones the quantity fields appear once an item is started',async({page}
  await page.locator('#groceryList').click({position:{x:2,y:2}});
  await expect(options).toBeHidden();
 });
+
+test('On phones the pantry amount, unit and expiration appear once an item is started',async({page})=>{
+ await setup(page,[]);
+ await openList(page,'shopping');await page.locator('#shoppingTab-pantry').click();
+ const details=page.locator('#pantryForm').locator('[name=amount],[name=unit],[name=expires]');
+ for(const field of await details.all())await expect(field).toBeHidden();
+ await expect(page.locator('#pantryForm .pantry-nutrition')).toBeVisible();
+ await page.locator('#pantryForm [name=name]').fill('Rice');
+ for(const field of await details.all())await expect(field).toBeVisible();
+});
