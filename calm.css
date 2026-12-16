@@ -421,3 +421,6 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
  .print-recipe-note,.print-recipe-source{color:#444;font-size:10pt}
  .print-recipe-source{margin-top:8mm;word-break:break-all}
 }
+
+/* Meal prep: freezing advice for portions past the fridge window. */
+.prep-freeze{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--brand-wash);color:var(--text);font-size:13px;line-height:1.45}

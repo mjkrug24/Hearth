@@ -135,6 +135,8 @@ Planned meals lead with **Start cooking**; cooked meals lead with **Log eaten** 
 
 For meal prep, open **Meal prep** while planning a recipe (or from a planned meal's menu). Tap the days you will eat it, choose the meal slot and servings per portion, then plan the meal. The batch cooks its own servings plus every portion, so shopping covers it once and the portions need no cooking. **Edit plan** shows the same days: add or drop a day, or clear them all, and only those portions change. The batch cannot be moved after its first portion, and removing it offers to remove its portions too.
 
+Cooked food keeps 3–4 days in the fridge, so when a prepped portion falls more than 4 days after cooking, **Meal prep** suggests freezing it on cooking day and thawing it in the fridge the night before.
+
 After cooking, choose **Count leftovers** in the meal menu. The **Leftovers** card shows the household portions available to schedule. **Plan leftovers** reserves servings and carries the cooked recipe and nutrition to the new date. Removing the reservation offers a choice to return servings to the original batch. Personal food logs keep their own portions.
 
 The weekly meal draft can check visible calendars to favor quick dinners or leftovers on busy evenings. **Find calendar time** on the next workout suggests an opening and fills the event editor. Review the calendar, time, and duration, then save to add the event.

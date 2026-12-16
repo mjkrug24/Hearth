@@ -1,4 +1,4 @@
-import {isDateKey} from './calendar-model.js';
+import {isDateKey,parseDay} from './calendar-model.js';
 import {mealSlots,recipeFor} from './household-model.js';
 
 function servingCount(value){
@@ -174,4 +174,13 @@ export function clearDayPlan(date,meals=[]){
   sources.set(sourceId,{...source,leftoverServings:Math.min(20,available+count)});
  }
  return {day,linked,changes:[...[...sources.values()].map(item=>({item})),...[...removing.values()].map(item=>({item,remove:true}))]};
+}
+
+// Cooked food keeps 3 to 4 days in the fridge (USDA). Portions planned later than that should be
+// frozen on cooking day. Returns those days, in order.
+export const fridgeDays=4;
+export function freezeDays(cookDay,days){
+ if(!isDateKey(cookDay))return [];
+ const limit=parseDay(cookDay).getTime()+fridgeDays*864e5+36e5;
+ return [...days].filter(day=>isDateKey(day)&&parseDay(day).getTime()>limit).sort();
 }

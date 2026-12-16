@@ -147,3 +147,13 @@ test('clearing a day removes its meals, the portions they feed, and returns borr
  assert.deepEqual(after.map(meal=>meal.id).sort(),['soup','tacos']);
  assert.deepEqual(clearDayPlan('2026-12-20',meals).changes,[]);
 });
+
+test('meal prep portions more than 4 days after cooking should be frozen',async()=>{
+ const {freezeDays}=await import('../leftovers.js');
+ const sunday='2026-09-13',days=['2026-09-18','2026-09-14','2026-09-17','2026-09-15','2026-09-16','2026-09-19'];
+ assert.deepEqual(freezeDays(sunday,days),['2026-09-18','2026-09-19']);
+ assert.deepEqual(freezeDays(sunday,['2026-09-14','2026-09-17']),[]);
+ // Across the end of daylight saving time the fourth day still fits.
+ assert.deepEqual(freezeDays('2026-10-29',['2026-11-02','2026-11-03']),['2026-11-03']);
+ assert.deepEqual(freezeDays('',days),[]);
+});

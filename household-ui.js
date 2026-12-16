@@ -11,7 +11,7 @@ import {dayNutrition,repeatWeekPlan} from './meal-week.js';
 import {recentDays,weekChartHTML,copyDayEntries} from './macro-history.js';
 import {installColumnChartTips} from './column-chart.js';
 import {normalizeBodyWeights,recordWeight,weightTrendHTML,installWeightTrend} from './body-weight.js';
-import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings} from './leftovers.js';
+import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings,freezeDays} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {stableUUID} from './planning.js';
@@ -411,6 +411,9 @@ export function installHousehold(ctx){
   }).join('');
   const {days,servings}=prepState(),own=Number($('#recipeServings').value)||1,total=own+servings*days.length;
   $('#recipeServingsLabel').textContent=days.length?'Servings on the cooking day':'Servings';
+  const freeze=freezeDays(base,days),names=freeze.map(day=>parseDay(day).toLocaleDateString(undefined,{weekday:'long'})),list=names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0];
+  $('#recipePrepFreeze').textContent=freeze.length?`Cooked food keeps 3–4 days in the fridge. Freeze ${freeze.length===1?'the portion':'the portions'} for ${list} on cooking day and thaw ${freeze.length===1?'it':'each one'} in the fridge the night before.`:'';
+  $('#recipePrepFreeze').classList.toggle('hidden',!freeze.length);
   $('#recipePrepSummary').textContent=days.length?`Cooking ${quantity(total)} servings · ${days.length} ${slotPlural(slot,days.length)} prepped`:'Cook once, eat it on more days';
  }
  // Servings to cook: the planned meal plus any meal-prep portions.

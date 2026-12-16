@@ -119,6 +119,11 @@ test('Meal prep is planned with the batch: pick days, adjust them later, and rem
  for(const day of days)await page.locator(`[data-prep-day="${day}"]`).click();
  await expect(page.locator(`[data-prep-day="${days[0]}"]`)).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#recipePrepSummary')).toHaveText('Cooking 6 servings · 5 lunches prepped');
+ // Sunday's lunch is 5 days after cooking, past the 3–4 days cooked food keeps in the fridge.
+ await expect(page.locator('#recipePrepFreeze')).toHaveText('Cooked food keeps 3–4 days in the fridge. Freeze the portion for Sunday on cooking day and thaw it in the fridge the night before.');
+ await page.locator('[data-prep-day="2026-09-20"]').click();
+ await expect(page.locator('#recipePrepFreeze')).toBeHidden();
+ await page.locator('[data-prep-day="2026-09-20"]').click();
  await expect(page.locator('#recipeServingsLabel')).toHaveText('Servings on the cooking day');
  await page.locator('#planRecipe').click();
  await expect(page.locator('#recipeDialog')).toBeHidden();
