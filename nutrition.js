@@ -9,6 +9,35 @@ export function ingredientMeasure(unit){
  if(volumeUnits.has(name))return {unit:'ml',factor:volumeUnits.get(name)};
  return {unit:name,factor:1};
 }
+// Grams in a cup of foods that recipes measure by volume but stores sell by weight, or the reverse, so
+// 10 oz of spinach counts toward 2 cups. Values are typical kitchen measures (chopped, shredded or
+// dry as recipes use them). A name takes its longest listed ending, so cream cheese is not cheese;
+// foods not listed keep weight and volume apart.
+const gramsPerCup=new Map(Object.entries({
+ spinach:30,'baby spinach':30,kale:67,lettuce:47,romaine:47,arugula:20,cabbage:89,broccoli:91,cauliflower:107,carrot:128,celery:101,mushroom:70,
+ pea:134,corn:145,'green bean':100,'bell pepper':149,onion:160,'green onion':100,tomato:180,'cherry tomato':149,cucumber:119,zucchini:124,
+ potato:150,'sweet potato':133,avocado:150,blueberry:148,strawberry:152,raspberry:123,grape:151,apple:125,banana:150,
+ cheese:113,cheddar:113,mozzarella:112,parmesan:100,'parmesan cheese':100,feta:150,'feta cheese':150,'cream cheese':232,'cottage cheese':226,ricotta:246,'ricotta cheese':246,
+ yogurt:245,'greek yogurt':227,'sour cream':230,milk:245,cream:240,'ice cream':132,butter:227,'peanut butter':258,
+ rice:185,'brown rice':190,quinoa:170,oat:81,oatmeal:81,flour:125,sugar:200,'brown sugar':213,'powdered sugar':120,lentil:192,'black bean':172,bean:177,chickpea:164,
+ pasta:100,macaroni:105,penne:100,almond:143,walnut:117,pecan:109,cashew:137,peanut:146,'chocolate chip':170,raisin:145,
+ honey:340,'maple syrup':315,salsa:260,hummus:246,mayonnaise:220,broth:240,stock:240,oil:218,water:237,juice:248,
+}));
+const singularWord=word=>/ies$/.test(word)?word.slice(0,-3)+'y':/oes$/.test(word)?word.slice(0,-2):/[^su]s$/.test(word)?word.slice(0,-1):word;
+export function cupWeight(name){
+ const words=String(name||'').toLowerCase().replace(/[^a-z\s-]/g,' ').trim().split(/\s+/).filter(Boolean);
+ for(let start=0;start<words.length;start++){
+  const tail=words.slice(start),last=tail.pop();
+  for(const word of new Set([last,singularWord(last)])){const grams=gramsPerCup.get([...tail,word].join(' '));if(grams)return grams;}
+ }
+ return null;
+}
+// Like ingredientMeasure, but a food with a known cup weight measures volume in grams too, so its
+// stock and recipe amounts compare whichever way each was entered.
+export function foodMeasure(name,unit){
+ const measure=ingredientMeasure(unit),grams=measure.unit==='ml'?cupWeight(name):null;
+ return grams?{unit:'g',factor:measure.factor*grams/volumeUnits.get('cup')}:measure;
+}
 export const ingredientUnits=['each','slice','loaf','serving','pack','bag','box','bottle','carton','can','lb','oz','g','kg','ml','l','cup','tbsp','tsp','clove','fillet','pinch'];
 const macroSources=new Map([
  ['label','Package label'],['reference','Reference values'],['ingredients','Calculated from ingredient data'],

@@ -1,13 +1,13 @@
 import {dateKey,parseDay,addDays,isDateKey} from './calendar-model.js';
 import {normalizedFood,nextDue,stableUUID} from './planning.js';
-import {ingredientMeasure,ingredientUnits} from './nutrition.js';
+import {foodMeasure,ingredientUnits} from './nutrition.js';
 import {taskChecklist} from './task-checklist.js';
 
 export const kinds=['tasks','groceries','pantry','meals','recipes'];
 export const mealSlots=['breakfast','lunch','dinner'];
 export const foodKey=i=>normalizedFood(i.name)+'|'+i.unit;
-export const ingredientKey=i=>normalizedFood(i.name)+'|'+ingredientMeasure(i.unit).unit;
-export const ingredientBaseAmount=i=>Number(i.amount)*ingredientMeasure(i.unit).factor;
+export const ingredientKey=i=>normalizedFood(i.name)+'|'+foodMeasure(i.name,i.unit).unit;
+export const ingredientBaseAmount=i=>Number(i.amount)*foodMeasure(i.name,i.unit).factor;
 export const pantryAvailableOn=(item,date)=>!isDateKey(item.expires)||item.expires>=date;
 export const quantity=n=>Math.round(Number(n)*100)/100;
 // Recipe ingredient lines in plain English: "2 potatoes", "2 cups broccoli", "2 salmon fillets",
@@ -100,7 +100,8 @@ const measuredAmount=item=>{
  const amount=ingredientBaseAmount(item);
  return Number.isFinite(amount)&&amount>0?amount:0;
 };
-const inUnit=(amount,unit)=>amount/ingredientMeasure(unit).factor;
+// A base amount (grams, millilitres or a count) in an item's own unit.
+const inUnit=(amount,item)=>amount/foodMeasure(item.name,item.unit).factor;
 function pantryLots(pantry){
  const lots=new Map();
  for(const item of pantry){
@@ -154,7 +155,7 @@ export function shoppingPreview(meals,recipes,pantry,groceries,asOf=localDay()){
  const totals=shoppingRequirements(meals,recipes,pantry,asOf);
  return [...totals].map(([key,{portion,required,owned,skippedDatedStock}])=>{
   const listed=groceries.filter(item=>ingredientKey(item)===key).reduce((sum,item)=>sum+measuredAmount(item),0);
-  const display=amount=>quantity(inUnit(amount,portion.unit));
+  const display=amount=>quantity(inUnit(amount,portion));
   const warnings=[];
   const otherUnits=(items,where)=>items.filter(item=>normalizedFood(item.name)===normalizedFood(portion.name)&&ingredientKey(item)!==key&&quantity(item.amount)>0).map(item=>amountWithUnit(item.amount,item.unit)+' '+where);
   const others=[...otherUnits(pantry,'at home'),...otherUnits(groceries,'on the list')];
@@ -203,7 +204,7 @@ export function shoppingReductions(meals,recipes,pantry,groceries,asOf=localDay(
  const reductions=[];
  for(const item of groceries){
   if(item.done)continue;
-  const key=ingredientKey(item),available=inUnit(surplus.get(key)||0,item.unit);
+  const key=ingredientKey(item),available=inUnit(surplus.get(key)||0,item);
   const amount=Math.min(plannedGroceryAmount(item),Math.floor((available+1e-8)*100)/100);
   if(amount<=0)continue;
   reductions.push({item,amount});
@@ -220,7 +221,7 @@ export function cookingPreview(meal,recipes,pantry,date=localDay()){
   const required=measuredAmount(portion)*meal.servings/r.servings;
   if(!Number.isFinite(required)||required<=0)continue;
   const remaining=remainingAfterStock(lots,required,date);
-  const shortage=quantity(inUnit(remaining,portion.unit));
+  const shortage=quantity(inUnit(remaining,portion));
   if(shortage>0)warnings.add(`${ingredientLine(shortage,portion.unit,portion.name)} not in the pantry.`);
   if(lots.some(({item,remaining})=>remaining>0&&!pantryAvailableOn(item,date))){
    warnings.add(`Pantry ${portion.name} past its date was skipped.`);
@@ -231,7 +232,7 @@ export function cookingPreview(meal,recipes,pantry,date=localDay()){
  }
  const rows=[...stock.values()].flat().sort((a,b)=>byExpiry(a.item,b.item)).flatMap(({item,remaining})=>{
   const maximum=Number(item.amount),used=measuredAmount(item)-remaining;
-  const amount=Math.min(maximum,quantity(inUnit(used,item.unit)));
+  const amount=Math.min(maximum,quantity(inUnit(used,item)));
   return amount>0?[{...item,amount,maximum}]:[];
  });
  return {rows,warnings:[...warnings]};

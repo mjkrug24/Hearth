@@ -1,6 +1,6 @@
 import {dateKey} from './calendar-model.js';
 import {aisleFor,foodKey,ingredientBaseAmount,ingredientKey,pantryAvailableOn,plannedGroceryAmount,quantity} from './household-model.js';
-import {ingredientMeasure,ingredientUnits} from './nutrition.js';
+import {foodMeasure,ingredientUnits} from './nutrition.js';
 
 export const stapleLimit=100;
 
@@ -32,7 +32,7 @@ function measured(item){
 
 export function stapleRestocks(rules,pantry,groceries,day=dateKey(new Date())){
  return normalizeStapleRules(rules).map(rule=>{
-  const key=ingredientKey(rule),factor=ingredientMeasure(rule.unit).factor;
+  const key=ingredientKey(rule),factor=foodMeasure(rule.name,rule.unit).factor;
   const matching=groceries.filter(item=>ingredientKey(item)===key);
   const owned=pantry.filter(item=>pantryAvailableOn(item,day)&&ingredientKey(item)===key)
    .reduce((sum,item)=>sum+measured(item),0)/factor;
@@ -52,9 +52,9 @@ export function stapleShoppingChanges(rows,groceries){
    amount:row.amount,unit:row.unit,done:false,aisle:aisleFor(row.name,row.unit)}};
 
   const existingAmount=measured(existing),combined=existingAmount+measured(row);
-  const existingFactor=ingredientMeasure(existing.unit).factor,existingTotal=combined/existingFactor;
+  const existingFactor=foodMeasure(existing.name,existing.unit).factor,existingTotal=combined/existingFactor;
   const keepUnit=Math.abs(existingTotal-quantity(existingTotal))<1e-8;
-  const unit=keepUnit?existing.unit:row.unit,factor=ingredientMeasure(unit).factor;
+  const unit=keepUnit?existing.unit:row.unit,factor=foodMeasure(existing.name,unit).factor;
   const amount=quantity(combined/factor);
   if(amount>100000)throw Error('The shopping quantity for '+row.name+' is too large.');
   const planAmount=plannedGroceryAmount(existing);

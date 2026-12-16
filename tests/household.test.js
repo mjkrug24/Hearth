@@ -104,3 +104,29 @@ test('Shopping review names food kept in units that cannot be counted against th
  assert.equal(oil.amount,1);
  assert.equal(eggs.warning,'');
 });
+
+test('Foods sold by weight count toward recipes that measure them in cups, and the reverse',()=>{
+ const salad={id:'salad',name:'Salad',servings:2,minutes:5,ingredients:['spinach','cheese','vanilla extract'],steps:['Toss.'],
+  portions:[{name:'spinach',amount:2,unit:'cup'},{name:'cheese',amount:113,unit:'g'},{name:'vanilla extract',amount:1,unit:'tsp'}]};
+ const pantry=[stock('Spinach',10,'oz'),stock('cheese',0.5,'cup'),stock('vanilla extract',30,'g')];
+ // 2 cups of spinach is 60 g of the 283 g (10 oz) at home; half a cup of shredded cheese is 56.5 g.
+ const rows=shoppingPreview([{recipeSnapshot:salad,servings:2}],[],pantry,[]);
+ assert.deepEqual(rows.map(row=>[row.name,row.required,row.owned,row.amount]),[['spinach',2,2,0],['cheese',113,56.5,56.5],['vanilla extract',1,0,1]]);
+ assert.equal(rows[0].warning,'');assert.equal(rows[1].warning,'');
+ // Foods without a known cup weight still keep weight and volume apart.
+ assert.match(rows[2].warning,/can't be counted in tsp/);
+ const cooked=cookingPreview({recipeSnapshot:salad,servings:2},[],pantry,'2026-09-16');
+ assert.deepEqual(cooked.rows.filter(row=>row.name!=='vanilla extract').map(row=>[row.name,row.amount,row.unit]),[['Spinach',2.12,'oz'],['cheese',0.5,'cup']]);
+ assert.doesNotMatch(cooked.warnings.join(' '),/spinach|other units needs checking by hand\..*cheese/i);
+});
+
+test('Cup weights take the longest matching food name',async()=>{
+ const {cupWeight}=await import('../nutrition.js');
+ assert.equal(cupWeight('Cream cheese'),232);
+ assert.equal(cupWeight('Shredded cheddar cheese'),113);
+ assert.equal(cupWeight('Baby spinach'),30);
+ assert.equal(cupWeight('chocolate chips'),170);
+ assert.equal(cupWeight('Tomatoes'),180);
+ assert.equal(cupWeight('Hummus'),246);
+ assert.equal(cupWeight('Dragon fruit'),null);
+});
