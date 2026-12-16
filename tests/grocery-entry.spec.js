@@ -129,7 +129,7 @@ test('On phones the quantity fields appear once an item is started',async({page}
  await page.locator('#groceryForm [name=amount]').fill('6');
  await page.locator('#groceryForm button.primary').click();
  await expect(page.locator('#groceryList')).toContainText('Bananas');
- await page.locator('#groceryList').click({position:{x:2,y:2}});
+ // The form folds as soon as it resets, so nothing shifts on the next tap.
  await expect(options).toBeHidden();
 });
 
@@ -141,4 +141,15 @@ test('On phones the pantry amount, unit and expiration appear once an item is st
  await expect(page.locator('#pantryForm .pantry-nutrition')).toBeVisible();
  await page.locator('#pantryForm [name=name]').fill('Rice');
  for(const field of await details.all())await expect(field).toBeVisible();
+});
+
+test('Pantry rows keep Edit and Delete in a menu, like groceries',async({page})=>{
+ await setup(page,[]);
+ await openList(page,'shopping');await page.locator('#shoppingTab-pantry').click();
+ await page.locator('#pantryForm [name=name]').fill('Olive oil');await page.locator('#pantryForm [name=amount]').fill('10');await page.locator('#pantryForm [name=name]').press('Enter');
+ const row=page.locator('#pantryList .list-row').filter({hasText:'Olive oil'});
+ await expect(row.getByRole('button',{name:'Edit Olive oil'})).toBeHidden();
+ await row.locator('[data-pantry-menu]').click();
+ await expect(row.getByRole('button',{name:'Edit Olive oil'})).toBeVisible();
+ await expect(row.getByRole('button',{name:'Delete Olive oil'})).toBeVisible();
 });
