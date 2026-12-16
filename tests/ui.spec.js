@@ -627,7 +627,7 @@ test('On a phone the week view fits all seven days on screen',async({page})=>{
  expect(await page.locator('#calendarContent').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
 });
 
-test('On a narrow phone no dialog field runs past the dialog edge',async({page})=>{
+test('On a narrow phone no dialog field runs past the dialog edge or is too narrow to type in',async({page})=>{
  await page.setViewportSize({width:360,height:780});
  await setup(page,false);
  const overflowing=await page.evaluate(()=>{
@@ -640,6 +640,8 @@ test('On a narrow phone no dialog field runs past the dialog edge',async({page})
     if(!field.offsetParent)continue;
     const rect=field.getBoundingClientRect();
     if(rect.width&&rect.right>right+1)out.push(dialog.id+' '+(field.id||field.className));
+    // Fields you type words into need room to show them, whatever the fonts.
+    if(rect.width&&field.matches('input[type=text],input[type=email],input[type=password],input[type=url],input:not([type])')&&rect.width<120)out.push(dialog.id+' '+(field.id||field.className)+' is '+Math.round(rect.width)+'px wide');
    }
    dialog.close();
   }

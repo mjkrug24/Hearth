@@ -560,3 +560,4 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 /* Groceries heading: Clear checked and the list menu sit together at the right. */
 #clearGroceries{margin-left:auto}
 .card-heading>.list-menu{flex:0 0 44px}
+@media(max-width:480px){.share-invite-row{flex-wrap:wrap}.share-invite-row input{flex:1 1 100%}.share-invite-row select{flex:1 1 auto;min-width:0}}
