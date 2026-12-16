@@ -120,7 +120,17 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  let renderedScope;
  const staples=installStaples({homeItems,readRules,saveRules,showPreview,toast,getScope});
 
- function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),aisles=[...new Set(active.map(i=>i.aisle||aisleFor(i.name,i.unit)))].sort();
+ // A checked grocery stays in place, crossed out, for a few seconds before moving to Purchased, so
+ // the rows under your finger don't shift and a mis-tap can be unticked where it is. This listener
+ // runs before the document-level one that saves the change and re-renders.
+ const settling=new Map(),settleMs=4000;
+ $('#activeGroceries').tabIndex=-1;
+ $('#activeGroceries').addEventListener('change',event=>{
+  const box=event.target.closest?.('input[data-check][data-kind=groceries]');if(!box)return;
+  const id=box.dataset.check;clearTimeout(settling.get(id));settling.delete(id);
+  if(box.checked)settling.set(id,setTimeout(()=>{settling.delete(id);renderShopping();},settleMs));
+ });
+ function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),shown=groceries.filter(i=>!i.done||settling.has(i.id)),settled=done.filter(i=>!settling.has(i.id)),aisles=[...new Set(shown.map(i=>i.aisle||aisleFor(i.name,i.unit)))].sort();
   renderGrocerySuggestions();
   const meals=homeItems('meals'),recipes=allRecipes(),reductions=shoppingReductions(meals,recipes,homeItems('pantry'),groceries);
   const review=$('#reviewGroceryChanges');review.classList.toggle('hidden',!reductions.length);
@@ -134,17 +144,18 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   $('#copyGroceries').classList.toggle('hidden',!active.length);$('#printGroceries').classList.toggle('hidden',!active.length);
   const progress=$('#shoppingProgress'),status=groceries.length?`${active.length} ${active.length===1?'item':'items'} to pick up`:'';
   if(progress.textContent!==status)progress.textContent=status;
-  $('#transferPurchased').disabled=!done.length;$('#transferPurchased').classList.toggle('hidden',!done.length);$('#transferPurchased').textContent='Put away purchased items ('+done.length+')';
+  // Shown whenever the list has items, so checking the first one doesn't push the list down.
+  $('#transferPurchased').disabled=!done.length;$('#transferPurchased').classList.toggle('hidden',!groceries.length);$('#transferPurchased').textContent='Put away purchased items'+(done.length?' ('+done.length+')':'');
   const scope=getScope();
   if(renderedScope!==scope){purchased.open=false;renderedScope=scope;}
   const focusPurchased=purchased.contains(document.activeElement);
-  purchased.classList.toggle('hidden',!done.length);
-  const summary=`Purchased (${done.length})`;
+  purchased.classList.toggle('hidden',!settled.length);
+  const summary=`Purchased (${settled.length})`;
   if(purchasedSummary.textContent!==summary)purchasedSummary.textContent=summary;
   $('#groceryEmpty').classList.toggle('hidden',groceries.length>0);
-  renderRegion($('#activeGroceries'),aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${active.filter(i=>(i.aisle||aisleFor(i.name,i.unit))===a).map(i=>renderRow(i,'groceries',groceryNote(i))).join('')}</section>`).join(''),groceryName);
-  renderRegion($('#purchasedGroceries'),done.map(i=>renderRow(i,'groceries')).join(''),done.length?purchasedSummary:groceryName);
-  if(focusPurchased&&!done.length&&groceryName.checkVisibility())groceryName.focus({preventScroll:true});
+  renderRegion($('#activeGroceries'),aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${shown.filter(i=>(i.aisle||aisleFor(i.name,i.unit))===a).map(i=>renderRow(i,'groceries',groceryNote(i))).join('')}</section>`).join(''),$('#activeGroceries'));
+  renderRegion($('#purchasedGroceries'),settled.map(i=>renderRow(i,'groceries')).join(''),settled.length?purchasedSummary:groceryName);
+  if(focusPurchased&&!settled.length&&groceryName.checkVisibility())groceryName.focus({preventScroll:true});
   const pantry=homeItems('pantry'),query=$('#pantrySearch').value.trim().toLowerCase(),sort=$('#pantrySort').value;
   const filtered=pantry.filter(item=>String(item.name).toLowerCase().includes(query)).sort((a,b)=>(sort==='expires'?(Number(a.amount<=0)-Number(b.amount<=0))||(isDateKey(a.expires)?a.expires:'9999-12-31').localeCompare(isDateKey(b.expires)?b.expires:'9999-12-31'):0)||a.name.localeCompare(b.name));
   const count=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+' pantry items':'';

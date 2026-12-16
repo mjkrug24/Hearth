@@ -209,3 +209,26 @@ test('The list capitalizes names and says how many to buy of half-used countable
  // A canned tomato is shelved with the pantry staples, not produce.
  await expect(page.locator('#activeGroceries .list-group',{hasText:'Tomato'}).locator('h3')).toHaveText('Pantry & other');
 });
+
+test('A checked grocery stays in place for a moment, can be unticked there, then moves to Purchased',async({page})=>{
+ await setup(page,[{id:'a',kind:'groceries',name:'Milk',amount:1,unit:'gallon'},{id:'b',kind:'groceries',name:'Bananas',amount:6,unit:'each'}]);
+ await openList(page,'shopping');
+ const active=page.locator('#activeGroceries'),putAway=page.locator('#transferPurchased');
+ await expect(putAway).toBeVisible();await expect(putAway).toBeDisabled();
+ const milk=page.getByRole('checkbox',{name:'Complete Milk'});
+ await milk.click();
+ await expect(active.locator('.list-row.done',{hasText:'Milk'})).toBeVisible();
+ await expect(milk).toBeFocused();
+ await expect(putAway).toHaveText('Put away purchased items (1)');
+ await expect(page.locator('.purchased')).toBeHidden();
+ // A mis-tap is undone in place.
+ await milk.click();
+ await expect(active.locator('.list-row:not(.done)',{hasText:'Milk'})).toBeVisible();
+ await expect(putAway).toBeDisabled();
+ // Checked again, it moves to Purchased after a few seconds; focus stays off the text box.
+ await milk.click();
+ await page.clock.runFor(4500);
+ await expect(active).not.toContainText('Milk');
+ await expect(page.locator('#groceryList .purchased > summary')).toHaveText('Purchased (1)');
+ await expect(page.locator('#groceryForm [name=name]')).not.toBeFocused();
+});
