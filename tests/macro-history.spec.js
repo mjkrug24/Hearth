@@ -13,6 +13,7 @@ test('The food log shows the last 7 days of calories with a tooltip and a table 
  await page.locator('[data-app=meals]').first().click();
  const chart=page.locator('#macroWeek .column-chart');
  await expect(chart).toContainText('Last 7 days');
+ await expect(chart.locator('figcaption span')).toHaveText('Average 1,675 kcal · 84 g protein over 2 logged days');
  await expect(chart.locator('.column-chart-target')).toContainText('Target 1,905');
  await expect(chart.locator('.column-chart-value')).toHaveText('1,250');
  const tip=chart.locator('.column-chart-tip');

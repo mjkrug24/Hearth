@@ -47,3 +47,11 @@ test('copying a day keeps the foods in order with new ids and no planned-meal li
  assert.equal(copied[0].updatedAt,undefined);
  assert.deepEqual(copyDayEntries(logs,'2026-09-12','2026-09-15'),[]);
 });
+
+test('the weekly chart averages only the days with food logged',()=>{
+ const day=(date,calories,protein)=>({date,calories,protein});
+ const days=[day('2026-09-09',0,0),day('2026-09-10',2100,105),day('2026-09-11',0,0),day('2026-09-12',1800,90),day('2026-09-13',1500,96),day('2026-09-14',0,0),day('2026-09-15',1250,62)];
+ assert.match(weekChartHTML(days,{selected:'2026-09-15',target:1905}),/<span>Average 1,663 kcal · 88 g protein over 4 logged days<\/span>/);
+ const single=days.map(row=>row.date==='2026-09-15'?row:day(row.date,0,0));
+ assert.match(weekChartHTML(single,{selected:'2026-09-15'}),/<span>Calories per day<\/span>/);
+});
