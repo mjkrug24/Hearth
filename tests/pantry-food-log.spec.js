@@ -77,3 +77,35 @@ test('Food log rows lead with calories, and removing one names it and can be und
  await page.click('#undoMacroDelete');
  await expect(row).toHaveCount(1);
 });
+
+test('Logging a food you logged before fills in its nutrition, only in empty fields',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-14T18:00:00Z')});
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>{
+  localStorage.setItem('hearth-guest','1');
+  localStorage.setItem('hearth-macro-logs-device',JSON.stringify([
+   {id:'old',date:'2026-12-10',name:'Protein bar',servings:1,perServing:{protein:20,carbs:22,fat:8,calories:210},macros:{protein:20,carbs:22,fat:8,calories:210},macroSource:'label',createdAt:'2026-12-10T12:00:00Z'},
+   {id:'new',date:'2026-12-13',name:'Protein bar',servings:1,perServing:{protein:21,carbs:23,fat:9,calories:220},macros:{protein:21,carbs:23,fat:9,calories:220},macroSource:'label',createdAt:'2026-12-13T12:00:00Z'}]));
+ });
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();
+ await page.locator('#macroLogShortcut').click();
+ const name=page.locator('#macroManualName');
+ await expect(name).toBeFocused();
+ await expect(page.locator('#macroManualRecent option')).toHaveCount(1);
+ await expect(page.locator('#macroManualRecent option')).toHaveAttribute('value','Protein bar');
+ await page.fill('#macroManualFat','10');
+ await name.fill('protein bar');
+ // The latest log fills what is empty; the fat typed first is kept.
+ await expect(page.locator('#macroManualProtein')).toHaveValue('21');
+ await expect(page.locator('#macroManualCarbs')).toHaveValue('23');
+ await expect(page.locator('#macroManualFat')).toHaveValue('10');
+ await expect(page.locator('#macroManualCalories')).toHaveValue('220');
+ await expect(page.locator('#macroManualSource')).toHaveValue('label');
+ await expect(page.locator('#macroManualHint')).toHaveText('Filled in from what you logged yesterday. Check the amounts.');
+ await page.getByRole('button',{name:'Add to log',exact:true}).click();
+ await expect(page.locator('#macroManualHint')).toHaveText('');
+ const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')));
+ expect(logs.at(-1)).toMatchObject({date:'2026-12-14',name:'protein bar',perServing:{protein:21,carbs:23,fat:10}});
+});

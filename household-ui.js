@@ -707,9 +707,35 @@ export function installHousehold(ctx){
    const name=$('#macroManualName').value.trim();if(!name)throw Error('Name the food or meal.');
    const macros=normalizeMacros({...Object.fromEntries(macroNames.map(part=>[part,$('#macroManual'+part[0].toUpperCase()+part.slice(1)).value])),calories:$('#macroManualCalories').value});
    const entry={id:crypto.randomUUID(),date:macroDate(),name,servings:1,perServing:macros,macros,macroSource:$('#macroManualSource').value,createdAt:new Date().toISOString()};
-   saveMacro('logs',[...macroLogs(),entry]);event.target.reset();toast('Added to food log.');
+   saveMacro('logs',[...macroLogs(),entry]);event.target.reset();$('#macroManualHint').textContent='';toast('Added to food log.');
   }catch(error){$('#macroManualError').textContent=error.message;}
  };
+ // Foods logged before are suggested by name; picking one fills its last nutrition into the empty fields.
+ const manualName=$('#macroManualName');
+ manualName.setAttribute('list','macroManualRecent');
+ manualName.insertAdjacentHTML('afterend','<datalist id="macroManualRecent"></datalist>');
+ $('#macroManualForm .food-log-source').insertAdjacentHTML('afterend','<p id="macroManualHint" class="muted" role="status"></p>');
+ const pastFoods=()=>{
+  const latest=new Map();
+  for(const entry of [...macroLogs()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.createdAt||'').localeCompare(String(a.createdAt||''))))
+   if(entry.name&&!latest.has(entry.name.trim().toLowerCase()))latest.set(entry.name.trim().toLowerCase(),entry);
+  return latest;
+ };
+ manualName.addEventListener('focus',()=>{$('#macroManualRecent').innerHTML=[...pastFoods().values()].slice(0,30).map(entry=>'<option value="'+esc(entry.name)+'"></option>').join('');});
+ manualName.addEventListener('input',()=>{
+  const entry=pastFoods().get(manualName.value.trim().toLowerCase());
+  $('#macroManualHint').textContent='';
+  if(!entry)return;
+  const per=entry.perServing||entry.macros||{};let filled=false;
+  for(const part of [...macroNames,'calories']){
+   const field=$('#macroManual'+part[0].toUpperCase()+part.slice(1));
+   if(field&&field.value===''&&per[part]!=null&&Number.isFinite(Number(per[part]))){field.value=quantity(Number(per[part]));filled=true;}
+  }
+  if(!filled)return;
+  if([...$('#macroManualSource').options].some(option=>option.value===entry.macroSource))$('#macroManualSource').value=entry.macroSource;
+  const day=friendlyDay(entry.date),when=/^(Today|Yesterday)$/.test(day)?day.toLowerCase():'on '+day;
+  $('#macroManualHint').textContent='Filled in from what you logged '+when+'. Check the amounts.';
+ });
  $('#logRecipeBtn').onclick=()=>{
   for(const input of $$('#recipeLogFields input'))if(!input.reportValidity())return;
   try{
