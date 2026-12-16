@@ -626,3 +626,24 @@ test('On a phone the week view fits all seven days on screen',async({page})=>{
  expect(last.x+last.width).toBeLessThanOrEqual(360);
  expect(await page.locator('#calendarContent').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
 });
+
+test('On a narrow phone no dialog field runs past the dialog edge',async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await setup(page,false);
+ const overflowing=await page.evaluate(()=>{
+  const out=[];
+  for(const dialog of document.querySelectorAll('dialog')){
+   try{dialog.showModal();}catch{continue;}
+   for(const details of dialog.querySelectorAll('details'))details.open=true;
+   const box=dialog.getBoundingClientRect(),style=getComputedStyle(dialog),right=box.right-parseFloat(style.paddingRight)-parseFloat(style.borderRightWidth);
+   for(const field of dialog.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea,button')){
+    if(!field.offsetParent)continue;
+    const rect=field.getBoundingClientRect();
+    if(rect.width&&rect.right>right+1)out.push(dialog.id+' '+(field.id||field.className));
+   }
+   dialog.close();
+  }
+  return out;
+ });
+ expect(overflowing).toEqual([]);
+});
