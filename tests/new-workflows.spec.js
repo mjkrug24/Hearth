@@ -151,3 +151,20 @@ test('A cooking step that mentions a time starts that timer, which stays in view
  await page.locator('#cookingSteps .cooking-step').last().scrollIntoViewIfNeeded();
  await expect(page.locator('#timerDisplay')).not.toBeInViewport();
 });
+
+test('Cooking mode explains scaling only when the servings differ from the recipe',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.clock.install({time:new Date('2026-09-16T14:00:00Z')});
+ const recipe=recipes[2];
+ await page.addInitScript(recipe=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-home',JSON.stringify({meals:[
+  {id:'same',kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:recipe,servings:recipe.servings,due:'2026-09-16',mealSlot:'breakfast',done:false},
+  {id:'more',kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:recipe,servings:recipe.servings*2,due:'2026-09-16',mealSlot:'dinner',done:false}]}));},recipe);
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();
+ await page.locator('#todayMealList [data-start-meal]').first().click();
+ await expect(page.locator('#cookingScale')).toHaveText(`${recipe.servings} servings.`);
+ await page.keyboard.press('Escape');
+ await page.locator('#todayMealList [data-start-meal]').last().click();
+ await expect(page.locator('#cookingScale')).toHaveText(`${recipe.servings*2} servings. Ingredient amounts are scaled; the method describes the original ${recipe.servings} servings.`);
+});
