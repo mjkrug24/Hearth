@@ -45,7 +45,7 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
    ...events.map(event=>({at:eventMinutes(event),html:`<li class="timeline-item timeline-event"><span class="timeline-time">${event.allDay||!event.time?'All day':clockText(eventMinutes(event))}</span><div class="timeline-body">${chip({...event,allDay:true},day)}</div></li>`})),
    ...meals.map(meal=>{
     const recipe=recipeFor(meal,allRecipes());
-    return {at:slotMinutes[mealSlot(meal)]??slotMinutes.dinner,html:`<li class="timeline-item timeline-meal"><span class="timeline-time">${slotLabel(meal)}</span><div class="timeline-body dinner-preview">${recipe?.image?`<img src="${esc(recipe.image)}" alt="" class="dinner-thumb">`:''}<div><strong>${esc(meal.name)}</strong>${mealActions(meal)}</div></div></li>`};
+    return {at:slotMinutes[mealSlot(meal)]??slotMinutes.dinner,html:`<li class="timeline-item timeline-meal"><span class="timeline-time">${slotLabel(meal)}</span><div class="timeline-body dinner-preview">${recipe?.image?`<img src="${esc(recipe.image)}" alt="" class="dinner-thumb">`:''}<div><strong>${esc(meal.name)}</strong>${mealActions(meal,{withSlot:false})}</div></div></li>`};
    })
   ].sort((a,b)=>a.at-b.at).map(row=>row.html).join('');
   const tasks=homeItems('tasks').filter(t=>!t.done&&(!t.due||t.due<=day)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));

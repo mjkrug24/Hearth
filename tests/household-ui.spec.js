@@ -330,3 +330,13 @@ test('The Calendar’s Tasks button counts tasks due today or overdue',async({pa
  await toggle.click();
  for(const id of ['#viewSelect','#todayBtn','#searchInput','#periodTitle'])await expect(page.locator(id)).toBeVisible();
 });
+
+test('Home’s plan names a meal’s slot once; Meals → Today keeps it with the status',async({page})=>{
+ await local(page,{meals:[meal({slot:'dinner'})]});
+ await go(page,'Home');
+ const item=page.locator('.timeline-meal').first();
+ await expect(item.locator('.timeline-time')).toHaveText('Dinner');
+ await expect(item.locator('.meal-stage')).toHaveText('Planned');
+ await go(page,'Meals');
+ await expect(page.locator('#todayMealList .meal-stage').first()).toHaveText('Dinner · Planned');
+});

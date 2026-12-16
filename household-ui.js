@@ -300,7 +300,8 @@ export function installHousehold(ctx){
   return `From ${name}’s ${mealSlot(source)}`;
  };
  const bySlot=(a,b)=>mealSlots.indexOf(mealSlot(a))-mealSlots.indexOf(mealSlot(b));
- function mealActions(meal){
+ // withSlot:false leaves out "Breakfast ·" where the slot is already shown, as on Home's timeline.
+ function mealActions(meal,{withSlot=true}={}){
   const eaten=macroLogs().filter(entry=>entry.mealId===meal.id),count=eaten.reduce((total,entry)=>total+(Number(entry.servings)||1),0);
   const primary=meal.done?(count?button('Log more',`data-eaten-meal="${meal.id}" aria-label="Log another portion of ${esc(meal.name)}"`):button('Log eaten',`data-eaten-meal="${meal.id}"`,'primary')):button('Start cooking',`data-start-meal="${meal.id}"`,'primary');
   const meals=homeItems('meals'),source=meal.leftoverSourceId?meals.find(item=>item.id===meal.leftoverSourceId):null;
@@ -314,7 +315,7 @@ export function installHousehold(ctx){
    (remaining>=1?button('Plan leftovers',`data-plan-leftovers="${esc(meal.id)}"`,'text-button'):''):'';
   const remove=meal.leftoverSourceId?`data-remove-leftovers="${esc(meal.id)}"`:prepped.length?`data-delete-batch="${esc(meal.id)}"`:`data-delete-item="${esc(meal.id)}" data-kind="meals"`;
   const prepAction=!meal.done&&!meal.leftoverSourceId?button('Meal prep',`data-prep-meal="${esc(meal.id)}"`,'text-button'):'';
-  return '<div class="meal-flow"><small class="meal-stage">'+slotLabel(meal)+' &middot; '+stage+preppedText+portionStatus+'</small>'+logged+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+prepAction+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
+  return '<div class="meal-flow"><small class="meal-stage">'+(withSlot?slotLabel(meal)+' &middot; ':'')+stage+preppedText+portionStatus+'</small>'+logged+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+prepAction+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
  }
  // A batch stays on or before its first prepped portion, and a portion on or after its batch.
  function mealMoveIssue(meal,due,meals){
