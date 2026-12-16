@@ -29,7 +29,7 @@ test('Google edit retains calendar, failed save leaves form open',async({page})=
  await page.fill('#eventTitle','Work edited');await page.click('#saveEventBtn');await expect(page.locator('#eventError')).toContainText('Changed in Google');expect(sent.googleCalendarId).toBe('work');expect(sent.startDateTime).toBe(day+'T13:00:00.000Z');await expect(page.locator('#eventDialog')).toBeVisible();
 });
 test('Local creation validates overnight dates and no HTML executes',async({page})=>{
- await setup(page,false);await page.click('#createBtn');await page.fill('#eventTitle','<img src=x onerror=alert(1)>');await page.fill('#eventTime','23:00');await page.fill('#eventEnd','01:00');await page.click('#saveEventBtn');await expect(page.locator('#eventError')).toContainText('End must be after start');await page.fill('#eventEndDate','2026-09-16');await page.click('#saveEventBtn');await expect(page.locator('#eventDialog')).not.toBeVisible();await expect(page.locator('.event-chip img')).toHaveCount(0);await expect(page.locator('.event-chip')).toHaveCount(2);
+ await setup(page,false);await page.click('#createBtn');await page.fill('#eventTitle','<img src=x onerror=alert(1)>');await page.fill('#eventTime','23:00');await expect(page.locator('#eventEnd')).toHaveValue('00:00');await expect(page.locator('#eventEndDate')).toHaveValue('2026-09-16');await page.fill('#eventEndDate','2026-09-15');await page.fill('#eventEnd','01:00');await page.click('#saveEventBtn');await expect(page.locator('#eventError')).toContainText('End must be after start');await page.fill('#eventEndDate','2026-09-16');await page.click('#saveEventBtn');await expect(page.locator('#eventDialog')).not.toBeVisible();await expect(page.locator('.event-chip img')).toHaveCount(0);await expect(page.locator('.event-chip')).toHaveCount(2);
 });
 test('Navigation advances the correct period and the month view scrolls endlessly',async({page})=>{
  await setup(page,false);await page.selectOption('#viewSelect','day');await page.click('#nextBtn');await expect(page.locator('#periodTitle')).toContainText('16');await page.click('#todayBtn');await expect(page.locator('#periodTitle')).toContainText('15');await page.selectOption('#viewSelect','month');await page.click('#prevBtn');await expect(page.locator('#periodTitle')).toHaveText(/August 2026/);await expect(page.locator('[data-new-day="2026-08-31"]').first()).toBeVisible();
@@ -499,4 +499,19 @@ test('The sign-in screen fits small phones and scrolls to every option',async({p
  expect(await overlay.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
  await guest.click();
  await expect(overlay).toBeHidden();
+});
+
+test('Moving a new event\'s start carries its end along',async({page})=>{
+ await setup(page,false);await page.click('#createBtn');
+ await expect(page.locator('#eventTime')).toHaveValue('10:00');await expect(page.locator('#eventEnd')).toHaveValue('11:00');
+ await page.fill('#eventEnd','11:30');
+ await page.fill('#eventTime','14:00');
+ await expect(page.locator('#eventEnd')).toHaveValue('15:30');
+ const start=await page.locator('#eventDate').inputValue();
+ const later=new Date(start+'T12:00:00Z');later.setUTCDate(later.getUTCDate()+2);const laterKey=later.toISOString().slice(0,10);
+ await page.fill('#eventDate',laterKey);
+ await expect(page.locator('#eventEndDate')).toHaveValue(laterKey);
+ await expect(page.locator('#eventEnd')).toHaveValue('15:30');
+ await page.fill('#eventTitle','Moved');await page.click('#saveEventBtn');
+ await expect(page.locator('#eventDialog')).not.toBeVisible();
 });

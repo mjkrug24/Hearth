@@ -12,6 +12,17 @@ export function friendlyDay(key,todayKey=dateKey(new Date())){
  return parseDay(key).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',...(key.slice(0,4)!==todayKey.slice(0,4)?{year:'numeric'}:{})});
 }
 export const minute = s => Number(s.slice(0,2))*60+Number(s.slice(3,5));
+// When an event's start moves, its end moves by the same amount so the event keeps its length.
+// Works in calendar days and clock minutes, so daylight-saving changes don't shift the end by an hour.
+// Returns null when either start is incomplete, leaving the end alone.
+export function shiftEnd(from,to,end){
+ const valid=s=>s&&isDateKey(s.date)&&/^\d{2}:\d{2}$/.test(s.time||'');
+ if(!valid(from)||!valid(to)||!isDateKey(end?.endDate))return null;
+ const days=Math.round((parseDay(to.date)-parseDay(from.date))/864e5),moved=minute(to.time)-minute(from.time);
+ if(!/^\d{2}:\d{2}$/.test(end.end||''))return {endDate:dateKey(addDays(parseDay(end.endDate),days)),end:end.end||''};
+ const total=minute(end.end)+moved,carry=Math.floor(total/1440),clockMinutes=total-carry*1440;
+ return {endDate:dateKey(addDays(parseDay(end.endDate),days+carry)),end:pad(Math.floor(clockMinutes/60))+':'+pad(clockMinutes%60)};
+}
 export const escapeHTML = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const safeColor = c => /^#[0-9a-f]{6}$/i.test(c||'') ? c : '#1967d2';
 export function normalizeEvent(e) {

@@ -6,7 +6,7 @@ import {shortcutLinks} from './shortcuts.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
 import {buildBackup,backupFileName,downloadJSON,readBackup,restorePlan,restoreSummary} from './backup.js';
 import {createMonthView} from './calendar-month.js';
-import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey} from './calendar-model.js';
+import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey,shiftEnd} from './calendar-model.js';
 import {recipes} from './recipes.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
@@ -568,7 +568,10 @@ $('#prevBtn').onclick=()=>navigate(-1);$('#nextBtn').onclick=()=>navigate(1);
 $('#miniPrev').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()-1,1);renderMini();};$('#miniNext').onclick=()=>{state.mini=new Date(state.mini.getFullYear(),state.mini.getMonth()+1,1);renderMini();};
 $('#viewSelect').onchange=e=>{state.view=e.target.value;month.reset();$('#calendarContent').scrollTop=0;render();if(['day','week'].includes(state.view))$('#calendarContent').scrollTop=7*60-12;sync();};
 const calendarCreate=$('#createBtn');calendarCreate.className='primary calendar-create';calendarCreate.textContent='Add event';$('.toolbar').append(calendarCreate);
-$('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
+$('#searchInput').oninput=render;calendarCreate.onclick=()=>openEvent();$('#allDay').onchange=toggleAllDay;
+// Moving the start carries the end along, keeping the event's length.
+let eventStart=null;const startNow=()=>({date:$('#eventDate').value,time:$('#eventTime').value});
+for(const id of ['eventDate','eventTime']){$('#'+id).addEventListener('focus',()=>{eventStart=startNow();});$('#'+id).addEventListener('change',()=>{const next=startNow(),moved=shiftEnd(eventStart,next,{endDate:$('#eventEndDate').value,end:$('#eventEnd').value});if(moved){$('#eventEndDate').value=moved.endDate;$('#eventEnd').value=moved.end;}eventStart=next;});}$('#eventForm').onsubmit=saveEvent;$('#deleteBtn').onclick=deleteEvent;
 $('#duplicateEvent').onclick=duplicateEvent;
 // A new event can become a task due that day instead; the task form saves it.
 $('#eventAsTask').onclick=()=>{const name=$('#eventTitle').value.trim(),form=$('#taskForm');if(!name){$('#eventError').textContent='Add a title to save it as a task.';$('#eventTitle').focus();return;}form.reset();form.elements.name.value=name;form.elements.due.value=$('#eventDate').value;$('#eventDialog').close();form.requestSubmit();};
