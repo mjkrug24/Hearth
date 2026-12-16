@@ -182,7 +182,7 @@ test('Repeat last week copies the previous week forward with its meal prep',asyn
  const pasta={...meal('2026-09-10'),mealSlot:'dinner'},planned={...meal('2026-09-17'),mealSlot:'dinner'},monday={...meal('2026-09-07'),mealSlot:'breakfast'};
  await setup(page,{meals:[monday,batch,portion,pasta,planned],groceries:[],pantry:[]});
  await page.click('#mealTab-week');
- await expect(page.locator('#mealWeekTitle')).toHaveText('Sep 14 - Sep 20');
+ await expect(page.locator('#mealWeekTitle')).toHaveText(/^Sep 14\s–\s20$/);
  page.once('dialog',dialog=>{expect(dialog.message()).toBe('Copy 2 meals from last week into this week? 1 meal goes into slots you already planned, so it is skipped. Days before today are left out.');dialog.accept();});
  await page.locator('#repeatMealWeek').click();
  await expect.poll(async()=>(await saved(page)).meals.length).toBe(7);
