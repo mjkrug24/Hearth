@@ -540,3 +540,19 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 .dialog-primary{display:flex;gap:inherit;margin-left:auto}
 @media(hover:none),(pointer:coarse){.keyboard-note{display:none}}
 .summary-hint{font-weight:500;color:var(--muted)}
+/* Phones: the week fits the screen, with a narrower hour column and titles only (time on tap), like the month view. */
+@media(max-width:700px){
+ .timeline{--time-gutter:40px}
+ .timeline:has(.time-day~.time-day){min-width:0}
+ .timeline .hour-label{right:4px}
+ .timeline-zone{font-size:9px;padding:8px 2px}
+ .timeline:has(.time-day~.time-day) .timeline-day-head .date-circle{width:32px;height:32px;font-size:15px}
+ .timeline:has(.time-day~.time-day) .timeline-day-head .weekday{font-size:10px}
+ .timeline:has(.time-day~.time-day) .timed-event{padding:2px 2px;font-size:10px;line-height:12px;border-radius:4px}
+ .timeline:has(.time-day~.time-day) .timed-event:not(.compact) b{white-space:normal;overflow-wrap:anywhere;hyphens:auto}
+ .timeline:has(.time-day~.time-day) .timed-event small{display:none}
+ .timeline:has(.time-day~.time-day) .all-day .event-chip{min-height:0;padding:1px 3px;border-radius:4px;font-size:10px;line-height:12px;white-space:normal;overflow-wrap:anywhere}
+ .timeline:has(.time-day~.time-day) .all-day .event-chip .chip-time{display:none}
+ .timeline:has(.time-day~.time-day) .all-day .cal-task{font-size:10px;line-height:12px;padding:1px 2px;gap:2px}
+ .timeline:has(.time-day~.time-day) .all-day .cal-task span{white-space:normal;overflow-wrap:anywhere}
+}

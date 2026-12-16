@@ -392,7 +392,7 @@ function taskChips(key,list=homeItems('tasks')){return list.filter(t=>t.due===ke
 const month=createMonthView({state,$,events,chip,taskChips,tasks:()=>homeItems('tasks'),esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync});
 function renderTimeline(){
  const start=state.view==='day'?state.date:addDays(state.date,-state.date.getDay());
- const days=Array.from({length:state.view==='day'?1:7},(_,i)=>addDays(start,i)),columns=`60px repeat(${days.length},minmax(0,1fr))`;
+ const days=Array.from({length:state.view==='day'?1:7},(_,i)=>addDays(start,i)),columns=`var(--time-gutter,60px) repeat(${days.length},minmax(0,1fr))`;
  const current=dateKey(new Date()),visible=events();
  const headers=days.map(day=>{
   const key=dateKey(day),allDay=visible.filter(event=>event.allDay&&occursOn(event,key)).map(event=>chip(event,key)).join('')+taskChips(key);

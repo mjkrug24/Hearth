@@ -615,3 +615,14 @@ test.describe('Settings on a touch phone',()=>{
   await expect(dialog.locator('.keyboard-note')).toBeHidden();
  });
 });
+
+test('On a phone the week view fits all seven days on screen',async({page})=>{
+ await page.setViewportSize({width:360,height:780});
+ await setup(page,false);
+ await page.locator('#viewSelect').selectOption('week');
+ const heads=page.locator('.timeline-day-head');
+ await expect(heads).toHaveCount(7);
+ const last=await heads.nth(6).boundingBox();
+ expect(last.x+last.width).toBeLessThanOrEqual(360);
+ expect(await page.locator('#calendarContent').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+});
