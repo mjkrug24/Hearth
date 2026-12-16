@@ -1,5 +1,6 @@
 import {addDays,dateKey,parseDay} from './calendar-model.js';
 import {mealSlots} from './household-model.js';
+import {macroCalories,normalizeMacros} from './nutrition.js';
 
 const slotOf=meal=>mealSlots.includes(meal?.mealSlot)?meal.mealSlot:'dinner';
 
@@ -24,4 +25,16 @@ export function repeatWeekPlan(weekStart,meals=[],{from='',newId=()=>crypto.rand
    done:!!leftoverSourceId,...(leftoverSourceId?{leftoverSourceId}:{})});
  }
  return {meals:copies,conflicts,past};
+}
+
+// A day's planned food, one serving of each meal: calories and protein from the meals whose
+// recipe has nutrition, and how many meals that covers, so a partial total can say so.
+export function dayNutrition(meals,recipeOf){
+ let calories=0,protein=0,counted=0;
+ for(const meal of meals){
+  const macros=recipeOf(meal)?.macros;
+  if(!macros)continue;
+  try{const values=normalizeMacros(macros);calories+=macroCalories(values);protein+=values.protein;counted++;}catch{/* skip a recipe with invalid nutrition */}
+ }
+ return {calories:Math.round(calories),protein:Math.round(protein),counted,total:meals.length};
 }

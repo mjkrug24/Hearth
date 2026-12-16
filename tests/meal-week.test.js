@@ -29,3 +29,11 @@ test('repeating last week copies meals forward, relinks prep portions and skips 
  assert.deepEqual(midweek.meals.map(meal=>meal.name+' '+meal.due),['Tacos 2026-12-17']);
  assert.deepEqual([midweek.past,midweek.conflicts],[1,1]);
 });
+
+test('a day total counts one serving of each meal and says when some have no nutrition',async()=>{
+ const {dayNutrition}=await import('../meal-week.js');
+ const recipes={a:{macros:{protein:30,carbs:40,fat:10,calories:400}},b:{macros:{protein:20.4,carbs:10,fat:5}},c:{}};
+ const meals=[{recipeId:'a',servings:4},{recipeId:'b',servings:2},{recipeId:'c',servings:1}];
+ assert.deepEqual(dayNutrition(meals,meal=>recipes[meal.recipeId]),{calories:567,protein:50,counted:2,total:3});
+ assert.deepEqual(dayNutrition([],()=>null),{calories:0,protein:0,counted:0,total:0});
+});

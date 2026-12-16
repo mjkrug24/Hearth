@@ -343,3 +343,6 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 
 /* Settings: backup buttons side by side. */
 .backup-actions{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Week view: one serving of each planned meal, under the day name. */
+.meal-day>strong .meal-day-total{display:block;margin-top:2px;font-size:12px;font-weight:500;line-height:1.35;color:var(--muted)}

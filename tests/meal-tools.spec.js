@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
+import {macroCalories,normalizeMacros} from '../nutrition.js';
 import {openList} from './navigation.js';
 
 const today='2026-09-15',tomorrow='2026-09-16';
@@ -154,6 +155,8 @@ test('Clear day in the week view removes that day and the prepped meals it feeds
  await page.click('#mealTab-week');
  const day=page.locator('#mealWeekGrid .meal-day.is-today');
  await expect(day.locator('.planned-meal')).toHaveCount(2);
+ const calories=Math.round(macroCalories(normalizeMacros(recipe.macros)));
+ await expect(day.locator('.meal-day-total')).toHaveText(`${(calories*2).toLocaleString()} kcal · ${Math.round(recipe.macros.protein*2)} g protein`);
  page.once('dialog',dialog=>{expect(dialog.message()).toBe('Clear 2 meals planned for Tuesday, Sep 15? This also removes 1 prepped or leftover meal on other days.');dialog.accept();});
  await day.getByRole('button',{name:'Clear meals on Tuesday, Sep 15'}).click();
  await expect.poll(async()=>(await saved(page)).meals.map(row=>row.id)).toEqual([later.id]);
