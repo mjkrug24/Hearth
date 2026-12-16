@@ -295,3 +295,12 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 
 /* Recipe cards: a larger photo on phones and tablets */
 @media(max-width:900px){.recipe-button .recipe-art{width:72px;height:72px}}
+
+/* Cooking mode: screen-awake and timer controls in one compact row above the recipe */
+.cooking-dialog .wake-control{margin:4px 0 0}
+.cooking-dialog #wakeStatus:empty,.cooking-timer #timerStatus:empty{display:none}
+.cooking-timer{gap:8px 10px;padding:12px 0;margin-top:10px}
+.cooking-timer label{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--muted)}
+.cooking-timer input{width:64px;max-width:64px;min-height:44px}
+.cooking-timer output{margin-left:auto;font-size:1.6rem;line-height:1}
+.cooking-timer small{font-size:12px;color:var(--muted)}
