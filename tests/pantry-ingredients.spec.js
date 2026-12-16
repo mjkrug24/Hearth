@@ -81,3 +81,29 @@ test('Uploaded nutrition and slice counts stay editable and are discarded on can
  expect(saved.groceries).toHaveLength(1);
  expect(saved.pantry??[]).toEqual([]);
 });
+
+test('Putting away a half-used whole item stocks the whole item and names the button',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>{
+  localStorage.setItem('hearth-guest','1');
+  localStorage.setItem('hearth-home',JSON.stringify({groceries:[
+   {id:'onion',kind:'groceries',name:'onion',amount:0.5,unit:'each',done:true},
+   {id:'milk',kind:'groceries',name:'Milk',amount:1,unit:'gallon',done:true}]}));
+ });
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await openList(page,'shopping');
+ await page.locator('#transferPurchased').click();
+ const dialog=page.locator('#previewDialog'),onion=dialog.locator('.pantry-transfer',{hasText:'Onion'});
+ await expect(onion.locator('strong')).toHaveText('Onion');
+ await expect(onion).toContainText('Recipes need 0.5 each');
+ await expect(dialog.getByLabel('onion quantity')).toHaveValue('1');
+ // The expiry date sits on its own short line, not stacked under a separate label.
+ const field=onion.locator('.pantry-transfer-expiry'),input=field.locator('input');
+ expect(Math.abs((await field.boundingBox()).y-(await input.boundingBox()).y)).toBeLessThan(12);
+ await expect(page.locator('#confirmPreview')).toHaveText('Put away 2 items');
+ await page.locator('#confirmPreview').click();
+ await expect(dialog).toBeHidden();
+ await page.getByRole('tab',{name:'Pantry'}).click();
+ await expect(page.locator('#pantryList .list-row',{hasText:'Onion'}).locator('small').first()).toContainText('1 each');
+});

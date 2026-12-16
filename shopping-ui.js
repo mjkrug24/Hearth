@@ -1,6 +1,6 @@
 import {dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {ingredientUnits} from './nutrition.js';
-import {shoppingListText,aisleFor,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
+import {shoppingListText,aisleFor,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
@@ -196,9 +196,12 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  function transfer(items){
   const purchased=items.filter(Boolean);
   if(!purchased.length)return toast('Check purchased items first.');
+  // Something bought whole for part of a recipe (0.5 onion) goes into the pantry as the whole item.
+  const bought=item=>({...item,amount:wholeToBuy(item.amount,item.unit)??(Number(item.amount)||0)});
   const details=purchased.map(item=>{
-   const unit=preferredPantryUnit(item.name,item.unit||'each'),slices=unit==='slice'&&item.unit!=='slice';
-   return {...item,unit,expires:'',amount:slices?'':item.amount||0,note:slices?'Enter the total slices or choose the purchased unit.':item.quantity||'Enter the amount purchased'};
+   const unit=preferredPantryUnit(item.name,item.unit||'each'),slices=unit==='slice'&&item.unit!=='slice',whole=wholeToBuy(item.amount,item.unit);
+   const note=slices?'Enter the total slices or choose the purchased unit.':[whole?`Recipes need ${item.amount} ${item.unit||'each'}`:'',item.quantity].filter(Boolean).join(' · ');
+   return {...item,unit,expires:'',amount:slices?'':bought(item).amount,note};
   });
   const editors=new Map();
   let confirmedProducts=[];
@@ -219,11 +222,11 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
     pantry.set(stock.id,stock);
     updated.set(stock.id,{item:stock});
     changes.push({item:purchase,remove:true});
-    const packages=packagesPurchased(purchase);
+    const packages=packagesPurchased(bought(purchase));
     confirmedProducts.push(editor.packageFor(row,packages?quantity(row.amount/packages):null));
    }
    return [...changes,...updated.values()];
-  },[],()=>remember(confirmedProducts));
+  },[],()=>remember(confirmedProducts),`Put away ${purchased.length} ${purchased.length===1?'item':'items'}`);
   const dialog=$('#previewDialog');
   for(const [index,item] of purchased.entries()){
    const amount=dialog.querySelector(`[data-preview="${index}"]`),line=amount.closest('.preview-row');
@@ -236,12 +239,12 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    const wrap=document.createElement('div');
    wrap.className='pantry-transfer';
    line.before(wrap);wrap.append(line);
-   wrap.insertAdjacentHTML('beforeend',`<label class="compact-field">Expiration (optional)<input type="date" aria-label="${esc(item.name)} expiration date"></label>`);
+   wrap.insertAdjacentHTML('beforeend',`<label class="compact-field pantry-transfer-expiry">Expires<input type="date" aria-label="${esc(item.name)} expiration date"></label>`);
    const expiry=wrap.querySelector('input[type=date]');expiry.value=item.expires||'';
    let editedAmount=false,editedUnit=false;
    amount.addEventListener('input',()=>{editedAmount=true;});
    const editor=installPantryNutrition(wrap,{stockUnit:unit,findProduct,isCurrent:()=>dialog.open,onProduct(result){
-    const count=result.packageQuantity,packages=packagesPurchased(item);
+    const count=result.packageQuantity,packages=packagesPurchased(bought(item));
     if(!editedAmount&&!editedUnit&&packages&&ingredientUnits.includes(result.unit)&&item.unit!==result.unit)unit.value=result.unit;
     if(!editedAmount&&packages&&item.unit!==unit.value&&count?.unit===unit.value&&count.amount>0){
      amount.value=quantity(count.amount*packages);
@@ -249,7 +252,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    }});
    unit.addEventListener('change',()=>{
     editedUnit=true;
-    if(!editedAmount)amount.value=unit.value===(item.unit||'each')?item.amount||0:'';
+    if(!editedAmount)amount.value=unit.value===(item.unit||'each')?bought(item).amount:'';
     editor.updateUnit();
    });
    editors.set(item.id,{unit,expiry,editor});
