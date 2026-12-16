@@ -1,6 +1,6 @@
 import {dateKey,parseDay,addDays,isDateKey} from './calendar-model.js';
 import {normalizedFood,nextDue,stableUUID} from './planning.js';
-import {foodMeasure,ingredientUnits} from './nutrition.js';
+import {foodMeasure,ingredientUnits,singularWord} from './nutrition.js';
 import {taskChecklist} from './task-checklist.js';
 
 export const kinds=['tasks','groceries','pantry','meals','recipes'];
@@ -8,6 +8,48 @@ export const mealSlots=['breakfast','lunch','dinner'];
 export const foodKey=i=>normalizedFood(i.name)+'|'+i.unit;
 export const ingredientKey=i=>normalizedFood(i.name)+'|'+foodMeasure(i.name,i.unit).unit;
 export const ingredientBaseAmount=i=>Number(i.amount)*foodMeasure(i.name,i.unit).factor;
+// A pantry or grocery name covers a recipe ingredient when it is the same food or ends with it, so
+// penne pasta counts toward pasta and cheddar cheese toward cheese. A word that makes it a different
+// food stops the match: chocolate milk is not milk, and a sweet potato is not a potato.
+const otherFoods=new Map(Object.entries({
+ milk:'chocolate almond oat soy coconut rice cashew condensed evaporated powdered strawberry banana hemp macadamia',
+ butter:'peanut almond cashew apple sunflower cocoa shea nut seed cookie pumpkin',
+ cheese:'cream cottage string',potato:'sweet',onion:'green spring fried crispy',
+ sugar:'brown powdered confectioners icing coconut maple',cream:'sour ice whipped',
+ bean:'green string jelly coffee vanilla espresso',water:'coconut tonic rose',yogurt:'frozen',corn:'candy',
+ flour:'almond coconut rice oat chickpea cassava tapioca corn',rice:'cauliflower broccoli',
+ bread:'banana zucchini pumpkin garlic monkey',syrup:'chocolate cough',chip:'chocolate potato tortilla banana kale pita',
+}).map(([food,words])=>[food,new Set(words.split(' '))]));
+// Bell and chili peppers are not the pepper a recipe seasons with.
+const onlyWith=new Map([['pepper',new Set(['black','ground','cracked','whole','fresh'])]]);
+// Words too general to stand for one food: only the same name counts.
+const exactOnly=new Set(['sauce','powder','soda','seasoning','spice','mix','dressing','meat','extract','paste']);
+const foodWords=name=>{
+ const words=normalizedFood(name).replace(/[^a-z0-9\s'-]/g,' ').trim().split(/\s+/).filter(Boolean);
+ if(words.length)words.push(singularWord(words.pop()));
+ return words;
+};
+export const sameFood=(a,b)=>foodWords(a).join(' ')===foodWords(b).join(' ');
+export function coversFood(stock,ingredient){
+ const have=foodWords(stock),want=foodWords(ingredient),extra=have.length-want.length;
+ if(!want.length||extra<0||want.some((word,index)=>have[extra+index]!==word))return false;
+ const before=have.slice(0,extra),food=want.at(-1);
+ if(!before.length)return true;
+ if(exactOnly.has(food)||before.some(word=>['and','with','n','&'].includes(word)))return false;
+ const allowed=onlyWith.get(food);
+ if(allowed)return before.every(word=>allowed.has(word));
+ const other=otherFoods.get(food);
+ return !other||!before.some(word=>other.has(word));
+}
+// Stock counts toward an ingredient when it covers the food and measures the same way.
+export const stockCovers=(item,portion)=>coversFood(item.name,portion.name)&&foodMeasure(item.name,item.unit).unit===foodMeasure(portion.name,portion.unit).unit;
+// The lots an ingredient can draw on, split into the same food and longer names that cover it.
+export function splitLots(lots,portion,itemOf=lot=>lot.item){
+ const same=[],covering=[];
+ for(const lot of lots){const item=itemOf(lot);if(stockCovers(item,portion))(sameFood(item.name,portion.name)?same:covering).push(lot);}
+ return {same,covering};
+}
+export const lotsFor=(lots,portion,itemOf)=>{const {same,covering}=splitLots(lots,portion,itemOf);return [...same,...covering];};
 export const pantryAvailableOn=(item,date)=>!isDateKey(item.expires)||item.expires>=date;
 export const quantity=n=>Math.round(Number(n)*100)/100;
 // Recipe ingredient lines in plain English: "2 potatoes", "2 cups broccoli", "2 salmon fillets",
@@ -103,14 +145,13 @@ const measuredAmount=item=>{
 // A base amount (grams, millilitres or a count) in an item's own unit.
 const inUnit=(amount,item)=>amount/foodMeasure(item.name,item.unit).factor;
 function pantryLots(pantry){
- const lots=new Map();
- for(const item of pantry){
-  const key=ingredientKey(item);
-  if(!lots.has(key))lots.set(key,[]);
-  lots.get(key).push({item,remaining:measuredAmount(item)});
- }
- for(const group of lots.values())group.sort((a,b)=>byExpiry(a.item,b.item));
- return lots;
+ return pantry.map(item=>({item,remaining:measuredAmount(item)})).sort((a,b)=>byExpiry(a.item,b.item));
+}
+// Every ingredient draws on stock of the same name first; only then do longer names that cover it
+// fill what is left, so a recipe asking for pasta does not use up the penne another ingredient names.
+function drawStock(needs,lots){
+ const left=needs.map(({portion,required,date})=>remainingAfterStock(splitLots(lots,portion).same,required,date));
+ return needs.map(({portion,date},index)=>left[index]>0?remainingAfterStock(splitLots(lots,portion).covering,left[index],date):0);
 }
 function remainingAfterStock(lots,required,date){
  let remaining=required;
@@ -133,31 +174,43 @@ export function recipeFor(meal,recipes){
 export function migrateMeals(meals,recipes){return meals.map(m=>{const r=recipeFor(m,recipes);return r?{...m,recipeId:r.id,recipeSnapshot:structuredClone(r)}:m;});}
 function shoppingRequirements(meals,recipes,pantry,asOf){
  const totals=new Map(),neededOn=meal=>isDateKey(meal.due)&&meal.due>asOf?meal.due:asOf;
- const stock=pantryLots(pantry);
+ const stock=pantryLots(pantry),needs=[];
  for(const meal of [...meals].sort((a,b)=>neededOn(a).localeCompare(neededOn(b)))){
   const recipe=recipeFor(meal,recipes);
   if(!recipe)throw Error('Choose a replacement recipe for '+meal.name+' before building shopping.');
   const date=neededOn(meal);
   for(const portion of recipe.portions){
-   const key=ingredientKey(portion),row=totals.get(key)||{portion,required:0,owned:0};
-   const required=measuredAmount(portion)*meal.servings/recipe.servings,lots=stock.get(key)||[];
-   if(!Number.isFinite(required)||required<=0)continue;
-   const remaining=remainingAfterStock(lots,required,date);
-   row.required+=required;
-   row.owned+=required-remaining;
-   if(remaining>0&&lots.some(lot=>lot.remaining>0&&!pantryAvailableOn(lot.item,date)))row.skippedDatedStock=true;
-   totals.set(key,row);
+   const required=measuredAmount(portion)*meal.servings/recipe.servings;
+   if(Number.isFinite(required)&&required>0)needs.push({portion,required,date});
   }
  }
+ const left=drawStock(needs,stock);
+ needs.forEach(({portion,required,date},index)=>{
+  const key=ingredientKey(portion),row=totals.get(key)||{portion,required:0,owned:0},remaining=left[index];
+  row.required+=required;
+  row.owned+=required-remaining;
+  if(remaining>0&&lotsFor(stock,portion).some(lot=>lot.remaining>0&&!pantryAvailableOn(lot.item,date)))row.skippedDatedStock=true;
+  totals.set(key,row);
+ });
  return totals;
 }
 export function shoppingPreview(meals,recipes,pantry,groceries,asOf=localDay()){
  const totals=shoppingRequirements(meals,recipes,pantry,asOf);
- return [...totals].map(([key,{portion,required,owned,skippedDatedStock}])=>{
-  const listed=groceries.filter(item=>ingredientKey(item)===key).reduce((sum,item)=>sum+measuredAmount(item),0);
+ // The same food on the list counts in full, as before. A longer name that covers it counts only as
+ // far as it is still needed, after every ingredient has taken its own name, so nothing counts twice.
+ const onList=groceries.map(item=>({item,remaining:measuredAmount(item)})),rows=[...totals];
+ const listedFor=rows.map(([,{portion}])=>splitLots(onList,portion).same.reduce((sum,lot)=>{const take=lot.remaining;lot.remaining=0;return sum+take;},0));
+ rows.forEach(([,{portion,required,owned}],index)=>{
+  for(const lot of splitLots(onList,portion).covering){
+   const take=Math.min(lot.remaining,Math.max(0,required-owned-listedFor[index]));
+   listedFor[index]+=take;lot.remaining-=take;
+  }
+ });
+ return rows.map(([key,{portion,required,owned,skippedDatedStock}],index)=>{
+  const listed=listedFor[index];
   const display=amount=>quantity(inUnit(amount,portion));
   const warnings=[];
-  const otherUnits=(items,where)=>items.filter(item=>normalizedFood(item.name)===normalizedFood(portion.name)&&ingredientKey(item)!==key&&quantity(item.amount)>0).map(item=>amountWithUnit(item.amount,item.unit)+' '+where);
+  const otherUnits=(items,where)=>items.filter(item=>coversFood(item.name,portion.name)&&!stockCovers(item,portion)&&quantity(item.amount)>0).map(item=>amountWithUnit(item.amount,item.unit)+' '+where);
   const others=[...otherUnits(pantry,'at home'),...otherUnits(groceries,'on the list')];
   if(others.length){
    const food=portion.name.charAt(0).toUpperCase()+portion.name.slice(1);
@@ -197,14 +250,21 @@ export function plannedGrocerySources(meals,recipes){
 export function shoppingReductions(meals,recipes,pantry,groceries,asOf=localDay()){
  const needs=shoppingRequirements(uncookedPlans(meals,recipes),recipes,pantry,asOf);
  const surplus=new Map();
+ // A grocery that covers a planned ingredient under another name shares that ingredient's surplus.
+ const needKey=item=>{
+  const key=ingredientKey(item);
+  if(needs.has(key))return key;
+  for(const [need,{portion}] of needs)if(stockCovers(item,portion))return need;
+  return key;
+ };
  for(const item of groceries){
-  const key=ingredientKey(item),need=needs.get(key);
+  const key=needKey(item),need=needs.get(key);
   surplus.set(key,(surplus.get(key)??(need?need.owned-need.required:0))+measuredAmount(item));
  }
  const reductions=[];
  for(const item of groceries){
   if(item.done)continue;
-  const key=ingredientKey(item),available=inUnit(surplus.get(key)||0,item);
+  const key=needKey(item),available=inUnit(surplus.get(key)||0,item);
   const amount=Math.min(plannedGroceryAmount(item),Math.floor((available+1e-8)*100)/100);
   if(amount<=0)continue;
   reductions.push({item,amount});
@@ -216,21 +276,21 @@ export function cookingPreview(meal,recipes,pantry,date=localDay()){
  const r=recipeFor(meal,recipes);if(!r)throw Error('Choose a replacement recipe before cooking this meal.');
  const stock=pantryLots(pantry);
  const warnings=new Set();
- for(const portion of r.portions){
-  const key=ingredientKey(portion),lots=stock.get(key)||[];
-  const required=measuredAmount(portion)*meal.servings/r.servings;
-  if(!Number.isFinite(required)||required<=0)continue;
-  const remaining=remainingAfterStock(lots,required,date);
+ const needs=r.portions.map(portion=>({portion,required:measuredAmount(portion)*meal.servings/r.servings,date}))
+  .filter(({required})=>Number.isFinite(required)&&required>0);
+ const left=drawStock(needs,stock);
+ for(const [index,{portion}] of needs.entries()){
+  const lots=lotsFor(stock,portion),remaining=left[index];
   const shortage=quantity(inUnit(remaining,portion));
   if(shortage>0)warnings.add(`${ingredientLine(shortage,portion.unit,portion.name)} not in the pantry.`);
   if(lots.some(({item,remaining})=>remaining>0&&!pantryAvailableOn(item,date))){
    warnings.add(`Pantry ${portion.name} past its date was skipped.`);
   }
-  if(pantry.some(item=>normalizedFood(item.name)===normalizedFood(portion.name)&&ingredientKey(item)!==key)){
+  if(pantry.some(item=>coversFood(item.name,portion.name)&&!stockCovers(item,portion))){
    warnings.add(`Pantry ${portion.name} in other units needs checking by hand.`);
   }
  }
- const rows=[...stock.values()].flat().sort((a,b)=>byExpiry(a.item,b.item)).flatMap(({item,remaining})=>{
+ const rows=stock.flatMap(({item,remaining})=>{
   const maximum=Number(item.amount),used=measuredAmount(item)-remaining;
   const amount=Math.min(maximum,quantity(inUnit(used,item)));
   return amount>0?[{...item,amount,maximum}]:[];

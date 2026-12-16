@@ -130,3 +130,30 @@ test('Cup weights take the longest matching food name',async()=>{
  assert.equal(cupWeight('Hummus'),246);
  assert.equal(cupWeight('Dragon fruit'),null);
 });
+
+test('A longer pantry name covers the recipe ingredient it ends with, but not a different food',async()=>{
+ const {coversFood}=await import('../household-model.js');
+ for(const [stock,ingredient] of [['Penne pasta','pasta'],['Monterey jack cheese','cheese'],['Brown mushrooms','mushroom'],['Large white eggs','eggs'],['Ground black pepper','pepper'],['Light brown sugar','brown sugar'],['Chicken broth','broth'],['Pasta','pasta']])
+  assert.equal(coversFood(stock,ingredient),true,`${stock} covers ${ingredient}`);
+ for(const [stock,ingredient] of [['Chocolate milk','milk'],['Peanut butter','butter'],['Cream cheese','cheese'],['Sweet potato','potato'],['Green bell pepper','pepper'],['Brown sugar','sugar'],['Green beans','beans'],['Mac and cheese','cheese'],['Soy sauce','sauce'],['Garlic powder','powder'],['Pasta','penne pasta'],['Chicken breast','chicken']])
+  assert.equal(coversFood(stock,ingredient),false,`${stock} does not cover ${ingredient}`);
+});
+
+test('Shopping, cooking and leftover groceries count covering names once',async()=>{
+ const pasta={id:'pasta',name:'Pasta',servings:2,minutes:20,ingredients:['pasta','cheese','milk'],steps:['Boil.'],
+  portions:[{name:'pasta',amount:8,unit:'oz'},{name:'cheese',amount:1,unit:'cup'},{name:'milk',amount:1,unit:'cup'}]};
+ const pantry=[stock('Penne pasta',16,'oz'),stock('Monterey jack cheese',8,'oz'),stock('Chocolate milk',16,'cup')];
+ const rows=shoppingPreview([{recipeSnapshot:pasta,servings:2}],[],pantry,[]);
+ assert.deepEqual(rows.map(row=>[row.name,row.owned,row.amount]),[['pasta',8,0],['cheese',1,0],['milk',0,1]]);
+ assert.equal(rows[2].warning,'');
+ const cooked=cookingPreview({recipeSnapshot:pasta,servings:2},[],pantry,'2026-09-16');
+ assert.deepEqual(cooked.rows.map(row=>[row.name,row.amount,row.unit]),[['Penne pasta',8,'oz'],['Monterey jack cheese',3.99,'oz']]);
+ assert.match(cooked.warnings.join(' '),/1 cup milk not in the pantry/);
+ // A plan that names both foods: the same name is used first, and a grocery that covers one
+ // ingredient is not counted again for the other.
+ const both={...pasta,id:'both',ingredients:['pasta','penne pasta'],portions:[{name:'pasta',amount:8,unit:'oz'},{name:'penne pasta',amount:8,unit:'oz'}]};
+ const listed=shoppingPreview([{recipeSnapshot:both,servings:2}],[],[],[stock('Penne pasta',8,'oz',{kind:'groceries'})]);
+ assert.deepEqual(listed.map(row=>[row.name,row.listed,row.amount]),[['pasta',0,8],['penne pasta',8,0]]);
+ const shared=shoppingPreview([{recipeSnapshot:both,servings:2}],[],[stock('Penne pasta',12,'oz')],[]);
+ assert.deepEqual(shared.map(row=>[row.name,row.owned,row.amount]),[['pasta',4,4],['penne pasta',8,0]]);
+});

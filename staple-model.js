@@ -1,5 +1,5 @@
 import {dateKey} from './calendar-model.js';
-import {aisleFor,foodKey,ingredientBaseAmount,ingredientKey,pantryAvailableOn,plannedGroceryAmount,quantity} from './household-model.js';
+import {aisleFor,foodKey,ingredientBaseAmount,ingredientKey,pantryAvailableOn,plannedGroceryAmount,quantity,stockCovers} from './household-model.js';
 import {foodMeasure,ingredientUnits} from './nutrition.js';
 
 export const stapleLimit=100;
@@ -32,9 +32,9 @@ function measured(item){
 
 export function stapleRestocks(rules,pantry,groceries,day=dateKey(new Date())){
  return normalizeStapleRules(rules).map(rule=>{
-  const key=ingredientKey(rule),factor=foodMeasure(rule.name,rule.unit).factor;
-  const matching=groceries.filter(item=>ingredientKey(item)===key);
-  const owned=pantry.filter(item=>pantryAvailableOn(item,day)&&ingredientKey(item)===key)
+  const factor=foodMeasure(rule.name,rule.unit).factor;
+  const matching=groceries.filter(item=>stockCovers(item,rule));
+  const owned=pantry.filter(item=>pantryAvailableOn(item,day)&&stockCovers(item,rule))
    .reduce((sum,item)=>sum+measured(item),0)/factor;
   const listed=matching.reduce((sum,item)=>sum+measured(item),0)/factor;
   const pendingQuantity=matching.some(item=>item.done&&!measured(item));

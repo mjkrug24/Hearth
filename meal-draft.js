@@ -1,5 +1,5 @@
 import {addDays,dateKey,isDateKey,parseDay} from './calendar-model.js';
-import {ingredientBaseAmount,ingredientKey,mealSlots,pantryAvailableOn,recipeFor} from './household-model.js';
+import {ingredientBaseAmount,ingredientKey,lotsFor,mealSlots,pantryAvailableOn,recipeFor} from './household-model.js';
 import {remainingLeftovers} from './leftovers.js';
 import {dayMacros,mealFit} from './nutrition.js';
 
@@ -16,23 +16,20 @@ function requirements(recipe,servings){
   const amount=ingredientBaseAmount(portion)*servings/recipeServings;
   if(!Number.isFinite(amount)||amount<=0)continue;
   const key=ingredientKey(portion);
-  sizes.set(key,(sizes.get(key)||0)+amount);
+  sizes.set(key,{portion,amount:(sizes.get(key)?.amount||0)+amount});
  }
  return sizes;
 }
 
 function stockByIngredient(pantry){
- const stock=new Map();
+ const stock=[];
  for(const item of pantry){
   if(!item?.name||!item.unit)continue;
   const amount=ingredientBaseAmount(item);
   if(!Number.isFinite(amount)||amount<=0)continue;
-  const key=ingredientKey(item);
-  if(!stock.has(key))stock.set(key,[]);
-  stock.get(key).push({name:item.name,amount,expires:isDateKey(item.expires)?item.expires:null});
+  stock.push({name:item.name,unit:item.unit,amount,expires:isDateKey(item.expires)?item.expires:null});
  }
- for(const lots of stock.values())lots.sort((a,b)=>(a.expires||'9999').localeCompare(b.expires||'9999'));
- return stock;
+ return stock.sort((a,b)=>(a.expires||'9999').localeCompare(b.expires||'9999'));
 }
 
 // Each evaluation uses the same stock until a choice is reserved.
@@ -40,10 +37,10 @@ function pantryFit(needed,stock,date,soon){
  const used=[];
  const expiring=new Set();
  let covered=0,coverage=0,soonCoverage=0;
- for(const [key,amount] of needed){
+ for(const {portion,amount} of needed.values()){
   let remaining=amount;
   let expiringAmount=0;
-  for(const lot of stock.get(key)||[]){
+  for(const lot of lotsFor(stock,portion,lot=>lot)){
    if(!pantryAvailableOn(lot,date))continue;
    const take=Math.min(remaining,lot.amount);
    if(take<=0)continue;

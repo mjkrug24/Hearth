@@ -23,7 +23,7 @@ const gramsPerCup=new Map(Object.entries({
  pasta:100,macaroni:105,penne:100,almond:143,walnut:117,pecan:109,cashew:137,peanut:146,'chocolate chip':170,raisin:145,
  honey:340,'maple syrup':315,salsa:260,hummus:246,mayonnaise:220,broth:240,stock:240,oil:218,water:237,juice:248,
 }));
-const singularWord=word=>/ies$/.test(word)?word.slice(0,-3)+'y':/oes$/.test(word)?word.slice(0,-2):/[^su]s$/.test(word)?word.slice(0,-1):word;
+export const singularWord=word=>/ies$/.test(word)?word.slice(0,-3)+'y':/(oes|ches|shes|xes|sses)$/.test(word)?word.slice(0,-2):/[^su]s$/.test(word)?word.slice(0,-1):word;
 export function cupWeight(name){
  const words=String(name||'').toLowerCase().replace(/[^a-z\s-]/g,' ').trim().split(/\s+/).filter(Boolean);
  for(let start=0;start<words.length;start++){
