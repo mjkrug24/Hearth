@@ -589,6 +589,7 @@ export function installHousehold(ctx){
   $('#macroDate').value=entry.date;saveMacro('logs',[...macroLogs(),entry]);
  }});
  installColumnChartTips($('#macroWeek'));
+ $('#printMealWeek').onclick=()=>print();
  installWeightTrend($('#bodyWeightTrend'));
  $('#bodyWeightForm').onsubmit=event=>{
   event.preventDefault();

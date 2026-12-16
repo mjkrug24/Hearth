@@ -376,3 +376,34 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 .body-weight-tip strong{font-size:14px}
 .body-weight-axis{display:flex;justify-content:space-between;margin:6px 0 0;font-size:12px;color:var(--muted)}
 .body-weight-empty{font-size:13px;margin:10px 0 0}
+
+/* Print: Meals > Week as a list of every day, and the shopping list by aisle with tick boxes.
+   Always light, no navigation, menus, forms or photos. */
+@media print{
+ @page{margin:14mm}
+ :root,:root[data-theme=dark]{--page:#fff;--card:#fff;--bg:#fff;--surface:#fff;--soft:#fff;--text:#111;--muted:#444;--line:#bbb;--brand:#111;--brand-wash:#fff}
+ html,body{background:#fff!important;color:#111}
+ .topbar,.app-tabs,#sidebar,#toast,#undoBar,#updateBar,dialog,.food-activity,#foodActivity,.page-sync,.sync-pill,.meal-shortcuts,.section-tabs,[role=tablist]{display:none!important}
+ .card,.summary-card{box-shadow:none!important;border:0!important;background:#fff!important;padding:0!important;animation:none!important}
+ button,.button,.meal-menu,.meal-flow-actions,.planned-meal-photo,form,details:not([open]){display:none!important}
+ /* Week: every day, not just the selected one, as compact blocks in two columns. */
+ #mealWeekDays,#buildShopping,#buildShopping+p,.meal-day-clear,[data-plan-day]{display:none!important}
+ #mealWeekGrid{display:block!important;columns:2;column-gap:12mm}
+ #mealWeekGrid .meal-day{display:block!important;break-inside:avoid;min-height:0!important;margin:0 0 6mm!important;padding:0 0 3mm!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:#fff!important;outline:0!important}
+ #mealWeekGrid .meal-day>strong{display:block;font-size:13pt;color:#111!important;margin:0 0 2mm}
+ #mealWeekGrid .planned-meal{display:block!important;padding:0!important;margin:0 0 2.5mm!important;border:0!important;box-shadow:none!important;background:#fff!important}
+ #mealWeekGrid .planned-meal [data-planned-meal]{display:block!important;text-align:left;padding:0!important;min-height:0!important;font-size:11.5pt;font-weight:600;color:#111!important;background:none!important;border:0!important}
+ #mealWeekGrid .planned-meal small{display:inline!important;font-size:10pt;color:#444;margin:0 2mm 0 0}
+ #mealWeekGrid .meal-flow{display:inline}
+ #mealWeekGrid .meal-flow .error{display:none!important}
+ /* Shopping list: items to buy with an empty box to tick, grouped by aisle. */
+ .shopping-tools,.purchased,#groceryEmpty,.pantry-log{display:none!important}
+ #activeGroceries{columns:2;column-gap:12mm}
+ #activeGroceries .list-group{break-inside:avoid-column}
+ #activeGroceries .list-group h3{break-after:avoid;margin:0 0 1mm;font-size:10pt}
+ #groceryList .list-row{break-inside:avoid;min-height:0!important;padding:1.5mm 0!important;gap:3mm!important;border-color:var(--line)!important}
+ #groceryList .item-copy{display:block}
+ #groceryList .item-copy strong{margin-right:2.5mm}
+ #groceryList .list-row small{display:inline;margin-right:2mm}
+ #groceryList input[type=checkbox]{appearance:none;-webkit-appearance:none;width:4mm;height:4mm;border:1px solid #111;border-radius:1mm;background:#fff}
+}
