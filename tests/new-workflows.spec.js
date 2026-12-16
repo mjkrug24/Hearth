@@ -60,3 +60,32 @@ test('Quick Add finds saved food, recipes, and workouts and opens their usual ed
 async function setup(page){await page.clock.install({time:new Date('2026-09-16T14:00:00Z')});await page.addInitScript(recipe=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-home',JSON.stringify({meals:[{id:'meal',kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:recipe,servings:2,due:'2026-09-16'}],pantry:[]}));},recipes[2]);await page.route('**/api/google/status',r=>r.fulfill({json:{connected:false,configured:false}}));await page.goto('/');}
 test('Quick Add reviews editable groceries, tasks and calendar details',async({page})=>{await page.setViewportSize({width:390,height:844});await setup(page);await page.click('#quickAddBtn');await page.fill('#quickText','Milk, 2 cartons');await page.click('#quickReview');await expect(page.locator('#quickAmount')).toHaveValue('2');expect(await page.locator('#quickDialog').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);await page.fill('#quickAmount','3');await page.click('#quickSave');await openList(page,'shopping');await expect(page.locator('#groceryList')).toContainText('Milk');expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).groceries.find(item=>item.name==='Milk').amount)).toBe(3);await page.click('#quickAddBtn');await page.selectOption('#quickType','tasks');await page.fill('#quickText','Recycling tomorrow');await page.click('#quickReview');await expect(page.locator('#quickDue')).toHaveValue('2026-09-17');await page.click('#quickSave');await page.click('#quickAddBtn');await page.selectOption('#quickType','event');await page.fill('#quickText','Dinner Friday at 7 pm');await page.click('#quickReview');await expect(page.locator('#quickTime')).toHaveValue('19:00');await page.click('#quickSave');await expect(page.locator('#eventTitle')).toHaveValue('Dinner');await expect(page.locator('#eventDate')).toHaveValue('2026-09-18');await expect(page.locator('#eventTime')).toHaveValue('19:00');});
 test('Cooking checklists, timer, pantry review and phone layout work in both themes',async({page})=>{await page.setViewportSize({width:390,height:844});await setup(page);await page.locator('[data-app=meals]').click();await page.locator('#todayMealList [data-start-meal]').click();await expect(page.locator('#cookingDialog')).toBeVisible();await page.locator('#cookingSteps input').first().check();await expect(page.locator('#cookingProgress')).toContainText('1 of');await page.fill('#timerMinutes','1');await page.click('#startTimer');await page.clock.fastForward(61000);await expect(page.locator('#timerStatus')).toHaveText('Timer finished.');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);await page.locator('#cookingDialog').evaluate(e=>e.scrollTop=0);await page.screenshot({path:'test-results/cooking-mobile-light.png'});await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.screenshot({path:'test-results/cooking-mobile-dark.png'});await page.click('#finishCooking');await expect(page.locator('#previewDialog')).toBeVisible();await expect(page.locator('#previewWarnings')).toContainText('not available');await page.click('#confirmPreview');expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).meals[0].done)).toBe(true);});
+
+test('Quick Add saves groceries and tasks on Enter and stays open for the next one',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await setup(page);
+ await page.click('#quickAddBtn');
+ const quick=page.getByRole('dialog',{name:'Quick Add'}),field=quick.getByLabel('What do you need?'),added=quick.locator('#quickAdded');
+ await field.fill('Eggs, 12');await field.press('Enter');
+ await expect(added).toHaveText('Added Eggs (12 each) to Shopping.');
+ await expect(field).toHaveValue('');await expect(field).toBeFocused();
+ await expect(quick.locator('#quickFields')).toBeHidden();
+ await field.fill('Coffee');await quick.getByRole('button',{name:'Add',exact:true}).click();
+ await expect(added).toHaveText('Added Coffee (1 each) to Shopping.');
+ await quick.locator('#quickType').selectOption('tasks');
+ await expect(added).toHaveText('');
+ const task=quick.getByLabel('What needs doing?');
+ await task.fill('Call the dentist tomorrow');await task.press('Enter');
+ await expect(added).toHaveText('Added “Call the dentist” to Tasks, due tomorrow.');
+ const home=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));
+ expect(home.groceries.filter(item=>['Eggs','Coffee'].includes(item.name)).map(item=>[item.name,item.amount,item.unit])).toEqual([['Eggs',12,'each'],['Coffee',1,'each']]);
+ expect(home.tasks.find(item=>item.name==='Call the dentist')?.due).toBe('2026-09-17');
+ // Calendar still reviews its date and time before opening the event.
+ await quick.locator('#quickType').selectOption('event');
+ await expect(quick.getByRole('button',{name:'Add',exact:true})).toBeHidden();
+ const event=quick.getByLabel('What’s happening?');
+ await event.fill('Dinner Friday at 7 pm');await event.press('Enter');
+ await expect(quick.locator('#quickFields')).toBeVisible();await expect(quick.locator('#quickTime')).toHaveValue('19:00');
+ // Reviewing a grocery leaves one main action, Save.
+ await quick.locator('#quickType').selectOption('groceries');await field.fill('Milk, 2 cartons');await quick.getByRole('button',{name:'Review details'}).click();
+ await expect(quick.getByRole('button',{name:'Add',exact:true})).toBeHidden();await expect(quick.locator('#quickSave')).toBeVisible();
+});

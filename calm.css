@@ -466,3 +466,8 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .workout-done-home{display:flex;align-items:center;gap:5px;margin:4px 0 2px;font-size:14px}
 .workout-done-home svg{width:16px;height:16px;stroke-width:2.4;color:var(--brand);flex:none}
 .workout-done-home strong{color:var(--brand)}
+
+/* Quick Add: Add, Review details and Paste list share a row; the last item added shows beneath. */
+#quickForm>#quickAddNow{margin-right:6px}
+.quick-added{margin:12px 0 0;font-size:13px;color:var(--brand);font-weight:600}
+.quick-added:empty{display:none}

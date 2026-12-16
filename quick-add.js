@@ -1,7 +1,8 @@
-import {dateKey,addDays,escapeHTML as esc} from './calendar-model.js';
+import {dateKey,addDays,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {groceryMatches,groceryQuantityChanges,itemSignature} from './household-model.js';
 
 const savedTypes={recipe:'Open recipe',food:'Log food again',workout:'Start workout'};
+const prompts={groceries:'What do you need?',tasks:'What needs doing?',event:'What’s happening?',recipe:'Find a recipe',food:'Find a food you’ve logged',workout:'Find a saved workout'};
 const placeholder={
  groceries:'Milk, 2 cartons',tasks:'Take out recycling tomorrow',event:'Dinner Friday at 19:00',
  recipe:'Search recipes',food:'Search recently logged foods',workout:'Search saved workouts'
@@ -23,6 +24,7 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
    <label>Add or find<select id="quickType"><option value="groceries">Shopping</option><option value="tasks">Tasks</option><option value="event">Calendar</option><option value="recipe">Recipe</option><option value="food">Recent food</option><option value="workout">Saved workout</option></select></label>
    <label>What do you need?<input id="quickText" maxlength="500" placeholder="Milk, 2 cartons" list="quickRecent" required></label>
    <datalist id="quickRecent"></datalist>
+   <button type="submit" class="primary" id="quickAddNow">Add</button>
    <button type="button" class="button" id="quickReview">Review details</button>
    <button type="button" class="text-button" id="quickPaste">Paste list</button>
    <section id="quickFields" class="hidden" aria-labelledby="quickFieldsTitle">
@@ -34,6 +36,7 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
    <section id="quickMatches" class="hidden" aria-labelledby="quickMatchesTitle">
     <h3 id="quickMatchesTitle">Saved results</h3><p id="quickMatchStatus" class="muted" role="status"></p><ul id="quickResultList"></ul>
    </section>
+   <p id="quickAdded" class="quick-added" role="status"></p>
    <p id="quickError" class="error" role="alert"></p>
   </form>
   <form id="quickBulkForm" class="hidden">
@@ -53,6 +56,7 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
  const paste=$('#quickPaste'),bulkForm=$('#quickBulkForm'),bulkText=$('#quickBulkText'),bulkFields=$('#quickBulkFields'),bulkRows=$('#quickBulkRows');
  const bulkError=$('#quickBulkError'),bulkSave=$('#quickBulkSave'),bulkReview=$('#quickBulkReview');
  let reviewed=false,scope=null,results=[];
+ const direct=mode=>mode==='groceries'||mode==='tasks';
  let bulkScope,bulkDraft;
 
  function scopeIsCurrent(){
@@ -90,9 +94,12 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
   fields.classList.add('hidden');
   error.textContent='';
   text.placeholder=placeholder[type.value];
+  text.parentElement.firstChild.nodeValue=prompts[type.value];
   text.required=!savedTypes[type.value];
   if(type.value==='groceries')text.setAttribute('list','quickRecent');else text.removeAttribute('list');
   review.classList.toggle('hidden',!!savedTypes[type.value]);
+  // Shopping and Tasks save straight from the text; Calendar always reviews its date and time.
+  $('#quickAddNow').classList.toggle('hidden',!direct(type.value));
   paste.classList.toggle('hidden',type.value!=='groceries');
   renderResults();
  }
@@ -205,10 +212,11 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
   bulkScope=null;bulkForm.reset();resetBulkReview();bulkForm.classList.add('hidden');form.classList.remove('hidden');
   form.reset();
   recent.replaceChildren();
+  $('#quickAdded').textContent='';
   resetView();
  });
  text.oninput=resetView;
- type.onchange=resetView;
+ type.onchange=()=>{$('#quickAdded').textContent='';resetView();};
  resultList.onclick=event=>{
   const button=event.target.closest('[data-quick-result]');
   if(!button||!scopeIsCurrent())return;
@@ -232,6 +240,7 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
   if(!parsed.name){error.textContent='Enter a name first.';return;}
   reviewed=true;
   fields.classList.remove('hidden');
+  $('#quickAddNow').classList.add('hidden');
   clearResults();
   $('#quickName').value=parsed.name;
   $('#quickAmount').value=parsed.amount||1;
@@ -246,11 +255,38 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
   $('#quickName').focus();
  };
 
+ function newItem(mode,{name,amount,unit,due}){
+  const item={id:crypto.randomUUID(),name,done:false};
+  if(mode==='groceries'){
+   if(!(amount>0)||!unit)throw Error('Check the quantity and unit.');
+   Object.assign(item,{amount,unit});
+  }else Object.assign(item,{due,repeat:'none',priority:'normal'});
+  return item;
+ }
+
+ // Save from the text as typed, then clear it for the next item; the dialog stays open.
+ async function addNow(mode){
+  const parsed=parseQuickAdd(text.value,mode),added=$('#quickAdded'),button=$('#quickAddNow');
+  error.textContent='';
+  if(!parsed.name){error.textContent='Enter a name first.';return;}
+  button.disabled=true;
+  try{
+   const item=newItem(mode,parsed);
+   await homeChange(mode,item);
+   if(scope!==getScope()||!dialog.open)return;
+   const day=item.due?friendlyDay(item.due,dateKey(new Date())).replace(/^(Today|Tomorrow|Yesterday)$/,word=>word.toLowerCase()):'';
+   added.textContent=mode==='groceries'?`Added ${item.name} (${item.amount} ${item.unit}) to Shopping.`:`Added “${item.name}” to Tasks${day?`, due ${day}`:''}.`;
+   text.value='';resetView();text.focus();
+  }catch(caught){if(dialog.open&&scope===getScope())error.textContent=caught.message;}
+  finally{button.disabled=false;}
+ }
+
  form.onsubmit=async event=>{
   event.preventDefault();
   if(!scopeIsCurrent())return;
   const mode=type.value;
   if(savedTypes[mode]){resultList.querySelector('button')?.focus();return;}
+  if(!reviewed&&direct(mode))return addNow(mode);
   if(!reviewed){review.click();return;}
   const name=$('#quickName').value.trim(),due=$('#quickDue').value;
   save.disabled=true;
@@ -260,13 +296,7 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
     if(!due||!$('#quickTime').value)throw Error('Choose a date and time.');
     dialog.close();openEvent(null,due,$('#quickTime').value);$('#eventTitle').value=name;return;
    }
-   const item={id:crypto.randomUUID(),name,done:false};
-   if(mode==='groceries'){
-    item.amount=Number($('#quickAmount').value);
-    item.unit=$('#quickUnit').value.trim();
-    if(!(item.amount>0)||!item.unit)throw Error('Check the quantity and unit.');
-   }else Object.assign(item,{due,repeat:'none',priority:'normal'});
-   await homeChange(mode,item);
+   await homeChange(mode,newItem(mode,{name,amount:Number($('#quickAmount').value),unit:$('#quickUnit').value.trim(),due}));
    if(scope===getScope()&&dialog.open){dialog.close();toast('Added to '+(mode==='groceries'?'shopping':'tasks'));}
   }catch(caught){if(dialog.open&&scope===getScope())error.textContent=caught.message;}
   finally{save.disabled=false;}
