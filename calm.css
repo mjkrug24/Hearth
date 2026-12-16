@@ -571,3 +571,5 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 #orderText{width:100%;font-size:14px}
 #orderImportStatus{min-height:1.4em;margin:6px 0 0;font-size:14px}
 .walmart-import-note{margin:12px 0 0;font-size:14px}
+.pantry-transfer-name{width:100%;min-height:40px;padding:6px 10px;font-weight:650}
+@media(max-width:600px){.preview-row>span:first-child:has(>.pantry-transfer-name){flex:1 1 100%}.preview-row:has(.pantry-transfer-name)>.quantity-input{margin-left:0}}

@@ -1,6 +1,6 @@
 import {addDays,dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {ingredientUnits} from './nutrition.js';
-import {shoppingListText,aisleFor,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,typicalKeepDays,useSoon} from './household-model.js';
+import {shoppingListText,listName,aisleFor,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,typicalKeepDays,useSoon} from './household-model.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
@@ -219,7 +219,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const editors=new Map();
   let confirmedProducts=[];
   const food=purchased.filter(item=>!item.group).length;
-  showPreview(order?'Put away Walmart order':'Put groceries away',order?'Check the amounts and expiration dates. Anything that is probably not food is listed last and is added only if you enter an amount.':'Confirm the amounts you brought home and add nutrition from the package if available.',details,rows=>{
+  showPreview(order?'Put away Walmart order':'Put groceries away',order?'Check the names, amounts and expiration dates. Anything that is probably not food is listed last and is added only if you enter an amount.':'Confirm the amounts you brought home and add nutrition from the package if available.',details,rows=>{
    const pantry=new Map(homeItems('pantry').map(item=>[item.id,{...item}]));
    const groceries=homeItems('groceries');
    const changes=[],updated=new Map();
@@ -227,8 +227,8 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    const facts=item=>itemSignature({nutrition:item.nutrition??null,servingConversion:item.servingConversion??null});
    const sameLot=(item,row)=>foodKey(item)===foodKey(row)&&(item.expires||'')===(row.expires||'')&&facts(item)===facts(row);
    for(const picked of rows.filter(row=>row.amount>0)){
-    const {unit,expiry,editor}=editors.get(picked.id),purchase=groceries.find(item=>item.id===picked.id);
-    const row={...picked,unit:unit.value,expires:expiry.value,...editor.read()};
+    const {unit,expiry,editor,rename}=editors.get(picked.id),purchase=groceries.find(item=>item.id===picked.id);
+    const row={...picked,name:rename?.value.trim()||picked.name,unit:unit.value,expires:expiry.value,...editor.read()};
     const existing=[...pantry.values()].find(item=>sameLot(item,row));
     const stock={...existing,id:existing?.id||crypto.randomUUID(),kind:'pantry',name:row.name,unit:row.unit,
      expires:row.expires||'',amount:quantity((Number(existing?.amount)||0)+row.amount),done:false,
@@ -244,6 +244,13 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const dialog=$('#previewDialog');
   for(const [index,item] of purchased.entries()){
    const amount=dialog.querySelector(`[data-preview="${index}"]`),line=amount.closest('.preview-row');
+   // Imported products get guessed names, so the name can be changed before it goes into the pantry.
+   let rename=null;
+   if(order){
+    rename=document.createElement('input');rename.type='text';rename.className='pantry-transfer-name';rename.maxLength=120;
+    rename.value=listName(item.name);rename.setAttribute('aria-label',listName(item.name)+' pantry name');
+    line.querySelector('strong').replaceWith(rename);
+   }
    const unit=document.createElement('select');
    unit.className='pantry-transfer-unit';
    unit.setAttribute('aria-label',item.name+' unit');
@@ -274,7 +281,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
     if(!editedAmount)amount.value=unit.value===(item.unit||'each')?bought(item).amount:'';
     editor.updateUnit();
    });
-   editors.set(item.id,{unit,expiry,editor});
+   editors.set(item.id,{unit,expiry,editor,rename});
   }
   dialog.addEventListener('close',()=>{for(const {editor} of editors.values())editor.cancel();},{once:true});
  }

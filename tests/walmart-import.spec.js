@@ -61,10 +61,12 @@ test('A pasted Walmart order fills the pantry and takes bought groceries off the
  // Household goods wait in a closed group at 0, so they are left out unless given an amount.
  await expect(review.locator('.preview-group > summary')).toHaveText('Probably not food (1)');
  await expect(review.getByLabel('Bounty select-a-size paper towels quantity')).toHaveValue('0');
+ // Guessed names can be changed before saving.
+ await review.getByLabel('Boneless skinless chicken breasts pantry name').fill('Chicken breast');
  await review.getByRole('button',{name:'Add 4 items to pantry'}).click();
  await expect(review).toBeHidden();
 
- await expect(page.locator('#pantryList .item-copy strong')).toHaveText(['Boneless skinless chicken breasts','Spinach','Tomato','Eggs'],{useInnerText:true});
+ await expect(page.locator('#pantryList .item-copy strong')).toHaveText(['Chicken breast','Spinach','Tomato','Eggs'],{useInnerText:true});
  await expect(page.locator('#pantryList')).not.toContainText('paper towels');
  await page.click('#shoppingTab-list');
  await expect(page.locator('#groceryList')).toContainText('Bread');
