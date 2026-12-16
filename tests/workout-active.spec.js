@@ -35,11 +35,14 @@ test('Rate a single set, resume with the running rest timer, and save the sets a
  await expect(row.locator('.workout-reps')).toHaveValue('12');
  await expect(row.locator('.workout-load')).toHaveValue('25');
  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+ // Nothing logged yet: Save is a quiet button, so Log set is the one main action.
+ await expect(dialog.locator('#workoutSave')).toHaveClass(/\bbutton\b/);await expect(dialog.locator('#workoutSave')).not.toHaveClass(/\bprimary\b/);
  await row.locator('.workout-reps').fill('13');
  await row.locator('.workout-reps').press('Enter');
  await expect(dialog.getByRole('button',{name:'Log set',exact:true})).toBeFocused();
  await dialog.getByRole('button',{name:'Rate effort 7 of 10',exact:true}).click();
  await expect(row.locator('.workout-reps')).toHaveValue('10');
+ await expect(dialog.locator('#workoutSave')).toHaveClass(/\bprimary\b/);
  await expect(row.locator('.workout-load')).toHaveValue('27.5');
  await expect(dialog.locator('#workoutRestStart')).toHaveText('Pause rest');
  await page.clock.fastForward(20000);

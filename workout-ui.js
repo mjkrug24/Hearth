@@ -376,6 +376,8 @@ export function installWorkouts(ctx){
   const status=$('#workoutSetProgress');
   if(status.textContent!==progress)status.textContent=progress;
   const meter=$('#workoutSetMeter');meter.max=sets.length||1;meter.value=count;
+  // Until a set is logged, Log set is the one main action; Save stays a quieter button.
+  const ready=!activeDraft||count>0,save=$('#workoutSave');save.classList.toggle('primary',ready);save.classList.toggle('button',!ready);
   const finished=$('#workoutSessionFinished');
   finished.classList.toggle('hidden',!focused||!!focusedSet);
   if(focused&&!focusedSet)finished.innerHTML=count?`<h3>Ready to finish</h3><p>${count} ${count===1?'set':'sets'} ready to save.</p>`:'<h3>No sets logged</h3><p>Open all sets to mark any you completed.</p>';
