@@ -181,16 +181,17 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  async function previewNeeds(meals){
   const rows=shoppingPreview(meals,allRecipes(),homeItems('pantry'),homeItems('groceries'));
   if(!rows.length)return toast('Plan a meal first.');
-  const details=rows.map(row=>({...row,note:`Needs ${row.required} · At home ${row.owned} · Already listed ${row.listed}`}));
-  const warnings=rows.map(row=>row.warning).filter(Boolean);
-  showPreview('Review your shopping list','Adjust what to add. Compatible units are counted together.',details,adjusted=>{
+  // Ingredients already covered by the pantry or the list fold away; they stay editable for extras.
+  const details=rows.map(row=>({...row,note:`Needs ${row.required} · At home ${row.owned} · Already listed ${row.listed}`,group:row.amount>0||row.warning?'':'Already on your list or at home'}));
+  const warnings=rows.map(row=>row.warning).filter(Boolean),toBuy=details.filter(row=>!row.group).length;
+  showPreview('Review your shopping list',toBuy?'Adjust what to add. Compatible units are counted together.':'Everything these meals need is already on your shopping list or at home. Open the list below to add extra.',details,adjusted=>{
    const groceries=homeItems('groceries');
    return adjusted.filter(row=>row.amount>0).map(row=>{
     const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row));
     return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,
      amount:quantity((existing?.amount||0)+row.amount),unit:row.unit,done:false,aisle:existing?.aisle||aisleFor(row.name,row.unit)}};
    });
-  },warnings);
+  },warnings,null,toBuy?'Add to shopping list':'Done');
  }
 
  function transfer(items){

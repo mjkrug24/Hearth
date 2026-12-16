@@ -527,3 +527,7 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 /* Tasks on phones and tablets replace the calendar grid, so the calendar-only controls (dates,
    view, search) step aside too; the Tasks button stays to switch back. */
 @media(max-width:1199px){#calendarWorkspace.tasks-open .toolbar>:is(#todayBtn,#prevBtn,#nextBtn,#periodTitle,.search,#viewSelect){display:none}}
+
+/* Shopping review: ingredients already covered fold into one section. */
+.preview-group{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
+.preview-group>summary{display:list-item;padding:12px 0;cursor:pointer;color:var(--muted);font-weight:600}

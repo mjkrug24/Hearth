@@ -255,3 +255,21 @@ test('On a phone, the week strip marks how many meals each day has',async({page}
  await expect(day('2026-09-17').locator('.week-day-dots b')).toHaveCount(3);
  await expect(page.locator(`#mealWeekGrid .meal-day[data-day="${today}"] > strong`)).toContainText('Tue, Sep 15');
 });
+
+test('Review shopping needs says when everything is covered and still lets you add extra',async({page})=>{
+ await setup(page,{meals:[meal(tomorrow)],groceries:[],pantry:[]});
+ await page.click('#mealTab-week');
+ await page.click('#buildShopping');
+ const dialog=page.locator('#previewDialog');
+ await expect(dialog).toBeVisible();
+ await expect(page.locator('#previewDescription')).toContainText('Everything these meals need is already on your shopping list or at home');
+ await expect(page.locator('#confirmPreview')).toHaveText('Done');
+ const group=page.locator('#previewRows .preview-group');
+ await expect(group.locator('summary')).toHaveText(`Already on your list or at home (${recipe.portions.length})`);
+ const first=recipe.portions[0],before=(await saved(page)).groceries.find(item=>item.name===first.name).amount;
+ await group.locator('summary').click();
+ await page.getByLabel(first.name+' quantity',{exact:true}).fill('1');
+ await page.click('#confirmPreview');
+ await expect(dialog).toBeHidden();
+ await expect.poll(async()=>(await saved(page)).groceries.find(item=>item.name===first.name).amount).toBe(before+1);
+});
