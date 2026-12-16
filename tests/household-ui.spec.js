@@ -23,7 +23,7 @@ test('Planning adds shared ingredient shortfalls once and cooking leads to a per
  await page.fill('#macroEntryServings','0.5');await page.click('#macroEntrySave');
  const after=await inventory();expect(after.meals.filter(item=>item.done)).toHaveLength(1);expect(after.pantry.find(item=>item.name==='eggs').amount).toBe(0);
  const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')));expect(logs).toHaveLength(1);expect(logs[0]).toMatchObject({mealId:after.meals.find(item=>item.done).id,macros:{protein:7.5,carbs:1.5,fat:6}});
- await expect(page.locator('#mealWeekGrid')).toContainText('0.5 servings logged by you');await expect(page.locator('#mealWeekGrid [data-start-meal]')).toHaveCount(1);
+ await expect(page.locator('#mealWeekGrid')).toContainText('You ate 0.5 servings');const logMore=page.locator('#mealWeekGrid').getByRole('button',{name:/^Log another portion of /});await expect(logMore).toHaveText('Log more');await expect(logMore).not.toHaveClass(/primary/);await expect(page.locator('#mealWeekGrid [data-start-meal]')).toHaveCount(1);
  await page.setViewportSize({width:390,height:844});await meals(page,'week');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
  await page.screenshot({path:'test-results/meal-flow-mobile.png'});
 });
@@ -43,7 +43,7 @@ test('Food history reverses cooking quantities and the meal state together while
  await local(page,{meals:[planned],pantry:[eggs]});await meals(page);
  await page.locator('#todayMealList [data-start-meal]').click();await page.click('#finishCooking');await page.click('#confirmPreview');
  await page.click('#macroEntrySave');
- await expect(page.locator('#todayMealList')).toContainText('Eaten');
+ await expect(page.locator('#todayMealList')).toContainText('You ate 1 serving');
  await page.click('#foodActivityHeading');await expect(page.locator('#foodActivityRows')).toContainText('4 each → 0 each');
  await page.click('#foodActivityUndo');
  await expect(page.locator('#todayMealList [data-start-meal]')).toBeVisible();

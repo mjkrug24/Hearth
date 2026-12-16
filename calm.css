@@ -458,3 +458,7 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .pantry-transfer-expiry input[type=date]{width:auto;min-width:0;min-height:38px;padding:4px 8px}
 .pantry-transfer>.pantry-nutrition{flex:1 1 auto;width:auto;margin:0;padding:6px 0}
 .pantry-transfer>.pantry-nutrition[open]{flex-basis:100%}
+
+/* A meal you've logged reads as finished: a check and "You ate 1 serving" in the brand colour. */
+.meal-flow>.meal-eaten{display:flex;align-items:center;gap:4px;margin-top:4px;color:var(--brand);font-weight:600}
+.meal-eaten svg{width:14px;height:14px;stroke-width:2.4;flex:none}

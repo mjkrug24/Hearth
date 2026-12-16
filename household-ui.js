@@ -18,7 +18,7 @@ import {stableUUID} from './planning.js';
 import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity,wholeToBuy,listName} from './household-model.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const paths={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
+const paths={check:'m5 12.5 4.5 4.5L19 7',home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
 paths.workouts='M3 8v8m3-10v12m3-8h6m3-4v12m3-10v8';
 paths.media='M3 5h18v14H3zM10 9l5 3-5 3z';
 paths.book='M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15';
@@ -299,11 +299,11 @@ export function installHousehold(ctx){
  const bySlot=(a,b)=>mealSlots.indexOf(mealSlot(a))-mealSlots.indexOf(mealSlot(b));
  function mealActions(meal){
   const eaten=macroLogs().filter(entry=>entry.mealId===meal.id),count=eaten.reduce((total,entry)=>total+(Number(entry.servings)||1),0);
-  const primary=meal.done?button(count?'Log another portion':'Log eaten',`data-eaten-meal="${meal.id}"`,'primary'):button('Start cooking',`data-start-meal="${meal.id}"`,'primary');
+  const primary=meal.done?(count?button('Log more',`data-eaten-meal="${meal.id}" aria-label="Log another portion of ${esc(meal.name)}"`):button('Log eaten',`data-eaten-meal="${meal.id}"`,'primary')):button('Start cooking',`data-start-meal="${meal.id}"`,'primary');
   const meals=homeItems('meals'),source=meal.leftoverSourceId?meals.find(item=>item.id===meal.leftoverSourceId):null;
   const stage=meal.leftoverSourceId?(source&&!source.done?'From meal prep '+prepDayText(source.due):source?sourceText(source):'Leftovers'):meal.done?'Cooked':cookingMeal===meal.id?'Cooking':'Planned';
   const prepped=meal.leftoverSourceId?[]:prepPortions(meal,meals),preppedText=prepped.length?` · ${countText(reservedServings(meal,meals))} prepped for ${prepped.length} ${prepped.length===1?'meal':'meals'}`:'';
-  const logged=count?` · Eaten: ${quantity(count)} ${count===1?'serving':'servings'} logged by you`:'';
+  const logged=count?`<small class="meal-eaten">${icon('check')} You ate ${quantity(count)} ${count===1?'serving':'servings'}</small>`:'';
   const warning=recipeFor(meal,allRecipes())?'':'<small class="error">Choose a replacement recipe.</small>';
   const remaining=remainingLeftovers(meal);
   const portionStatus=remaining===null?'':` · ${countText(remaining)} left`;
@@ -311,7 +311,7 @@ export function installHousehold(ctx){
    (remaining>=1?button('Plan leftovers',`data-plan-leftovers="${esc(meal.id)}"`,'text-button'):''):'';
   const remove=meal.leftoverSourceId?`data-remove-leftovers="${esc(meal.id)}"`:prepped.length?`data-delete-batch="${esc(meal.id)}"`:`data-delete-item="${esc(meal.id)}" data-kind="meals"`;
   const prepAction=!meal.done&&!meal.leftoverSourceId?button('Meal prep',`data-prep-meal="${esc(meal.id)}"`,'text-button'):'';
-  return '<div class="meal-flow"><small class="meal-stage">'+slotLabel(meal)+' &middot; '+stage+preppedText+portionStatus+logged+'</small>'+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+prepAction+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
+  return '<div class="meal-flow"><small class="meal-stage">'+slotLabel(meal)+' &middot; '+stage+preppedText+portionStatus+'</small>'+logged+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+prepAction+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
  }
  // A batch stays on or before its first prepped portion, and a portion on or after its batch.
  function mealMoveIssue(meal,due,meals){
@@ -695,7 +695,7 @@ export function installHousehold(ctx){
   const updated={...savedEntry,id:repeat?crypto.randomUUID():entry.id,name,date,servings,perServing,
    macros:unchanged?entry.macros:recipeMacros({macros:perServing},servings),...logNutritionSource(macroEditor.perServing,perServing,{macroSource,calorieSource}),
    createdAt:repeat?new Date().toISOString():entry.createdAt,updatedAt:new Date().toISOString()};
-  $('#macroDate').value=date;saveMacro('logs',[...logs.filter(row=>repeat||row.id!==entry.id),updated]);$('#macroEntryDialog').close();toast(repeat?'Food added to macro log':'Food log updated');
+  $('#macroDate').value=date;saveMacro('logs',[...logs.filter(row=>repeat||row.id!==entry.id),updated]);$('#macroEntryDialog').close();toast(repeat?`Logged ${quantity(servings)} ${servings===1?'serving':'servings'} of ${name} · ${macroCalories(updated.macros)} kcal.`:'Food log updated.');
  }catch(error){$('#macroEntryError').textContent=error.message;}};
  $('#undoMacroDelete').onclick=()=>{try{if(!deletedMacro||deletedMacro.account!==state.homeAccount)return;const entry=deletedMacro.entry,logs=macroLogs();if(!logs.some(row=>row.id===entry.id))saveMacro('logs',[...logs,entry]);deletedMacro=null;renderMacros();toast('Food restored');}catch(error){toast(error.message);}};
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
