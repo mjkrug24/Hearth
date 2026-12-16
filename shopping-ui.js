@@ -9,6 +9,9 @@ import {installStaples} from './staple-ui.js';
 const $=selector=>document.querySelector(selector);
 const today=()=>dateKey(new Date());
 
+// Phones and tablets share the list through the system share sheet; elsewhere it is copied.
+const canShare=()=>typeof navigator.share==='function'&&matchMedia('(pointer: coarse)').matches;
+
 export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,toast,readProducts,saveProducts,readRules,saveRules,getScope}){
  const unitOptions=pantryUnitOptions();
  const findProduct=code=>rememberedProduct(code,readProducts());
@@ -102,7 +105,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  editUnit.addEventListener('change',itemEditor.updateUnit);
  editDialog.addEventListener('close',()=>{if(!editDialog.open)itemEditor.cancel();});
  const groceryList=$('#groceryList');
- groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}${button('Copy list','id="copyGroceries"')}${button('Print','id="printGroceries" aria-label="Print the shopping list"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
+ groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}${button(canShare()?'Share list':'Copy list','id="copyGroceries"')}${button('Print','id="printGroceries" aria-label="Print the shopping list"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
  groceryList.innerHTML='<div id="activeGroceries"></div><details class="purchased hidden"><summary>Purchased</summary><div id="purchasedGroceries"></div></details><div id="groceryEmpty" class="empty empty-illustrated hidden"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>No groceries on the list.</p></div>';
  const purchased=groceryList.querySelector('.purchased'),purchasedSummary=purchased.querySelector('summary');
  let renderedScope;
@@ -280,6 +283,10 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  $('#printGroceries').onclick=()=>print();
  $('#copyGroceries').onclick=async()=>{
   const text=shoppingListText(homeItems('groceries'));if(!text)return;
+  if(canShare()){
+   try{await navigator.share({title:'Shopping list',text});return;}
+   catch(error){if(error?.name==='AbortError')return;}
+  }
   try{await navigator.clipboard.writeText(text);toast('Shopping list copied.');}
   catch{toast('Could not copy the list. Your browser blocked clipboard access.');}
  };

@@ -162,3 +162,18 @@ test('Copy list puts the groceries still to buy on the clipboard, grouped by ais
  await expect(page.locator('#toast')).toHaveText('Shopping list copied.');
  expect((await page.evaluate(()=>navigator.clipboard.readText())).replace(/\r\n/g,'\n')).toBe('Dairy & eggs\n- Milk (2 cup)\n\nProduce\n- Bananas (6 each)');
 });
+
+test.describe('on a touch screen',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+ test('Share list opens the share sheet with the same text, and cancelling does nothing',async({page})=>{
+  await page.addInitScript(()=>{window.shared=[];navigator.share=async data=>{window.shared.push(data);if(window.cancelShare){const error=new Error('cancelled');error.name='AbortError';throw error;}};});
+  await setup(page,[{id:'a',kind:'groceries',name:'Milk',amount:2,unit:'cup'}]);
+  await openList(page,'shopping');
+  await page.getByRole('button',{name:'Share list'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.shared)).toEqual([{title:'Shopping list',text:'Dairy & eggs\n- Milk (2 cup)'}]);
+  await page.evaluate(()=>{window.cancelShare=true;});
+  await page.getByRole('button',{name:'Share list'}).click();
+  await expect.poll(()=>page.evaluate(()=>window.shared.length)).toBe(2);
+  await expect(page.locator('#toast')).not.toHaveText(/copied|Could not/);
+ });
+});
