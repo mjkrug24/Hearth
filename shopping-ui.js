@@ -5,7 +5,7 @@ import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
 import {installStaples} from './staple-ui.js';
-import {parseWalmartOrder,pantryNameFor,bestNameMatch,probablyNotFood} from './walmart-order.js';
+import {parseWalmartOrder,pantryNameFor,matchName,probablyNotFood} from './walmart-order.js';
 
 const $=selector=>document.querySelector(selector);
 const today=()=>dateKey(new Date());
@@ -210,7 +210,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const bought=item=>({...item,amount:wholeToBuy(item.amount,item.unit)??(Number(item.amount)||0)});
   const packagesOf=item=>item.packages??packagesPurchased(bought(item));
   const details=purchased.map(item=>{
-   const unit=preferredPantryUnit(item.name,item.unit||'each'),slices=unit==='slice'&&item.unit!=='slice',whole=wholeToBuy(item.amount,item.unit);
+   const unit=order?item.unit||'each':preferredPantryUnit(item.name,item.unit||'each'),slices=unit==='slice'&&item.unit!=='slice',whole=wholeToBuy(item.amount,item.unit);
    const note=slices?'Enter the total slices or choose the purchased unit.':[whole?`Recipes need ${item.amount} ${item.unit||'each'}`:'',item.quantity].filter(Boolean).join(' · ');
    // Fresh food starts with a typical keep-by date; the dialog marks it as an estimate until it's changed.
    const keep=typicalKeepDays(item.name,item.unit);
@@ -338,14 +338,19 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   return names.filter(name=>typeof name==='string'&&name.trim());
  }
  function orderItems(products){
-  const groceries=homeItems('groceries'),known=knownFoods(),used=new Set();
-  const items=products.map(product=>{
-   const food=!probablyNotFood(product.title),open=groceries.filter(item=>!used.has(item.id)&&typeof item.name==='string');
-   const match=food?bestNameMatch(product.title,open.map(item=>item.name)):null,grocery=match?open.find(item=>item.name===match):null;
-   if(grocery)used.add(grocery.id);
+  const groceries=homeItems('groceries').filter(item=>typeof item.name==='string'),known=knownFoods(),used=new Set();
+  const rows=products.map(product=>({product,food:!probablyNotFood(product.title),name:pantryNameFor(product.title,known),grocery:null}));
+  // Each grocery comes off the list once: first for the same food (eggs), then for one it names more
+  // loosely (bread for whole wheat bread).
+  for(const lenient of [false,true])for(const row of rows){
+   if(!row.food||row.grocery)continue;
+   const open=groceries.filter(item=>!used.has(item.id)),match=matchName(row.name,open.map(item=>item.name),lenient);
+   row.grocery=match?open.find(item=>item.name===match):null;
+   if(row.grocery)used.add(row.grocery.id);
+  }
+  const items=rows.map(({product,food,name,grocery})=>{
    const note=[product.title,product.count>1?`${product.count} bought`:'',grocery?'Comes off your shopping list':''].filter(Boolean).join(' · ');
-   return {id:grocery?.id||crypto.randomUUID(),name:grocery?.name||pantryNameFor(product.title,known),
-    amount:food?product.amount:0,unit:product.unit,packages:product.count,quantity:note,...(food?{}:{group:'Probably not food'})};
+   return {id:grocery?.id||crypto.randomUUID(),name,amount:food?product.amount:0,unit:product.unit,packages:product.count,quantity:note,...(food?{}:{group:'Probably not food'})};
   });
   return [...items.filter(item=>!item.group),...items.filter(item=>item.group)];
  }

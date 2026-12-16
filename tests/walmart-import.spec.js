@@ -2,27 +2,53 @@ import {test,expect} from '@playwright/test';
 import {openApp,openList} from './navigation.js';
 
 const day='2026-09-15';
-const order=`Delivered Sep 14
-Order# 2000123-45678901
-Great Value Large White Eggs, 12 Count
+// In the format of an order copied from its page on walmart.com.
+const order=`Approved substitution
+
+Great Value Large White Eggs 36 Count
+8.1¢/oz
 Qty 2
-$6.84
+$11.64
+$5.82 ea
+
+Add to cart
+Review item
+58 shopped
+
 Marketside Fresh Spinach, 10 oz
+Multipack Quantity: 1
+29.7¢/oz
 Qty 1
 $2.97
-Tyson Boneless Skinless Chicken Breasts, 2.5 lb Tray
+
+Add to cart
+Review item
+
+Freshness Guaranteed Boneless, Skinless Chicken Breasts, 3.0 - 7.3 lb Tray
+$2.23/lb
 Qty 1
-$11.47
-Fresh Roma Tomatoes, Each
-1.32 lb
-$1.25
+Ordered price $11.15
+$10.97
+
+Add to cart
+Review item
+5 weight adjusted
+
+Fresh Roma Tomato, Each
+$1.48/lb
+Qty 5
+Final weight 1.32 lbs
+$1.95
+
+Add to cart
+Review item
+
 Bounty Select-A-Size Paper Towels, 6 Double Rolls
 Qty 1
 $12.97
-Subtotal
-$35.50
-Total
-$37.42`;
+
+Add to cart
+Review item`;
 
 async function setup(page,home){
  await page.clock.install({time:new Date(day+'T14:00:00Z')});
@@ -46,23 +72,26 @@ test('A pasted Walmart order fills the pantry and takes bought groceries off the
  await expect(dialog).toBeVisible();
 
  await page.fill('#orderText',order);
- await expect(page.locator('#orderImportStatus')).toHaveText('Found 5 products: Eggs, Spinach, Boneless skinless chicken breasts and 2 more.');
+ await expect(page.locator('#orderImportStatus')).toHaveText('Found 5 products: Eggs, Spinach, Chicken breasts and 2 more.');
  await dialog.getByRole('button',{name:'Review items'}).click();
 
  const review=page.locator('#previewDialog');
  await expect(review.locator('#previewTitle')).toHaveText('Put away Walmart order');
- await expect(review.getByLabel('Eggs quantity')).toHaveValue('24');
+ await expect(review.getByLabel('Eggs quantity')).toHaveValue('72');
  await expect(review.locator('.preview-row',{hasText:'Eggs'})).toContainText('Comes off your shopping list');
  await expect(review.getByLabel('Spinach quantity')).toHaveValue('10');
  await expect(review.getByLabel('Spinach unit')).toHaveValue('oz');
  // Names a recipe already uses are kept, so cooking finds this food in the pantry.
- await expect(review.getByLabel('Tomato quantity')).toHaveValue('1.32');
- await expect(review.getByLabel('Tomato unit')).toHaveValue('lb');
+ await expect(review.getByLabel('Tomato quantity')).toHaveValue('5');
+ await expect(review.getByLabel('Tomato unit')).toHaveValue('each');
+ // A tray sold by weight range: the price paid over the price per pound.
+ await expect(review.getByLabel('Chicken breasts quantity')).toHaveValue('4.9');
+ await expect(review.getByLabel('Chicken breasts unit')).toHaveValue('lb');
  // Household goods wait in a closed group at 0, so they are left out unless given an amount.
  await expect(review.locator('.preview-group > summary')).toHaveText('Probably not food (1)');
- await expect(review.getByLabel('Bounty select-a-size paper towels quantity')).toHaveValue('0');
+ await expect(review.getByLabel('Select-a-size paper towels quantity')).toHaveValue('0');
  // Guessed names can be changed before saving.
- await review.getByLabel('Boneless skinless chicken breasts pantry name').fill('Chicken breast');
+ await review.getByLabel('Chicken breasts pantry name').fill('Chicken breast');
  await review.getByRole('button',{name:'Add 4 items to pantry'}).click();
  await expect(review).toBeHidden();
 
