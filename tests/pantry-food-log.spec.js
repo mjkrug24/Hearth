@@ -128,3 +128,20 @@ test('With no daily targets, the food log says so and Set targets opens the form
  await expect(page.locator('.macro-targets-prompt')).toHaveCount(0);
  await expect(page.locator('#macroProgress')).toContainText('remaining');
 });
+
+test('Recipes offers Set targets until targets exist, and it opens the form on Today',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-14T18:00:00Z')});
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();await page.click('#mealTab-recipes');
+ await page.locator('#recipeSetTargets').click();
+ await expect(page.locator('#mealTab-today')).toHaveAttribute('aria-selected','true');
+ await expect(page.locator('#macroTargetProtein')).toBeFocused();
+ await page.keyboard.type('150');await page.fill('#macroTargetCarbs','200');await page.fill('#macroTargetFat','60');
+ await page.getByRole('button',{name:'Save targets'}).click();
+ await page.click('#mealTab-recipes');
+ await expect(page.locator('#recipeSetTargets')).toBeHidden();
+ await expect(page.locator('#recipeRecommendationHint')).toContainText('remaining 150 g protein');
+});

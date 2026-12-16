@@ -259,6 +259,7 @@ export function installHousehold(ctx){
   renderRegion($('#macroRecentFoods'),recent.map(entry=>button(esc(entry.name),`data-repeat-macro="${esc(entry.id)}"`)).join(''),$('.macro-manual summary'));
   const remaining=targets?remainingMacros(targets,totals):null;
   $('#recipeRecommendationHint').textContent=remaining?(macroNames.every(name=>remaining[name]===0)?'Daily macro targets reached.':`Suggestions use your remaining ${Math.round(remaining.protein)} g protein, ${Math.round(remaining.carbs)} g carbs, and ${Math.round(remaining.fat)} g fat for ${(day=>/^(Today|Tomorrow|Yesterday)$/.test(day)?day.toLowerCase():day)(friendlyDay(date,today()))}.`):'Set daily targets for macro suggestions.';
+  $('#recipeSetTargets').classList.toggle('hidden',Boolean(macroTargets()));
  }
  function openMacroEditor(id,repeat=false,source=null){
   const entry=source||macroLogs().find(row=>row.id===id);if(!entry)return;
@@ -772,7 +773,10 @@ export function installHousehold(ctx){
   if(b.dataset.repeatMacro)openMacroEditor(b.dataset.repeatMacro,true);
   if(b.dataset.deleteMacro){try{const logs=macroLogs(),entry=logs.find(row=>row.id===b.dataset.deleteMacro);if(!entry)return;saveMacro('logs',logs.filter(row=>row.id!==entry.id));deletedMacro={entry,account:state.homeAccount};renderMacros();toast(`Removed ${entry.name} from the food log.`);}catch(error){toast(error.message);}}
  });
- $('#macroProgress').addEventListener('click',event=>{if(event.target.closest('[data-open-targets]')){$('#macroTargetsDetails').open=true;$('#macroTargetProtein').focus();}});
+ // Set targets opens the targets form, switching to Today when asked from Recipes.
+ const openTargets=()=>{if($('#mealTab-today').getAttribute('aria-selected')!=='true')$('#mealTab-today').click();$('#macroTargetsDetails').open=true;$('#macroTargetProtein').focus();};
+ $('#macroProgress').addEventListener('click',event=>{if(event.target.closest('[data-open-targets]'))openTargets();});
+ $('#recipeSetTargets').onclick=openTargets;
  $('#planTodayMeal').onclick=()=>openPicker(macroDate());
  $('#todayMealList').addEventListener('click',event=>{
   if(event.target.closest('#jumpToFoodLog')){$('.macro-manual').open=true;$('#macroManualName').focus();}

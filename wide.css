@@ -139,7 +139,7 @@
  /* Recipes: a tidy filter bar and a photo grid that adds columns as the window grows. */
  #homeWorkspace[data-screen=meals] .home-grid{gap:var(--gap);align-items:start}
  #homeWorkspace[data-screen=meals] #recipesPanel>.card-heading{margin-bottom:4px}
- #homeWorkspace[data-screen=meals] #recipeRecommendationHint{margin:0;font-size:13px}
+ #homeWorkspace[data-screen=meals] .recipe-hint{margin:0;font-size:13px}
  #homeWorkspace[data-screen=meals] .recipe-filters{gap:10px;margin:20px 0 22px}
  #homeWorkspace[data-screen=meals] .recipe-filters input[type=search]{flex:0 1 420px;min-width:240px}
  #homeWorkspace[data-screen=meals] .recipe-filters select{width:auto;min-width:170px}
