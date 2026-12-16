@@ -483,3 +483,10 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 
 /* Recipe filters (Recipes and the meal picker): checkboxes sit in one row without dialog label margins. */
 .recipe-filters label.check{margin:0;gap:8px}
+
+/* "+ Log food" in the Macros & food log heading. */
+#macroHeading{margin:0}
+.macro-log-shortcut{margin-left:auto;white-space:nowrap}
+.macro-manual{scroll-margin-top:80px}
+.macro-manual-save{margin-top:4px}
+@media(max-width:700px){.macro-manual-save{width:100%}}

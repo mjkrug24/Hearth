@@ -126,7 +126,7 @@ export function installHousehold(ctx){
  $('#recipeIntent').innerHTML=[['plan','Plan'],['cook','Cook'],['log','Log eaten']].map(([intent,label])=>button(label,`data-recipe-intent="${intent}" aria-pressed="false"`)).join('');
  $('#recipeLogServings').value='1';$('#recipeLogServings').required=true;$('#recipeLogDate').required=true;
  const recipeOptions=document.createElement('details');recipeOptions.id='recipeOptions';recipeOptions.className='recipe-options';recipeOptions.innerHTML='<summary>Recipe options</summary><div class="recipe-options-actions"></div>';$('#recipeDialog .dialog-actions').before(recipeOptions);for(const id of ['favoriteRecipe','printRecipe','editRecipeBtn','deleteRecipeBtn','addIngredients','cookMeal'])recipeOptions.lastElementChild.append($('#'+id));
- for(const [container,id,label] of [['#macroTargetsForm .macro-target-grid','macroTargetCalories','Daily calories (optional)'],['#macroManualForm .macro-target-grid','macroManualCalories','Calories (optional)'],['#recipeLogFields .macro-target-grid','recipeLogCalories','Calories per serving (optional)'],['#macroEntryForm .macro-target-grid','macroEntryCalories','Calories per serving (optional)']])$(container).insertAdjacentHTML('afterbegin','<label>'+label+'<input id="'+id+'" type="number" min="0" max="9000" step="1" placeholder="Calculate from macros"></label>');
+ for(const [container,id,label] of [['#macroTargetsForm .macro-target-grid','macroTargetCalories','Daily calories (optional)'],['#macroManualForm .macro-target-grid','macroManualCalories','Calories (optional)'],['#recipeLogFields .macro-target-grid','recipeLogCalories','Calories per serving (optional)'],['#macroEntryForm .macro-target-grid','macroEntryCalories','Calories per serving (optional)']])$(container).insertAdjacentHTML('afterbegin','<label>'+label+'<input id="'+id+'" type="number" min="0" max="9000" step="1" placeholder="From macros"></label>');
  $('#macroManualForm .macro-target-grid').insertAdjacentHTML('afterend','<label class="food-log-source">Nutrition source<select id="macroManualSource"><option value="entered">Entered values</option><option value="label">Package label</option><option value="reference">Reference data</option><option value="estimate">Estimate</option></select></label>');
  const mobileAccount=$('#accountBtn');mobileAccount.innerHTML=icon('account')+'<span>Account</span>';
 
@@ -667,6 +667,8 @@ export function installHousehold(ctx){
    saveMacro('targets',values);macroTargetsDirty=false;$('#macroTargetsDetails').open=false;toast('Daily macro targets saved');
   }catch(error){toast(error.message);}
  };
+ // The food form sits under the meters and body weight; this opens it and brings it into view.
+ $('#macroLogShortcut').onclick=()=>{const form=$('.macro-manual');form.open=true;form.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});$('#macroManualName').focus({preventScroll:true});};
  $('#macroManualForm').onsubmit=event=>{
   event.preventDefault();$('#macroManualError').textContent='';
   try{

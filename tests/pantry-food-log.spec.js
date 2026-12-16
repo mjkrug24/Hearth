@@ -47,3 +47,18 @@ test('Log a pantry portion with calories and optionally deduct household stock',
   expect.objectContaining({date:'2026-12-14',name:'Greek yogurt (100 g)',macros:{protein:10,carbs:5,fat:3,calories:87}})
  ]);
 });
+
+test('Log food in the food log heading opens the food form and focuses it',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();
+ await page.getByRole('button',{name:'+ Log food'}).click();
+ await expect(page.locator('.macro-manual')).toHaveAttribute('open','');
+ await expect(page.getByLabel('What did you eat?')).toBeFocused();
+ await expect(page.getByLabel('What did you eat?')).toBeInViewport();
+ // The source is chosen before the button that saves.
+ const order=await page.locator('#macroManualForm').evaluate(form=>[form.querySelector('#macroManualSource'),form.querySelector('button[type=submit]')].map(node=>[...form.querySelectorAll('*')].indexOf(node)));
+ expect(order[0]).toBeLessThan(order[1]);
+});
