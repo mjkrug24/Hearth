@@ -497,3 +497,8 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .auth-card{margin-block:auto}
 .auth-error:empty{display:none}
 .auth-card{width:min(100%,420px)}
+
+/* Recipe filter checkboxes: one group. Wide screens lay them out as before; on phones they share
+   one row and wrap their own text if a device's font runs wide, instead of spilling onto a second row. */
+.filter-checks{display:contents}
+@media(max-width:700px){.recipe-filters .filter-checks{display:flex;flex:1 1 100%;flex-wrap:nowrap;gap:12px;min-width:0}.recipe-filters .filter-checks label.check{flex:0 1 auto;min-width:0;white-space:normal;line-height:1.25}}
