@@ -157,3 +157,14 @@ test('meal prep portions more than 4 days after cooking should be frozen',async(
  assert.deepEqual(freezeDays('2026-10-29',['2026-11-02','2026-11-03']),['2026-11-03']);
  assert.deepEqual(freezeDays('',days),[]);
 });
+
+test('a cooked batch is split into the cooking-day servings and one container per portion',async()=>{
+ const {portionPlan}=await import('../leftovers.js');
+ const batch={id:'batch',due:'2026-09-13',mealSlot:'dinner',servings:6};
+ const portion=(id,due,slot='lunch',extra={})=>({id,due,mealSlot:slot,servings:1,leftoverSourceId:'batch',...extra});
+ const meals=[batch,portion('f','2026-09-18'),portion('m','2026-09-14'),portion('t','2026-09-15'),portion('w','2026-09-16'),portion('h','2026-09-17'),portion('x','2026-09-14','dinner',{done:true}),{id:'other',due:'2026-09-14'}];
+ const plan=portionPlan(batch,meals);
+ assert.equal(plan.keep,1);
+ assert.deepEqual(plan.portions.map(row=>[row.due,row.slot,row.servings,row.freeze]),[['2026-09-14','lunch',1,false],['2026-09-15','lunch',1,false],['2026-09-16','lunch',1,false],['2026-09-17','lunch',1,false],['2026-09-18','lunch',1,true]]);
+ assert.equal(portionPlan(batch,[batch]),null);
+});

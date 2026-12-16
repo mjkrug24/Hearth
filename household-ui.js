@@ -11,7 +11,7 @@ import {dayNutrition,repeatWeekPlan} from './meal-week.js';
 import {recentDays,weekChartHTML,copyDayEntries} from './macro-history.js';
 import {installColumnChartTips} from './column-chart.js';
 import {normalizeBodyWeights,recordWeight,weightTrendHTML,installWeightTrend} from './body-weight.js';
-import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings,freezeDays} from './leftovers.js';
+import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings,freezeDays,portionPlan} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {stableUUID} from './planning.js';
@@ -359,7 +359,7 @@ export function installHousehold(ctx){
   const recipe=recipeFor(meal,allRecipes());
   if(!recipe)return openPicker(meal.due,meal);
   const scope=activityKey();
-  cooking.open(recipe,meal.servings,()=>{if(sameScope(scope))cook(meal,recipe);});
+  cooking.open(recipe,meal.servings,()=>{if(sameScope(scope))cook(meal,recipe);},portionPlan(meal,homeItems('meals')));
   cookingMeal=meal.id;
   renderWeek();dashboard();
  }

@@ -212,3 +212,27 @@ test('Dragging a meal to another day in the week view moves it, but not a portio
  await expect(page.locator('#toast')).toHaveText('This portion comes from the batch on Wed, Sep 16. Plan it on or after that day.');
  expect((await saved(page)).meals.find(row=>row.id===portion.id).due).toBe(thursday);
 });
+
+test('Cooking a meal prep batch shows how to portion it, with late portions for the freezer',async({page})=>{
+ const batch={...meal(today),servings:6,mealSlot:'dinner'};
+ const days=['2026-09-16','2026-09-17','2026-09-18','2026-09-19','2026-09-20'];
+ const portions=days.map(due=>({...meal(due),servings:1,mealSlot:'lunch',leftoverSourceId:batch.id}));
+ await setup(page,{meals:[batch,...portions],groceries:[],pantry:[]});
+ await page.locator('#todayMealList').getByRole('button',{name:'Start cooking'}).first().click();
+ const section=page.getByRole('region',{name:'Portioning'});
+ await expect(section).toBeVisible();
+ await expect(section.locator('p')).toHaveText('Keep 1 serving for Tuesday dinner, then pack 5 containers. Freeze the last one.');
+ await expect(section.locator('li')).toHaveCount(5);
+ await expect(section.locator('li').first()).toContainText('Wed, Sep 16 lunch · 1 serving');
+ await expect(section.locator('li').first().locator('.cooking-portion-store')).toHaveText('Fridge');
+ await expect(section.locator('li').last()).toContainText('Sun, Sep 20');
+ await expect(section.locator('li').last().locator('.cooking-portion-store')).toHaveText('Freezer');
+ await page.getByRole('button',{name:'Close cooking mode'}).click();
+});
+
+test('Cooking an ordinary meal shows no portioning',async({page})=>{
+ await setup(page,{meals:[meal(today)],groceries:[],pantry:[]});
+ await page.locator('#todayMealList').getByRole('button',{name:'Start cooking'}).click();
+ await expect(page.locator('#cookingDialog')).toBeVisible();
+ await expect(page.locator('#cookingPortions')).toBeHidden();
+});

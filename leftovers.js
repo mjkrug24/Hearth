@@ -184,3 +184,16 @@ export function freezeDays(cookDay,days){
  const limit=parseDay(cookDay).getTime()+fridgeDays*864e5+36e5;
  return [...days].filter(day=>isDateKey(day)&&parseDay(day).getTime()>limit).sort();
 }
+
+// How to split a cooked batch: the servings left for the cooking day, then one container per
+// prepped portion in date order, marked for the freezer when it falls past the fridge window.
+export function portionPlan(batch,meals=[]){
+ const slots=['breakfast','lunch','dinner'];
+ const portions=prepPortions(batch,meals).filter(meal=>!meal.done&&isDateKey(meal.due))
+  .sort((a,b)=>a.due.localeCompare(b.due)||slots.indexOf(a.mealSlot||'dinner')-slots.indexOf(b.mealSlot||'dinner'));
+ if(!portions.length)return null;
+ const freeze=new Set(freezeDays(batch.due,portions.map(meal=>meal.due)));
+ const rows=portions.map(meal=>({due:meal.due,slot:meal.mealSlot||'dinner',servings:servingCount(meal.servings)??1,freeze:freeze.has(meal.due)}));
+ const reserved=rows.reduce((total,row)=>total+row.servings,0);
+ return {cookDay:batch.due,cookSlot:batch.mealSlot||'dinner',keep:Math.max(0,Math.round(((servingCount(batch.servings)??0)-reserved)*100)/100),portions:rows};
+}
