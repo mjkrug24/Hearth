@@ -62,3 +62,18 @@ test('Log food in the food log heading opens the food form and focuses it',async
  const order=await page.locator('#macroManualForm').evaluate(form=>[form.querySelector('#macroManualSource'),form.querySelector('button[type=submit]')].map(node=>[...form.querySelectorAll('*')].indexOf(node)));
  expect(order[0]).toBeLessThan(order[1]);
 });
+
+test('Food log rows lead with calories, and removing one names it and can be undone',async({page})=>{
+ await page.clock.install({time:new Date('2026-09-15T14:00:00Z')});
+ await page.addInitScript(()=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-macro-logs-device',JSON.stringify([{id:'oats',date:'2026-09-15',name:'Oatmeal',servings:1,macros:{protein:10,carbs:54,fat:5}}]));});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();
+ const row=page.locator('#macroLogList .macro-log-row',{hasText:'Oatmeal'});
+ await expect(row.locator('small').first()).toHaveText('1 serving · 301 kcal · 10 g protein · 54 g carbs · 5 g fat');
+ await page.getByRole('button',{name:'Remove Oatmeal from food log'}).click();
+ await expect(page.locator('#toast')).toHaveText('Removed Oatmeal from the food log.');
+ await expect(row).toHaveCount(0);
+ await page.click('#undoMacroDelete');
+ await expect(row).toHaveCount(1);
+});
