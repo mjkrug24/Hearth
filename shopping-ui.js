@@ -5,6 +5,7 @@ import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
 import {installStaples} from './staple-ui.js';
+import {parseWalmartOrder,pantryNameFor,bestNameMatch,probablyNotFood} from './walmart-order.js';
 
 const $=selector=>document.querySelector(selector);
 const today=()=>dateKey(new Date());
@@ -200,11 +201,14 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   },warnings,null,toBuy?'Add to shopping list':'Done');
  }
 
- function transfer(items){
+ // Puts purchased groceries away. An imported order passes its own products instead (order is true):
+ // those matched to a grocery come off the list, and each knows how many packages were bought.
+ function transfer(items,order=false){
   const purchased=items.filter(Boolean);
   if(!purchased.length)return toast('Check purchased items first.');
   // Something bought whole for part of a recipe (0.5 onion) goes into the pantry as the whole item.
   const bought=item=>({...item,amount:wholeToBuy(item.amount,item.unit)??(Number(item.amount)||0)});
+  const packagesOf=item=>item.packages??packagesPurchased(bought(item));
   const details=purchased.map(item=>{
    const unit=preferredPantryUnit(item.name,item.unit||'each'),slices=unit==='slice'&&item.unit!=='slice',whole=wholeToBuy(item.amount,item.unit);
    const note=slices?'Enter the total slices or choose the purchased unit.':[whole?`Recipes need ${item.amount} ${item.unit||'each'}`:'',item.quantity].filter(Boolean).join(' · ');
@@ -214,7 +218,8 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   });
   const editors=new Map();
   let confirmedProducts=[];
-  showPreview('Put groceries away','Confirm the amounts you brought home and add nutrition from the package if available.',details,rows=>{
+  const food=purchased.filter(item=>!item.group).length;
+  showPreview(order?'Put away Walmart order':'Put groceries away',order?'Check the amounts and expiration dates. Anything that is probably not food is listed last and is added only if you enter an amount.':'Confirm the amounts you brought home and add nutrition from the package if available.',details,rows=>{
    const pantry=new Map(homeItems('pantry').map(item=>[item.id,{...item}]));
    const groceries=homeItems('groceries');
    const changes=[],updated=new Map();
@@ -230,12 +235,12 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
      ...(row.nutrition?{nutrition:row.nutrition}:{}),...(row.servingConversion?{servingConversion:row.servingConversion}:{})};
     pantry.set(stock.id,stock);
     updated.set(stock.id,{item:stock});
-    changes.push({item:purchase,remove:true});
-    const packages=packagesPurchased(bought(purchase));
+    if(purchase)changes.push({item:purchase,remove:true});
+    const packages=packagesOf(purchased.find(item=>item.id===picked.id)||purchase);
     confirmedProducts.push(editor.packageFor(row,packages?quantity(row.amount/packages):null));
    }
    return [...changes,...updated.values()];
-  },[],()=>remember(confirmedProducts),`Put away ${purchased.length} ${purchased.length===1?'item':'items'}`);
+  },[],()=>remember(confirmedProducts),order?`Add ${food} ${food===1?'item':'items'} to pantry`:`Put away ${purchased.length} ${purchased.length===1?'item':'items'}`);
   const dialog=$('#previewDialog');
   for(const [index,item] of purchased.entries()){
    const amount=dialog.querySelector(`[data-preview="${index}"]`),line=amount.closest('.preview-row');
@@ -258,7 +263,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    let editedAmount=false,editedUnit=false;
    amount.addEventListener('input',()=>{editedAmount=true;});
    const editor=installPantryNutrition(wrap,{stockUnit:unit,findProduct,isCurrent:()=>dialog.open,onProduct(result){
-    const count=result.packageQuantity,packages=packagesPurchased(bought(item));
+    const count=result.packageQuantity,packages=packagesOf(item);
     if(!editedAmount&&!editedUnit&&packages&&ingredientUnits.includes(result.unit)&&item.unit!==result.unit)unit.value=result.unit;
     if(!editedAmount&&packages&&item.unit!==unit.value&&count?.unit===unit.value&&count.amount>0){
      amount.value=quantity(count.amount*packages);
@@ -316,7 +321,57 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   finally{button.disabled=false;}
  };
  $('#transferPurchased').onclick=()=>transfer(homeItems('groceries').filter(i=>i.done));
- document.body.insertAdjacentHTML('beforeend',`<dialog id="walmartDialog" aria-labelledby="walmartTitle"><div class="dialog-heading"><h2 id="walmartTitle">Shop at Walmart</h2><button type="button" class="icon" data-close aria-label="Close Walmart shopping">×</button></div><label for="walmartList">Your shopping list</label><textarea id="walmartList" rows="8" readonly></textarea><div class="dialog-actions"><button type="button" class="primary" id="copyWalmartList">Copy list</button><a class="button" href="https://www.walmart.com/" target="_blank" rel="noopener noreferrer">Open Walmart ↗</a></div><p id="walmartCopyStatus" role="status" aria-live="polite"></p><h3>Find items</h3><div id="walmartItems"></div></dialog>`);
+
+ // Walmart order import: products pasted from the order page or email become pantry items to review.
+ // Each takes a grocery's name when it matches one (that grocery then comes off the list), else a food
+ // name already used in the pantry, list or recipes, else its title without store brand and size.
+ function knownFoods(){
+  const names=[...homeItems('pantry'),...homeItems('groceries')].map(item=>item.name);
+  for(const recipe of allRecipes()||[])for(const part of recipe?.portions||[])names.push(part.name);
+  return names.filter(name=>typeof name==='string'&&name.trim());
+ }
+ function orderItems(products){
+  const groceries=homeItems('groceries'),known=knownFoods(),used=new Set();
+  const items=products.map(product=>{
+   const food=!probablyNotFood(product.title),open=groceries.filter(item=>!used.has(item.id)&&typeof item.name==='string');
+   const match=food?bestNameMatch(product.title,open.map(item=>item.name)):null,grocery=match?open.find(item=>item.name===match):null;
+   if(grocery)used.add(grocery.id);
+   const note=[product.title,product.count>1?`${product.count} bought`:'',grocery?'Comes off your shopping list':''].filter(Boolean).join(' · ');
+   return {id:grocery?.id||crypto.randomUUID(),name:grocery?.name||pantryNameFor(product.title,known),
+    amount:food?product.amount:0,unit:product.unit,packages:product.count,quantity:note,...(food?{}:{group:'Probably not food'})};
+  });
+  return [...items.filter(item=>!item.group),...items.filter(item=>item.group)];
+ }
+ const orderDialog=$('#orderImportDialog'),orderText=$('#orderText'),orderStatus=$('#orderImportStatus');
+ function describeOrder(){
+  const products=parseWalmartOrder(orderText.value),known=knownFoods(),names=products.slice(0,3).map(product=>pantryNameFor(product.title,known));
+  orderStatus.classList.remove('error');
+  orderStatus.textContent=!orderText.value.trim()?'':!products.length?'No products found yet. Copy the items with their quantities.':
+   `Found ${products.length} ${products.length===1?'product':'products'}: ${names.join(', ')}${products.length>3?` and ${products.length-3} more`:''}.`;
+  return products;
+ }
+ function openOrderImport(){
+  $('#walmartDialog').open&&$('#walmartDialog').close();
+  orderText.value='';orderStatus.textContent='';orderStatus.classList.remove('error');
+  orderDialog.showModal();orderText.focus();
+ }
+ $('#importOrder').onclick=openOrderImport;
+ orderText.oninput=describeOrder;
+ const pasteOrder=$('#pasteOrder');
+ pasteOrder.classList.toggle('hidden',typeof navigator.clipboard?.readText!=='function');
+ pasteOrder.onclick=async()=>{
+  try{orderText.value=await navigator.clipboard.readText();describeOrder();orderText.focus();}
+  catch{orderStatus.textContent='Could not read the clipboard. Paste into the box instead.';}
+ };
+ $('#orderImportForm').onsubmit=event=>{
+  event.preventDefault();
+  const products=describeOrder();
+  if(!products.length){orderStatus.classList.add('error');orderStatus.textContent='No products found. Copy the list of items from the order, including each quantity, and paste it here.';orderText.focus();return;}
+  orderDialog.close();
+  transfer(orderItems(products),true);
+ };
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="walmartDialog" aria-labelledby="walmartTitle"><div class="dialog-heading"><h2 id="walmartTitle">Shop at Walmart</h2><button type="button" class="icon" data-close aria-label="Close Walmart shopping">×</button></div><label for="walmartList">Your shopping list</label><textarea id="walmartList" rows="8" readonly></textarea><div class="dialog-actions"><button type="button" class="primary" id="copyWalmartList">Copy list</button><a class="button" href="https://www.walmart.com/" target="_blank" rel="noopener noreferrer">Open Walmart ↗</a></div><p class="muted walmart-import-note">Order arrived? <button type="button" class="text-button" id="walmartImportLink">Import it into your pantry</button></p><p id="walmartCopyStatus" role="status" aria-live="polite"></p><h3>Find items</h3><div id="walmartItems"></div></dialog>`);
+ $('#walmartImportLink').onclick=()=>openOrderImport();
  $('#printGroceries').onclick=()=>print();
  $('#copyGroceries').onclick=async()=>{
   const text=shoppingListText(homeItems('groceries'));if(!text)return;

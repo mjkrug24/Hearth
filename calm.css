@@ -564,3 +564,10 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 .macro-targets-prompt{margin:6px 0 0;font-size:13px;line-height:1.45}.macro-targets-prompt .text-button{display:inline;min-height:0;padding:0;font-size:inherit;line-height:inherit;vertical-align:baseline}
 .recipe-hint .text-button{display:inline;min-height:0;padding:0;font-size:inherit;line-height:inherit;vertical-align:baseline}
 .toast-action{margin-left:10px;padding:4px 2px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* Walmart order import */
+.order-import-steps{margin:0 0 14px;padding-left:22px;color:var(--muted);font-size:14px;line-height:1.5}
+.order-import-steps li+li{margin-top:4px}
+#orderText{width:100%;font-size:14px}
+#orderImportStatus{min-height:1.4em;margin:6px 0 0;font-size:14px}
+.walmart-import-note{margin:12px 0 0;font-size:14px}

@@ -1,0 +1,84 @@
+import {test,expect} from '@playwright/test';
+import {openApp,openList} from './navigation.js';
+
+const day='2026-09-15';
+const order=`Delivered Sep 14
+Order# 2000123-45678901
+Great Value Large White Eggs, 12 Count
+Qty 2
+$6.84
+Marketside Fresh Spinach, 10 oz
+Qty 1
+$2.97
+Tyson Boneless Skinless Chicken Breasts, 2.5 lb Tray
+Qty 1
+$11.47
+Fresh Roma Tomatoes, Each
+1.32 lb
+$1.25
+Bounty Select-A-Size Paper Towels, 6 Double Rolls
+Qty 1
+$12.97
+Subtotal
+$35.50
+Total
+$37.42`;
+
+async function setup(page,home){
+ await page.clock.install({time:new Date(day+'T14:00:00Z')});
+ await page.addInitScript(home=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-home',JSON.stringify(home));},home);
+ await page.route('**/api/google/status',r=>r.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+}
+
+test('A pasted Walmart order fills the pantry and takes bought groceries off the list',async({page})=>{
+ await setup(page,{groceries:[{id:'g-eggs',kind:'groceries',name:'Eggs',amount:12,unit:'each',done:false},{id:'g-bread',kind:'groceries',name:'Bread',amount:1,unit:'loaf',done:false}],pantry:[]});
+ await openList(page,'shopping');await page.click('#shoppingTab-pantry');
+ await page.getByRole('button',{name:'Import Walmart order'}).click();
+ const dialog=page.locator('#orderImportDialog');
+ await expect(dialog).toBeVisible();
+ await expect(page.locator('#orderText')).toBeFocused();
+
+ // Text without products is refused with a hint.
+ await page.fill('#orderText','Thanks for shopping with us!');
+ await dialog.getByRole('button',{name:'Review items'}).click();
+ await expect(page.locator('#orderImportStatus')).toContainText('No products found');
+ await expect(dialog).toBeVisible();
+
+ await page.fill('#orderText',order);
+ await expect(page.locator('#orderImportStatus')).toHaveText('Found 5 products: Eggs, Spinach, Boneless skinless chicken breasts and 2 more.');
+ await dialog.getByRole('button',{name:'Review items'}).click();
+
+ const review=page.locator('#previewDialog');
+ await expect(review.locator('#previewTitle')).toHaveText('Put away Walmart order');
+ await expect(review.getByLabel('Eggs quantity')).toHaveValue('24');
+ await expect(review.locator('.preview-row',{hasText:'Eggs'})).toContainText('Comes off your shopping list');
+ await expect(review.getByLabel('Spinach quantity')).toHaveValue('10');
+ await expect(review.getByLabel('Spinach unit')).toHaveValue('oz');
+ // Names a recipe already uses are kept, so cooking finds this food in the pantry.
+ await expect(review.getByLabel('Tomato quantity')).toHaveValue('1.32');
+ await expect(review.getByLabel('Tomato unit')).toHaveValue('lb');
+ // Household goods wait in a closed group at 0, so they are left out unless given an amount.
+ await expect(review.locator('.preview-group > summary')).toHaveText('Probably not food (1)');
+ await expect(review.getByLabel('Bounty select-a-size paper towels quantity')).toHaveValue('0');
+ await review.getByRole('button',{name:'Add 4 items to pantry'}).click();
+ await expect(review).toBeHidden();
+
+ await expect(page.locator('#pantryList .item-copy strong')).toHaveText(['Boneless skinless chicken breasts','Spinach','Tomato','Eggs'],{useInnerText:true});
+ await expect(page.locator('#pantryList')).not.toContainText('paper towels');
+ await page.click('#shoppingTab-list');
+ await expect(page.locator('#groceryList')).toContainText('Bread');
+ await expect(page.locator('#groceryList')).not.toContainText('Eggs');
+});
+
+test('Shop at Walmart offers the order import once the order arrives',async({page})=>{
+ await setup(page,{groceries:[{id:'g-milk',kind:'groceries',name:'Milk',amount:1,unit:'gallon',done:false}],pantry:[]});
+ await openList(page,'shopping');
+ await page.click('#shopWalmart');
+ await page.getByRole('button',{name:'Import it into your pantry'}).click();
+ await expect(page.locator('#walmartDialog')).toBeHidden();
+ await expect(page.locator('#orderImportDialog')).toBeVisible();
+ await page.locator('#orderImportDialog').getByRole('button',{name:'Cancel'}).click();
+ await expect(page.locator('#orderImportDialog')).toBeHidden();
+ await openApp(page,'home');
+});
