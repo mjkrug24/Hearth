@@ -193,7 +193,7 @@ Production deployment and applying migrations to live data remain separate rollo
 ## New everyday shortcuts
 
 - **+ Add** parses grocery quantities, task dates, or event dates/times into editable fields. Events continue into the full editor for calendar and end-time selection. Times without AM/PM are shown literally in 24-hour form for review.
-- **Start cooking** opens large ingredient and method checklists, a timer, and an optional screen-awake control. Finishing a planned meal opens the pantry deduction preview; confirmation marks it cooked. Timers stop when cooking mode closes and do not send background notifications.
+- **Start cooking** opens large ingredient and method checklists, a timer, and an optional screen-awake control. Finishing a planned meal opens the pantry deduction preview; confirmation marks it cooked. When the cooking timer or the workout rest timer ends, Hearth plays a soft two-note chime and vibrates on devices that support it, while the page is open. Timers stop when cooking mode closes and do not send background notifications, so a locked phone may stay silent.
 
 ## Product research
 
