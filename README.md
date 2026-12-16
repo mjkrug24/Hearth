@@ -85,6 +85,8 @@ Hearth can use hosted Supabase or PocketBase 0.40.4 for household data and perso
 - Device lists stay local until **Import device lists** is selected. Matching IDs are skipped. Meals offers a recipe-only import. Local calendar events are not included in list import.
 - Empty remote lists replace cached lists. Real-time notifications trigger snapshot refreshes, with foreground polling as a fallback.
 
+When a new version of Hearth is deployed, an open app shows **Hearth was updated** with a **Reload** button instead of reloading on its own, so nothing typed is lost. An installed app checks for a new version when it returns to the foreground, at most every 30 minutes.
+
 **Settings → Download a backup** saves a JSON file with this account's household lists, meals and recipes, personal food log, targets, favorites and workouts, and local calendar events. It never includes sign-in tokens or the sync queue.
 ## Everyday workflows
 

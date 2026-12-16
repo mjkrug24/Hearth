@@ -763,7 +763,18 @@ if(provider==='supabase')window.addEventListener('storage',event=>{
 });
 window.addEventListener('offline',()=>{state.verified=false;renderSyncDetails();toast('Offline · your changes will wait to sync');});
 setInterval(()=>{if(!state.loading&&!state.mutating)flushQueue();},15000);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+if('serviceWorker' in navigator){
+ // When a new version takes over an open page, offer a reload instead of forcing one,
+ // so nothing typed is lost. An installed app can stay open for days, so look for a
+ // new version whenever it returns to the foreground (at most every 30 minutes).
+ const hadController=!!navigator.serviceWorker.controller;let reloading=false,lastCheck=Date.now();
+ navigator.serviceWorker.register('/sw.js').then(registration=>{
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastCheck>30*60e3){lastCheck=Date.now();registration.update().catch(()=>{});}});
+ }).catch(()=>{});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloading)$('#updateBar').classList.remove('hidden');});
+ $('#reloadApp').onclick=()=>{reloading=true;location.reload();};
+ $('#dismissUpdate').onclick=()=>$('#updateBar').classList.add('hidden');
+}
 async function loadSharing(){
  const houseList=$('#householdShareList'),otherList=$('#sharingRules'),otherSection=$('#otherShareSection');
  houseList.innerHTML='<p class="muted">Loading sharing status…</p>';otherList.innerHTML='';otherSection.classList.add('hidden');
