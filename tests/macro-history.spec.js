@@ -11,11 +11,11 @@ test('The food log shows the last 7 days of calories with a tooltip and a table 
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
  await page.locator('[data-app=meals]').first().click();
- const chart=page.locator('#macroWeek .week-chart');
+ const chart=page.locator('#macroWeek .column-chart');
  await expect(chart).toContainText('Last 7 days');
- await expect(chart.locator('.week-chart-target')).toContainText('Target 1,905');
- await expect(chart.locator('.week-chart-value')).toHaveText('1,250');
- const tip=chart.locator('.week-chart-tip');
+ await expect(chart.locator('.column-chart-target')).toContainText('Target 1,905');
+ await expect(chart.locator('.column-chart-value')).toHaveText('1,250');
+ const tip=chart.locator('.column-chart-tip');
  await expect(tip).toBeHidden();
  await chart.getByRole('img',{name:'Thursday, Sep 10: 2,100 kcal, 105 g protein'}).hover();
  await expect(tip).toBeVisible();

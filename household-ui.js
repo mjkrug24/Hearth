@@ -8,7 +8,8 @@ import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {installMealTools} from './meal-tools-ui.js';
 import {dayNutrition,repeatWeekPlan} from './meal-week.js';
-import {recentDays,weekChartHTML,installWeekChartTips} from './macro-history.js';
+import {recentDays,weekChartHTML} from './macro-history.js';
+import {installColumnChartTips} from './column-chart.js';
 import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
@@ -569,7 +570,7 @@ export function installHousehold(ctx){
  const pantryLog=installPantryLog({homeItems,scope:activityKey,saveStock:saveFoodChange,toast,saveLog(entry){
   $('#macroDate').value=entry.date;saveMacro('logs',[...macroLogs(),entry]);
  }});
- installWeekChartTips($('#macroWeek'));
+ installColumnChartTips($('#macroWeek'));
  $('#pantryList').addEventListener('click',event=>{
   const trigger=event.target.closest('[data-log-pantry]');
   if(!trigger)return;

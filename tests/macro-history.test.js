@@ -26,8 +26,8 @@ test('the chart is empty without logged food, and labels only the selected day',
  assert.equal(weekChartHTML(empty,{selected:'2026-09-15',target:1905}),'');
  const days=recentDays([{date:'2026-09-14',macros:{protein:40,carbs:0,fat:0,calories:1640}},{date:'2026-09-15',macros:{protein:10,carbs:0,fat:0,calories:500}}],'2026-09-15');
  const html=weekChartHTML(days,{selected:'2026-09-15',target:1905});
- assert.equal((html.match(/class="week-chart-value"/g)||[]).length,1);
+ assert.equal((html.match(/class="column-chart-value"/g)||[]).length,1);
  assert.match(html,/Target 1,905/);
  assert.match(html,/<td>1,640<\/td><td>40<\/td>/);
- assert.doesNotMatch(weekChartHTML(days,{selected:'2026-09-15'}),/week-chart-target/);
+ assert.doesNotMatch(weekChartHTML(days,{selected:'2026-09-15'}),/column-chart-target/);
 });

@@ -1,5 +1,6 @@
 import {escapeHTML as esc} from './calendar-model.js';
 import {addDay,dayKey,exerciseHistory,exerciseKey,exerciseName,getExercise,sessionSets} from './workout-model.js';
+import {columnChartHTML,installColumnChartTips} from './column-chart.js';
 
 const dateText=(date,options)=>new Date(`${date}T12:00:00`).toLocaleDateString(undefined,options);
 const shortDate=date=>dateText(date,{month:'short',day:'numeric'});
@@ -34,6 +35,21 @@ export function exerciseHighlights(sessions,key,today){
  const performance=days.map(([date,entries])=>({date,set:bestIn(entries)}));
  const best=performance.reduce((record,day)=>!record||better(day.set,record.set)<0?day:record,null);
  return {timed,recordLabel:timed?'Longest hold':weighted?'Heaviest set':'Most reps',latest:performance[0],previous:performance[1],best};
+}
+
+// The exercise's last training days, oldest first: heaviest weight for a weighted exercise,
+// otherwise most reps or longest hold. A trend needs at least two days.
+export function exerciseTrendHTML(history,{timed,weighted},days=8){
+ const recent=history.slice(0,days).reverse();
+ if(recent.length<2)return '';
+ const unit=weighted?'lb':timed?'sec':'reps',value=day=>weighted?day.load:day.reps;
+ const amount=day=>`${value(day)} ${unit==='reps'&&value(day)===1?'rep':unit}`;
+ return columnChartHTML({
+  title:`Last ${recent.length} training days`,subtitle:weighted?'Heaviest weight, lb':timed?'Longest hold, seconds':'Most reps in a set',
+  columns:recent.map((day,index)=>({axis:dateText(day.date,{month:'numeric',day:'numeric'}),value:value(day),mark:String(value(day)),tip:amount(day),
+   detail:`${dateText(day.date,{weekday:'short',month:'short',day:'numeric'})} · ${count(day.count,'set')}`,
+   aria:`${fullDate(day.date)}: ${amount(day)}, ${count(day.count,'set')}`,selected:index===recent.length-1}))
+ });
 }
 
 function setText(set,timed){
@@ -79,6 +95,7 @@ export function installWorkoutProgress({history,getScope,focusReference,availabl
   <section class="workout-progress-exercise hidden" id="workoutExerciseProgress" aria-labelledby="workoutExerciseProgressTitle">
    <div class="workout-progress-exercise-heading"><h3 id="workoutExerciseProgressTitle">Exercise performance</h3><label>Exercise<select id="workoutTrendExercise"></select></label></div>
    <dl id="workoutTrendHighlights" class="workout-progress-highlights"></dl>
+   <div id="workoutTrendChart"></div>
    <details class="workout-trends" id="workoutTrends"><summary>Recent training days</summary><div id="workoutTrendTable"></div></details>
   </section>
  </div>
@@ -105,14 +122,15 @@ export function installWorkoutProgress({history,getScope,focusReference,availabl
  }
 
  function renderExercise(){
-  const highlights=$('#workoutTrendHighlights'),table=$('#workoutTrendTable');
+  const highlights=$('#workoutTrendHighlights'),table=$('#workoutTrendTable'),chart=$('#workoutTrendChart');
   const progress=exerciseHighlights(sessions,exercise.value,today);
-  if(!progress){update(highlights,'');update(table,'');return;}
+  if(!progress){update(highlights,'');update(table,'');update(chart,'');return;}
   const {latest,previous,best,recordLabel,timed}=progress;
   update(highlights,[['Latest day',latest],['Previous day',previous],[recordLabel,best]].map(([label,day])=>`<div>
    <dt>${label}</dt><dd>${day?esc(setText(day.set,timed)):'—'}</dd>${day?`<time datetime="${day.date}">${esc(shortDate(day.date))}</time>`:''}
   </div>`).join(''));
-  const history=exerciseHistory(sessions,exercise.value),trainingDays=history.filter(day=>day.date>=addDay(today,-29)).length;
+  const history=exerciseHistory(sessions,exercise.value).filter(day=>day.date<=today),trainingDays=history.filter(day=>day.date>=addDay(today,-29)).length;
+  update(chart,exerciseTrendHTML(history,{timed,weighted:recordLabel==='Heaviest set'}));
   update(table,`<p class="muted">${count(trainingDays,'training day')} in the past 30 days</p>
    <div class="workout-history-table"><table aria-label="Recent exercise trends"><thead><tr><th scope="col">Date</th><th scope="col">Sets</th><th scope="col">${timed?'Longest hold':'Most reps'}</th><th scope="col">Highest weight</th><th scope="col">Avg. effort</th></tr></thead><tbody>
    ${history.slice(0,8).map(day=>`<tr><th scope="row">${esc(fullDate(day.date))}</th><td>${day.count}</td><td>${day.reps}${timed?' sec':''}</td><td>${day.load>0?`${day.load} lb`:'—'}</td><td>${rated(day.effort)?`${day.effort.toFixed(1)}/10`:'—'}</td></tr>`).join('')}</tbody></table></div>`);
@@ -126,6 +144,7 @@ export function installWorkoutProgress({history,getScope,focusReference,availabl
   update(history,matches.length?matches.slice(0,limit).map(historyMarkup).join('')+more:`<p class="muted">${empty}</p>`,{restore:true});
  }
 
+ installColumnChartTips($('#workoutTrendChart'));
  search.oninput=renderLog;
  range.onchange=renderLog;
  exercise.onchange=renderExercise;

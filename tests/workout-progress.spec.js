@@ -30,14 +30,22 @@ test('Progress compares actual sets, counts unique training days, and filters th
  await expect(page.locator('.workout-frequency-total')).toContainText('2 training days');
  await expect(page.locator('.workout-frequency-chart .workout-frequency-value')).toHaveText(['0','0','1','1']);
  await expect(highlights.locator('dd')).toHaveText(['45 lb × 8 reps','35 lb × 12 reps','45 lb × 8 reps']);
+ const trend=page.locator('#workoutTrendChart');
+ await expect(trend.locator('figcaption')).toContainText('Last 2 training daysHeaviest weight, lb');
+ await expect(trend.locator('.column-chart-value')).toHaveText('45');
+ await expect(trend.getByRole('img')).toHaveCount(2);
+ await trend.getByRole('img',{name:/Monday, Dec 14: 45 lb, 3 sets/}).focus();
+ await expect(trend.locator('.column-chart-tip')).toContainText('45 lb');
  await page.locator('#workoutTrends summary').click();
  await expect(page.locator('#workoutTrendTable tbody tr').first()).toContainText('6.5/10');
  await page.locator('#workoutTrendExercise').selectOption('wall-pushup');
  await expect(highlights.locator('dd')).toHaveText(['12 reps','—','12 reps']);
+ await expect(trend.locator('figure')).toHaveCount(0);
  await expect(page.locator('#workoutTrendTable tbody tr td').last()).toHaveText('—');
  await page.locator('#workoutTrendExercise').selectOption('custom:seconds:suitcase hold');
  await expect(highlights.locator('dd')).toHaveText(['45 sec','60 sec','60 sec']);
  await expect(highlights).toContainText('Longest hold');
+ await expect(trend.locator('figcaption')).toContainText('Longest hold, seconds');
 
  const search=page.getByRole('searchbox',{name:'Find a workout'});
  await search.fill('suitcase');
