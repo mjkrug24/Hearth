@@ -482,3 +482,21 @@ test('Duplicate turns an open event into a new one with the same details',async(
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-events')).filter(event=>event.title==='Piano lesson').map(event=>[event.date,event.time,event.end,event.location]).sort());
  expect(saved).toEqual([[day,'16:00','16:45','Music school'],['2026-09-22','16:00','16:45','Music school']]);
 });
+
+test('The sign-in screen fits small phones and scrolls to every option',async({page})=>{
+ await page.setViewportSize({width:360,height:640});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ const overlay=page.locator('#authOverlay'),card=page.locator('#authCard');
+ await expect(card).toBeVisible();
+ // The password box has no dot placeholder that looks like a saved password.
+ await expect(page.locator('#authPassword')).not.toHaveAttribute('placeholder',/•/);
+ const box=await card.boundingBox();
+ expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(360);
+ const guest=page.getByRole('button',{name:'Continue on this device without syncing'});
+ await guest.scrollIntoViewIfNeeded();
+ await expect(guest).toBeInViewport();
+ expect(await overlay.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
+ await guest.click();
+ await expect(overlay).toBeHidden();
+});

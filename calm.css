@@ -490,3 +490,10 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .macro-manual{scroll-margin-top:80px}
 .macro-manual-save{margin-top:4px}
 @media(max-width:700px){.macro-manual-save{width:100%}}
+
+/* Sign-in screen: scrolls when taller than the screen (small phones, large text) and keeps the card
+   centred when there is room; no empty error line above Sign In. */
+.auth-overlay{overflow-y:auto;place-items:start center}
+.auth-card{margin-block:auto}
+.auth-error:empty{display:none}
+.auth-card{width:min(100%,420px)}
