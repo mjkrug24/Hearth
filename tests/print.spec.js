@@ -26,6 +26,7 @@ test('Print buttons print the week plan and the shopping list in a clean layout'
 
  await page.locator('[data-nav=lists]').click();
  await page.locator('#shoppingTab-list').click();
+ await page.locator('#groceryMenu summary').click();
  await page.getByRole('button',{name:'Print the shopping list'}).click();
  expect(await page.evaluate(()=>window.printed)).toBe(2);
  await page.emulateMedia({media:'print'});

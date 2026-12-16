@@ -557,3 +557,6 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
  .timeline:has(.time-day~.time-day) .all-day .cal-task span{white-space:normal;overflow-wrap:anywhere}
 }
 @media(max-width:480px){#pbDisconnectedState .form-grid{grid-template-columns:minmax(0,1fr)}}
+/* Groceries heading: Clear checked and the list menu sit together at the right. */
+#clearGroceries{margin-left:auto}
+.card-heading>.list-menu{flex:0 0 44px}

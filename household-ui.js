@@ -626,7 +626,7 @@ export function installHousehold(ctx){
   ctx.syncSettingsToPocketBase?.({[name]:value});
  }
  const saveGroceries=changes=>batch('Update shopping list',changes);
- const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,renderRegion,button,toast,getScope:activityKey,saveGroceries,
+ const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,renderRegion,button,icon,toast,getScope:activityKey,saveGroceries,
   readProducts:()=>read('hearth-remembered-products-'+state.homeAccount,[]),
   saveProducts:products=>savePantryPreference('remembered-products','rememberedProducts',products),
   readRules:()=>read('hearth-staple-rules-'+state.homeAccount,[]),

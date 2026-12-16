@@ -12,7 +12,7 @@ const today=()=>dateKey(new Date());
 // Phones and tablets share the list through the system share sheet; elsewhere it is copied.
 const canShare=()=>typeof navigator.share==='function'&&matchMedia('(pointer: coarse)').matches;
 
-export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,toast,readProducts,saveProducts,readRules,saveRules,getScope}){
+export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,icon,toast,readProducts,saveProducts,readRules,saveRules,getScope}){
  const unitOptions=pantryUnitOptions();
  const findProduct=code=>rememberedProduct(code,readProducts());
  function remember(records){
@@ -114,7 +114,9 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  editUnit.addEventListener('change',itemEditor.updateUnit);
  editDialog.addEventListener('close',()=>{if(!editDialog.open)itemEditor.cancel();});
  const groceryList=$('#groceryList');
- groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}${button(canShare()?'Share list':'Copy list','id="copyGroceries"')}${button('Print','id="printGroceries" aria-label="Print the shopping list"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
+ groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
+ // Sharing and printing the list sit in a menu beside Clear checked.
+ $('#clearGroceries').insertAdjacentHTML('afterend',`<details class="meal-menu list-menu" id="groceryMenu"><summary aria-label="More shopping list actions">${icon('menu')}</summary><div>${button(canShare()?'Share list':'Copy list','id="copyGroceries"','text-button')}${button('Print','id="printGroceries" aria-label="Print the shopping list"','text-button')}</div></details>`);
  groceryList.innerHTML='<div id="activeGroceries"></div><details class="purchased hidden"><summary>Purchased</summary><div id="purchasedGroceries"></div></details><div id="groceryEmpty" class="empty empty-illustrated hidden"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>No groceries on the list.</p></div>';
  const purchased=groceryList.querySelector('.purchased'),purchasedSummary=purchased.querySelector('summary');
  let renderedScope;
@@ -141,7 +143,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    const sources=[...(mealSources.get(ingredientKey(item))||[])];
    return sources.length?'For '+sources.join(', '):'Added for meal plans';
   };
-  $('#copyGroceries').classList.toggle('hidden',!active.length);$('#printGroceries').classList.toggle('hidden',!active.length);
+  $('#groceryMenu').classList.toggle('hidden',!active.length);
   const progress=$('#shoppingProgress'),status=groceries.length?`${active.length} ${active.length===1?'item':'items'} to pick up`:'';
   if(progress.textContent!==status)progress.textContent=status;
   // Shown whenever the list has items, so checking the first one doesn't push the list down.
