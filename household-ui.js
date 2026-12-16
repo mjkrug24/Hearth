@@ -115,7 +115,7 @@ export function installHousehold(ctx){
  const location=$('#eventLocation').closest('label'),repeat=$('#eventRepeat').closest('.form-grid');location.before(more);more.append(location,$('#eventReminder').closest('label'),repeat,$('#eventNotes').closest('label'));
  $('#eventForm').addEventListener('invalid',e=>{if(more.contains(e.target))more.open=true;},true);
  $('#pickerFilters').innerHTML=$('.recipe-filters').outerHTML.replaceAll('recipeSearch','pickerSearch').replaceAll('recipeTime','pickerTime').replaceAll('recipeFavorites','pickerFavorites').replaceAll('recipePantry','pickerPantry').replaceAll('recipeUseSoon','pickerUseSoon').replaceAll('Search recipes','Search recipes to plan');
- $('#recipeDialog .dialog-actions').insertAdjacentHTML('afterbegin',button(icon('star')+' Favorite','id="favoriteRecipe"','button')+button('Already cooked','id="cookMeal"','button'));
+ $('#recipeDialog .dialog-actions').insertAdjacentHTML('afterbegin',button(icon('star')+' Favorite','id="favoriteRecipe"','button')+button('Print recipe','id="printRecipe"','button')+button('Already cooked','id="cookMeal"','button'));
  for(const [id,name] of Object.entries({menuBtn:'menu',settingsBtn:'settings',miniPrev:'prev',miniNext:'next',prevBtn:'prev',nextBtn:'next',mealWeekPrev:'prev',mealWeekNext:'next'}))$('#'+id).innerHTML=icon(name);
  $$('[data-close]').forEach(b=>{if(b.classList.contains('icon'))b.innerHTML=icon('close');});
  function collapseMacros(container,id,summaryId){const fields=container.querySelector('.macro-target-grid'),details=document.createElement('details');details.id=id;details.className='macro-edit-details';details.innerHTML='<summary>Adjust macro values</summary>';fields.before(Object.assign(document.createElement('p'),{id:summaryId,className:'muted macro-value-summary'}));fields.before(details);details.append(fields);}
@@ -125,7 +125,7 @@ export function installHousehold(ctx){
  $('#recipeTitle').parentElement.after(Object.assign(document.createElement('nav'),{id:'recipeIntent',className:'section-tabs'}));$('#recipeIntent').setAttribute('aria-label','Recipe action');
  $('#recipeIntent').innerHTML=[['plan','Plan'],['cook','Cook'],['log','Log eaten']].map(([intent,label])=>button(label,`data-recipe-intent="${intent}" aria-pressed="false"`)).join('');
  $('#recipeLogServings').value='1';$('#recipeLogServings').required=true;$('#recipeLogDate').required=true;
- const recipeOptions=document.createElement('details');recipeOptions.id='recipeOptions';recipeOptions.className='recipe-options';recipeOptions.innerHTML='<summary>Recipe options</summary><div class="recipe-options-actions"></div>';$('#recipeDialog .dialog-actions').before(recipeOptions);for(const id of ['favoriteRecipe','editRecipeBtn','deleteRecipeBtn','addIngredients','cookMeal'])recipeOptions.lastElementChild.append($('#'+id));
+ const recipeOptions=document.createElement('details');recipeOptions.id='recipeOptions';recipeOptions.className='recipe-options';recipeOptions.innerHTML='<summary>Recipe options</summary><div class="recipe-options-actions"></div>';$('#recipeDialog .dialog-actions').before(recipeOptions);for(const id of ['favoriteRecipe','printRecipe','editRecipeBtn','deleteRecipeBtn','addIngredients','cookMeal'])recipeOptions.lastElementChild.append($('#'+id));
  for(const [container,id,label] of [['#macroTargetsForm .macro-target-grid','macroTargetCalories','Daily calories (optional)'],['#macroManualForm .macro-target-grid','macroManualCalories','Calories (optional)'],['#recipeLogFields .macro-target-grid','recipeLogCalories','Calories per serving (optional)'],['#macroEntryForm .macro-target-grid','macroEntryCalories','Calories per serving (optional)']])$(container).insertAdjacentHTML('afterbegin','<label>'+label+'<input id="'+id+'" type="number" min="0" max="9000" step="1" placeholder="Calculate from macros"></label>');
  $('#macroManualForm .macro-target-grid').insertAdjacentHTML('afterend','<label class="food-log-source">Nutrition source<select id="macroManualSource"><option value="entered">Entered values</option><option value="label">Package label</option><option value="reference">Reference data</option><option value="estimate">Estimate</option></select></label>');
  const mobileAccount=$('#accountBtn');mobileAccount.innerHTML=icon('account')+'<span>Account</span>';
@@ -407,12 +407,15 @@ export function installHousehold(ctx){
   $('#recipeServingsLabel').textContent=days.length?'Servings on the cooking day':'Servings';
   $('#recipePrepSummary').textContent=days.length?`Cooking ${quantity(total)} servings · ${days.length} ${slotPlural(slot,days.length)} prepped`:'Cook once, eat it on more days';
  }
+ // Servings to cook: the planned meal plus any meal-prep portions.
+ const recipeCount=recipe=>{const prepped=prepState();return Math.max(1,Math.min(20,(Number($('#recipeServings').value)||recipe.servings)+prepped.servings*prepped.days.length));};
+ const ingredientItems=(recipe,count)=>recipe.portions.map(portion=>'<li>'+quantity(portion.amount*count/recipe.servings)+' '+esc(portion.unit+' '+portion.name)+'</li>').join('');
  function renderRecipe(){
-  if(!selectedRecipe)return;renderPrep();const prepped=prepState(),recipe=selectedRecipe,count=Math.max(1,Math.min(20,(Number($('#recipeServings').value)||recipe.servings)+prepped.servings*prepped.days.length)),values=safeRecipeMacros(recipe),expanded=$('#recipeMethod')?.open;
+  if(!selectedRecipe)return;renderPrep();const recipe=selectedRecipe,count=recipeCount(recipe),values=safeRecipeMacros(recipe),expanded=$('#recipeMethod')?.open;
   const macros=values?'<p class="recipe-macro-summary">'+esc(nutritionSummary(values,recipe))+'</p>':'<p class="muted">'+esc(nutritionDescription(recipe))+'. Enter values when you log a portion.</p>';
   const source=recipeSourceUrl(recipe.sourceUrl);
   const sourceLink=source?`<p><a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Original recipe</a></p>`:'';
-  $('#recipeDetails').innerHTML=macros+sourceLink+'<details id="recipeMethod" '+(recipeIntent==='cook'||expanded?'open':'')+'><summary>Ingredients & method ('+count+' servings)</summary>'+(recipe.image?'<div class="recipe-hero"><img src="'+esc(recipe.image)+'" alt=""></div>':'')+(recipe.imagePage?'<p class="recipe-image-credit"><a href="'+esc(recipe.imagePage)+'" target="_blank" rel="noopener noreferrer">Photo: '+esc(recipe.imageCredit||'Wikimedia Commons')+'</a></p>':'')+'<h3>Ingredients for '+count+'</h3><ul>'+recipe.portions.map(portion=>'<li>'+quantity(portion.amount*count/recipe.servings)+' '+esc(portion.unit+' '+portion.name)+'</li>').join('')+'</ul><h3>Method</h3><p class="muted">Directions describe the original '+recipe.servings+' servings.</p><ol>'+recipe.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol></details>';
+  $('#recipeDetails').innerHTML=macros+sourceLink+'<details id="recipeMethod" '+(recipeIntent==='cook'||expanded?'open':'')+'><summary>Ingredients & method ('+count+' servings)</summary>'+(recipe.image?'<div class="recipe-hero"><img src="'+esc(recipe.image)+'" alt=""></div>':'')+(recipe.imagePage?'<p class="recipe-image-credit"><a href="'+esc(recipe.imagePage)+'" target="_blank" rel="noopener noreferrer">Photo: '+esc(recipe.imageCredit||'Wikimedia Commons')+'</a></p>':'')+'<h3>Ingredients for '+count+'</h3><ul>'+ingredientItems(recipe,count)+'</ul><h3>Method</h3><p class="muted">Directions describe the original '+recipe.servings+' servings.</p><ol>'+recipe.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol></details>';
   if(recipeIntent==='plan'&&!selectedMeal?.done){
    const stock=shoppingPreview([{recipeSnapshot:recipe,servings:count,due:$('#recipeDate').value}],[],homeItems('pantry'),homeItems('groceries'));
    const missing=stock.filter(row=>row.amount>0);
@@ -687,6 +690,20 @@ export function installHousehold(ctx){
  $('#recipePrepDays').addEventListener('click',event=>{const day=event.target.closest('[data-prep-day]');if(!day||day.disabled)return;const key=day.dataset.prepDay;if(prepDays.has(key))prepDays.delete(key);else prepDays.add(key);renderRecipe();$(`[data-prep-day="${key}"]`)?.focus();});
  for(const id of ['#recipePrepSlot','#recipePrepServings','#recipeSlot'])$(id).addEventListener('input',renderRecipe);
  $('#recipeDate').onchange=renderRecipe;
+ // Print a clean copy of the open recipe: a page of its own outside the dialog, with the
+ // ingredients for the servings chosen in the dialog.
+ $('#printRecipe').onclick=()=>{
+  const recipe=selectedRecipe;if(!recipe)return;
+  const count=recipeCount(recipe),values=safeRecipeMacros(recipe),source=recipeSourceUrl(recipe.sourceUrl);
+  document.querySelector('#printArea')?.remove();
+  const area=document.createElement('article');area.id='printArea';area.className='print-recipe';
+  area.innerHTML=`<h1>${esc(recipe.name)}</h1><p class="print-recipe-meta">${count} ${count===1?'serving':'servings'}${values?' · '+esc(nutritionSummary(values,recipe)):''}</p>`+
+   `<h2>Ingredients</h2><ul>${ingredientItems(recipe,count)}</ul><h2>Method</h2>${count!==recipe.servings?`<p class="print-recipe-note">Directions describe the original ${recipe.servings} servings.</p>`:''}<ol>${recipe.steps.map(step=>'<li>'+esc(step)+'</li>').join('')}</ol>`+
+   (source?`<p class="print-recipe-source">Original recipe: ${esc(source)}</p>`:'');
+  document.body.append(area);document.body.classList.add('printing-recipe');
+  addEventListener('afterprint',()=>{area.remove();document.body.classList.remove('printing-recipe');},{once:true});
+  print();
+ };
  $('#favoriteRecipe').onclick=()=>{const list=favorites(),id=selectedRecipe.id,next=list.includes(id)?list.filter(x=>x!==id):[...list,id];if(write('hearth-favorites-'+state.homeAccount,next)===false)return toast('Could not save the favorite.');ctx.syncSettingsToPocketBase?.({favorites:next});renderRecipe();recipeCards();};
  $('#planRecipe').onclick=async()=>{
   const servings=Number($('#recipeServings').value),due=$('#recipeDate').value,mealSlot=$('#recipeSlot').value;

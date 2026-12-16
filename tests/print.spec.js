@@ -33,3 +33,31 @@ test('Print buttons print the week plan and the shopping list in a clean layout'
  await expect(page.locator('#activeGroceries')).toContainText('Eggs');
  await expect(page.locator('#activeGroceries [data-check]').first()).toBeVisible();
 });
+
+test('Print recipe prints only the recipe, scaled to the chosen servings',async({page})=>{
+ await page.clock.install({time:new Date('2026-09-15T14:00:00Z')});
+ await page.addInitScript(()=>{localStorage.setItem('hearth-guest','1');window.printed=0;window.print=()=>{window.printed++;};});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();
+ await page.click('#mealTab-recipes');
+ const recipe=recipes[0];
+ await page.locator(`[data-recipe="${recipe.id}"]`).first().click();
+ await page.locator('#recipeServings').fill(String(recipe.servings*2));
+ await page.locator('#recipeOptions summary').click();
+ await page.getByRole('button',{name:'Print recipe'}).click();
+ expect(await page.evaluate(()=>window.printed)).toBe(1);
+ const area=page.locator('#printArea');
+ await expect(area).toBeHidden();
+ await page.emulateMedia({media:'print'});
+ await expect(area).toBeVisible();
+ await expect(area.getByRole('heading',{level:1})).toHaveText(recipe.name);
+ await expect(area.locator('.print-recipe-meta')).toContainText(`${recipe.servings*2} servings`);
+ await expect(area.locator('ul li')).toHaveCount(recipe.portions.length);
+ await expect(area.locator('ol li')).toHaveCount(recipe.steps.length);
+ await expect(area).toContainText(`Directions describe the original ${recipe.servings} servings.`);
+ await expect(page.locator('#recipeDialog')).toBeHidden();
+ await expect(page.locator('main')).toBeHidden();
+ await page.evaluate(()=>dispatchEvent(new Event('afterprint')));
+ await expect(area).toHaveCount(0);
+});

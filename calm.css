@@ -407,3 +407,17 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
  #groceryList .list-row small{display:inline;margin-right:2mm}
  #groceryList input[type=checkbox]{appearance:none;-webkit-appearance:none;width:4mm;height:4mm;border:1px solid #111;border-radius:1mm;background:#fff}
 }
+/* Print recipe: only the generated recipe page prints while it exists. */
+#printArea{display:none}
+@media print{
+ body.printing-recipe>*:not(#printArea){display:none!important}
+ body.printing-recipe #printArea{display:block;max-width:170mm;color:#111;font-size:11.5pt;line-height:1.45}
+ .print-recipe h1{margin:0 0 2mm;font-size:22pt}
+ .print-recipe-meta{margin:0 0 6mm;color:#444}
+ .print-recipe h2{margin:6mm 0 2mm;font-size:13pt;break-after:avoid}
+ .print-recipe ul{columns:2;column-gap:10mm;margin:0;padding-left:5mm}
+ .print-recipe li{break-inside:avoid;margin:0 0 1.5mm}
+ .print-recipe ol{margin:0;padding-left:6mm}
+ .print-recipe-note,.print-recipe-source{color:#444;font-size:10pt}
+ .print-recipe-source{margin-top:8mm;word-break:break-all}
+}
