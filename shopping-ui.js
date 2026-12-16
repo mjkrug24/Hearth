@@ -144,6 +144,9 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    return sources.length?'For '+sources.join(', '):'Added for meal plans';
   };
   $('#groceryMenu').classList.toggle('hidden',!active.length);
+  // An empty list has nothing to put away, shop for or count; grocery changes to review still show.
+  $('#shopWalmart').classList.toggle('hidden',!groceries.length);
+  $('.shopping-tools').classList.toggle('hidden',!groceries.length&&$('#reviewGroceryChanges').classList.contains('hidden'));
   const progress=$('#shoppingProgress'),status=groceries.length?`${active.length} ${active.length===1?'item':'items'} to pick up`:'';
   if(progress.textContent!==status)progress.textContent=status;
   // Shown whenever the list has items, so checking the first one doesn't push the list down.
@@ -159,6 +162,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   renderRegion($('#purchasedGroceries'),settled.map(i=>renderRow(i,'groceries')).join(''),settled.length?purchasedSummary:groceryName);
   if(focusPurchased&&!settled.length&&groceryName.checkVisibility())groceryName.focus({preventScroll:true});
   const pantry=homeItems('pantry'),query=$('#pantrySearch').value.trim().toLowerCase(),sort=$('#pantrySort').value;
+  $('.pantry-filters').classList.toggle('hidden',!pantry.length&&!query);
   const filtered=pantry.filter(item=>String(item.name).toLowerCase().includes(query)).sort((a,b)=>(sort==='expires'?(Number(a.amount<=0)-Number(b.amount<=0))||(isDateKey(a.expires)?a.expires:'9999-12-31').localeCompare(isDateKey(b.expires)?b.expires:'9999-12-31'):0)||a.name.localeCompare(b.name));
   const count=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+(pantry.length===1&&!query?' pantry item':' pantry items'):'';
   if($('#pantryCount').textContent!==count)$('#pantryCount').textContent=count;

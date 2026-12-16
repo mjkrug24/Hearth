@@ -276,3 +276,21 @@ test('Grocery rows show amounts in plain English',async({page})=>{
  await expect(amount('Rice')).toHaveText(/^1 cup\b/);
  await expect(amount('Salmon')).toHaveText(/^2 fillets\b/);
 });
+
+test('Empty lists and an unplanned week hide actions that have nothing to act on',async({page})=>{
+ await page.clock.install({time:new Date('2026-09-15T14:00:00Z')});
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ await page.locator('[data-app=meals]').first().click();await page.click('#mealTab-week');
+ await expect(page.locator('#buildShopping')).toBeHidden();
+ await openList(page,'shopping');
+ await expect(page.locator('.shopping-tools')).toBeHidden();
+ await page.fill('#groceryForm input[name=name]','Milk');await page.locator('#groceryForm').getByRole('button',{name:'Add',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Shop at Walmart'})).toBeVisible();
+ await page.click('#shoppingTab-pantry');
+ await expect(page.locator('#pantrySearch')).toBeHidden();
+ await page.fill('#pantryForm input[name=name]','Rice');await page.locator('#pantryForm').getByRole('button',{name:'Add',exact:true}).click();
+ await expect(page.locator('#pantrySearch')).toBeVisible();
+});
