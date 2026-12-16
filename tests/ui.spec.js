@@ -432,6 +432,7 @@ test('Google Calendar connection keeps the Hearth account separate', async({page
  await expect(page.locator('#defaultView option')).toHaveText(['Month','Week','Day','Schedule']);
  await page.selectOption('#defaultView','week');expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-settings')).view)).toBe('week');
  await expect(page.locator('#timezoneLabel')).toBeVisible();
+ await expect(page.locator('#settingsDialog .keyboard-note')).toBeVisible();
   await expect(page.locator('#settingsDialog #pbSection, #settingsDialog #householdName, #settingsDialog #accountStatus')).toHaveCount(0);
  await expect(page.locator('#accountDialog')).not.toBeVisible();
  await page.getByRole('button',{name:'Close settings',exact:true}).click();
@@ -601,4 +602,16 @@ test('On a narrow phone, editing an event keeps Cancel and Save together on one 
  const [cancel,save]=await Promise.all([dialog.getByRole('button',{name:'Cancel'}).boundingBox(),dialog.getByRole('button',{name:'Save',exact:true}).boundingBox()]);
  expect(Math.abs(cancel.y-save.y)).toBeLessThan(2);
  expect(save.x).toBeGreaterThan(cancel.x);
+});
+
+test.describe('Settings on a touch phone',()=>{
+ test.use({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ test('groups calendar settings under Calendar and leaves out keyboard shortcuts',async({page})=>{
+  await setup(page,false);
+  await page.click('#settingsBtn');
+  const dialog=page.locator('#settingsDialog');
+  await expect(dialog.locator('h3')).toHaveText(['Calendar','Your data']);
+  await expect(dialog).toContainText(/Times are shown in .+, this device's time zone\./);
+  await expect(dialog.locator('.keyboard-note')).toBeHidden();
+ });
 });

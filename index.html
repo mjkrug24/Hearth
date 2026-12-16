@@ -137,8 +137,11 @@
 <dialog id="settingsDialog" aria-labelledby="settingsDialogHeading">
   <div class="dialog-heading"><h2 id="settingsDialogHeading">Settings</h2><button class="icon" data-close aria-label="Close settings">×</button></div>
   <label>Appearance<select id="themeSelect"><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label>Default calendar view<select id="defaultView"><option value="month">Month</option><option value="week">Week</option><option value="day">Day</option><option value="schedule">Schedule</option></select></label>
-  <h3>Display timezone</h3><p id="timezoneLabel"></p><p class="muted">Google uses your calendar reminders. Local events send no background reminders. Shortcuts are T for today, C to create, and Escape to close.</p>
+  <p class="muted">Times are shown in <span id="timezoneLabel"></span>, this device's time zone.</p>
+  <h3>Calendar</h3>
   <label>Spouse Google email<input id="spouseSetting" type="email" placeholder="your-spouse@gmail.com"></label><p class="muted">Used by your calendar sharing switch. Household membership is verified by the server configuration.</p>
+  <p class="muted">Google events remind you through Google Calendar. Events saved only on this device don't send reminders.</p>
+  <p class="muted keyboard-note">Keyboard shortcuts: T for today, C to create an event, Escape to close.</p>
   <h3>Your data</h3><p class="muted">Download a copy of your meals, recipes, lists, food log, workouts and local events as a JSON file. Sign-in details are not included. Restoring a backup adds anything that is missing and never changes or removes what you have now.</p><div class="backup-actions"><button type="button" class="button" id="downloadBackup">Download a backup</button><button type="button" class="button" id="restoreBackup">Restore from a backup</button><input id="restoreBackupFile" type="file" accept=".json,application/json" hidden aria-label="Backup file"></div>
 </dialog>
 <dialog id="accountDialog" aria-labelledby="accountDialogHeading">
