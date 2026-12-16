@@ -429,6 +429,8 @@ test('Google Calendar connection keeps the Hearth account separate', async({page
  await expect(page.locator('#settingsDialog')).toBeVisible();
  await expect(page.locator('#themeSelect')).toBeVisible();
  await expect(page.locator('#defaultView')).toBeVisible();
+ await expect(page.locator('#defaultView option')).toHaveText(['Month','Week','Day','Schedule']);
+ await page.selectOption('#defaultView','week');expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-settings')).view)).toBe('week');
  await expect(page.locator('#timezoneLabel')).toBeVisible();
   await expect(page.locator('#settingsDialog #pbSection, #settingsDialog #householdName, #settingsDialog #accountStatus')).toHaveCount(0);
  await expect(page.locator('#accountDialog')).not.toBeVisible();
