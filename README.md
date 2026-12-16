@@ -61,7 +61,7 @@ Store both tokens as server secrets. Requests open their media pages, and Contin
 
 - All accessible Google calendars are listed, grouped by ownership and colored using Google calendar metadata. Visibility persists on the device; hiding all calendars shows no events. Each calendar's color control appears on row hover or keyboard focus; it stays visible on touch devices.
 - In the month view a day lists all-day events first, then by start time. A day with more than its cell holds shows what fits and **+N more**, which opens that day.
-- Events load for the selected month plus adjacent weeks. Schedule covers today through the next 180 days. All result pages are fetched.
+- Events load for the selected month plus adjacent weeks. Schedule (titled **Next 6 months**) covers today through the next 180 days, and names each event’s calendar only when you have more than one. All result pages are fetched.
 - Sync refreshes while the app is open, every minute, and on navigation. This is foreground polling, not background push sync.
 - Timed events use the device timezone. All-day dates keep their original date boundaries. Week/day provide 24 hours, separate all-day rows, overlapping-event lanes, and overnight segments.
 - Writes preserve the original calendar, use PATCH to leave unrelated Google fields intact, and use ETags to detect concurrent changes. Failed saves/deletes leave the event intact.

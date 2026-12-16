@@ -514,3 +514,9 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .more-events{display:block;width:100%;min-height:0;margin:2px 0 0;padding:1px 4px;border:0;border-radius:4px;background:none;color:var(--muted);font-size:12px;font-weight:600;line-height:16px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .more-events:hover{background:var(--soft);color:var(--ink)}
 @media(max-width:700px){.month-infinite .more-events{font-size:10px;line-height:12px;padding:1px 3px}}
+
+/* Calendar title never runs under the toolbar buttons; Schedule times share one column width so
+   titles line up (a long range wraps inside it). */
+@media(max-width:900px){.toolbar h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:.15em;margin-bottom:-.15em}}
+@media(max-width:700px){.agenda-event time{flex:0 0 96px;min-width:0}}
+.agenda-event time span{white-space:nowrap}

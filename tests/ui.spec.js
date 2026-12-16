@@ -535,3 +535,22 @@ for(const size of [{name:'phone',width:390,height:844},{name:'desktop',width:144
  await expect(page.locator('#periodTitle')).toContainText('Sep 15');
  await expect(page.locator('.timed-event')).toHaveCount(5);
 });
+
+test('Schedule on a phone: the title clears the toolbar, titles line up, and a lone calendar is not named',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(d=>{const ev=(id,title,time,end)=>({id,title,date:d,endDate:d,time,end,allDay:false});localStorage.setItem('hearth-events',JSON.stringify([ev('s1','Standup','09:00','09:15'),ev('s2','Dentist','10:30','11:30'),{id:'s0',title:'Trash day',date:d,endDate:'2026-09-16',allDay:true}]));},day);
+ await setup(page,false);
+ await page.selectOption('#viewSelect','schedule');
+ await expect(page.locator('#periodTitle')).toHaveText('Next 6 months');
+ const title=await page.locator('#periodTitle').boundingBox(),tasks=await page.locator('#tasksToggle').boundingBox();
+ expect(title.x+title.width).toBeLessThanOrEqual(tasks.x);
+ const rows=page.locator('.agenda-event');await expect(rows).toHaveCount(3);
+ const lefts=await rows.locator(':scope>span').evaluateAll(spans=>spans.map(span=>Math.round(span.getBoundingClientRect().left)));
+ expect(new Set(lefts).size).toBe(1);
+ await expect(rows.locator('small')).toHaveCount(0);
+});
+test('Schedule names the calendar when there is more than one',async({page})=>{
+ await setup(page);
+ await page.selectOption('#viewSelect','schedule');
+ await expect(page.locator('.agenda-event',{hasText:'Work shift'})).toContainText('· Work calendar');
+});
