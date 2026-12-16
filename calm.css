@@ -480,3 +480,6 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .week-day-dots{display:flex;gap:3px;justify-content:center;min-height:5px}
 .week-day-dots b{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.55}
 .week-day-selector button[aria-pressed=true] .week-day-dots b{opacity:.9}
+
+/* Recipe filters (Recipes and the meal picker): checkboxes sit in one row without dialog label margins. */
+.recipe-filters label.check{margin:0;gap:8px}

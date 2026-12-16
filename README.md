@@ -172,7 +172,7 @@ Above the days, **Week** shows what the planned meals average per day (one servi
 
 **Repeat last week** next to the week dates copies the previous week's meals into the week shown, as uncooked plans, and adds their missing ingredients to shopping. Meal-prep portions stay linked to their copied batch. Slots you already planned and days before today are skipped.
 
-In **Recipes**, **Sort** orders the list by best match (the default: your remaining macros, then what's at home), most protein or fewest calories per serving, or quickest to make. The recipe picker for planning has the same menu.
+In **Recipes**, **Sort** orders the list by best match (the default: your remaining macros, then what's at home), most protein or fewest calories per serving, or quickest to make. The filters show only **Favorites**, recipes you **Can make now** with everything at home, or recipes that **Use soon** what is about to expire. The recipe picker for planning has the same menu.
 
 Any recipe can be deleted from **Recipe options**. Deleting a custom recipe removes it for the household; deleting a built-in recipe hides it from Recipes, the meal picker, Quick Add and **Plan 3 days** for your account, synced like favorites. **Restore deleted recipes** under the recipe list brings them back. Planned meals keep their recipe either way.
 
