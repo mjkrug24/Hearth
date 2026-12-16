@@ -28,6 +28,9 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
   const browse=field.querySelector('.ingredient-browse'),panel=field.querySelector('.ingredient-pantry');
   const list=field.querySelector('[role=listbox]'),message=field.querySelector('[role=status]');
   let items=[],active=-1,selected=null;
+  // A row only needs an amount once it names an ingredient; blank rows are left out when saving.
+  input.addEventListener('input',()=>{amount.required=Boolean(input.value.trim());});
+  amount.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();input.focus();}});
 
   function setActive(index){
    active=index;
@@ -93,6 +96,8 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
    }else if(event.key==='Enter'&&!panel.hidden&&active>=0){
     event.preventDefault();
     choose(items[active]);
+   }else if(event.key==='Enter'){
+    event.preventDefault();close();nextIngredient(row);
    }else if(event.key==='Escape'&&!panel.hidden){
     event.preventDefault();
     event.stopPropagation();
@@ -110,13 +115,20 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
   });
   row.querySelector('.ingredient-nutrition').addEventListener('input',()=>{selected=null;});
  }
+ function nextIngredient(row){
+  const next=row.nextElementSibling;
+  if(!next&&!row.querySelector('.ing-name').value.trim()){$('#customRecipeSteps').focus();return;}
+  if(!next){addIngredientRow(1,'each','');renderIngredientNutrition();}
+  const amount=(next||$('#customRecipeIngredientsList').lastElementChild).querySelector('.ing-amount');
+  amount.focus();amount.select();
+ }
  function addIngredientRow(amount='',unit='each',name='',nutrition=null){
   const div=document.createElement('div');div.className='ingredient-row';
   const pantryPickerId='pantry-ingredients-'+(++pantryPickerNumber);
-  div.innerHTML=`<input type="number" class="ing-amount" aria-label="Ingredient amount" min="0.01" max="10000" step="any" placeholder="Amt" value="${esc(String(amount))}" required>
+  div.innerHTML=`<input type="number" class="ing-amount" aria-label="Ingredient amount" min="0.01" max="10000" step="any" placeholder="Amt" enterkeyhint="next" value="${esc(String(amount))}" ${String(name).trim()?'required':''}>
    <select class="ing-unit" aria-label="Ingredient unit">${ingredientUnitOptions(unit)}</select>
    <div class="ingredient-choice">
-     <input type="text" class="ing-name" role="combobox" aria-label="Ingredient name" aria-autocomplete="list" aria-expanded="false" aria-controls="${pantryPickerId}" placeholder="Ingredient name" autocomplete="off" maxlength="100" value="${esc(name)}" required>
+     <input type="text" class="ing-name" role="combobox" aria-label="Ingredient name" aria-autocomplete="list" aria-expanded="false" aria-controls="${pantryPickerId}" placeholder="Ingredient name" autocomplete="off" enterkeyhint="next" maxlength="100" value="${esc(name)}">
      <button type="button" class="button ingredient-browse">From pantry</button>
      <div class="ingredient-pantry" hidden>
        <ul id="${pantryPickerId}" role="listbox" aria-label="Pantry ingredients"></ul>
@@ -207,7 +219,7 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
    for(const p of recipe.portions)addIngredientRow(p.amount,p.unit,p.name,p.nutrition);
   } else {
    addIngredientRow(1,'each','');
-   addIngredientRow(1,'cup','');
+   addIngredientRow(1,'each','');
   }
   renderIngredientNutrition();
   $('#customRecipeDialog').showModal();

@@ -40,7 +40,7 @@ test('Calorie targets and label calories persist and recalculate edited portions
 test('Recipe title picture search saves the selected photo, credit, and label calories',async({page})=>{
  let searched='';await page.route('https://commons.wikimedia.org/w/api.php?*',r=>{searched=new URL(r.request().url()).searchParams.get('gsrsearch');return r.fulfill({json:{query:{pages:{1:{title:'File:Chicken soup.jpg',index:1,imageinfo:[{thumburl:'https://upload.wikimedia.org/test-soup.jpg',descriptionurl:'https://commons.wikimedia.org/wiki/File:Chicken_soup.jpg',extmetadata:{Artist:{value:'<b>Test photographer</b>'},LicenseShortName:{value:'CC BY-SA 4.0'}}}]}}}}});});
  await page.route('https://upload.wikimedia.org/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="green"/></svg>'}));
- await setup(page);await go(page,'meals');await page.click('#mealTab-recipes');await page.click('#addRecipeBtn');await page.fill('#customRecipeName','Chicken soup');await page.fill('#customRecipeMinutes','20');await expect(page.locator('[data-picture]')).toHaveCount(1);expect(searched).toContain('Chicken soup');await page.click('[data-picture]');
+ await setup(page);await go(page,'meals');await page.click('#mealTab-recipes');await page.click('#addRecipeBtn');await page.fill('#customRecipeName','Chicken soup');await page.fill('#customRecipeMinutes','20');await expect(page.locator('[data-picture]')).toHaveCount(1);expect(searched).toContain('Chicken soup');await expect(page.locator('#recipePictureHint')).toHaveText(' · 1 suggestion');await page.locator('#recipePictures summary').click();await page.click('[data-picture]');await expect(page.locator('#recipePictureHint')).toHaveText(' · Added');
  await page.locator('.ing-name').first().fill('chicken');await page.locator('.ing-name').nth(1).fill('water');await page.fill('#customRecipeSteps','Cook until done.');
  for(const [id,value] of [['Calories','250'],['Protein','25'],['Carbs','20'],['Fat','7']])await page.fill('#customRecipe'+id,value);
  await page.click('#saveCustomRecipeBtn');await expect(page.locator('#customRecipeDialog')).toBeHidden();const recipe=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).recipes[0]);expect(recipe.image).toContain('upload.wikimedia.org');expect(recipe.imageCredit).toBe('Test photographer / CC BY-SA 4.0');expect(recipe.macros.calories).toBe(250);
@@ -106,4 +106,38 @@ test('Deleting a built-in recipe hides it from Recipes until restored, and plann
  await page.locator('#restoreRecipes').click();
  await expect(page.locator(`#recipeList [data-recipe="${first.id}"]`)).toHaveCount(1);
  await expect(page.locator('#recipeRestore')).toBeHidden();
+});
+
+test('Adding a recipe: Enter moves through ingredients, blank rows are skipped, pictures wait in a closed section',async({page})=>{
+ const file=(n)=>({index:n,title:'File:Chili '+n+'.jpg',imageinfo:[{thumburl:'https://upload.wikimedia.org/chili-'+n+'.jpg',descriptionurl:'https://commons.wikimedia.org/wiki/File:Chili_'+n+'.jpg',extmetadata:{}}]});
+ await page.route('https://commons.wikimedia.org/**',route=>route.fulfill({json:{query:{pages:{a:file(1),b:file(2)}}}}));
+ await page.route('https://upload.wikimedia.org/**',route=>route.fulfill({status:404,body:''}));
+ await setup(page);await page.setViewportSize({width:390,height:844});await go(page,'meals');await page.click('#mealTab-recipes');await page.click('#addRecipeBtn');
+ const dialog=page.locator('#customRecipeDialog'),rows=dialog.locator('.ingredient-row');
+ expect(await rows.locator('.ing-unit').evaluateAll(selects=>selects.map(select=>select.value))).toEqual(['each','each']);
+ await page.fill('#customRecipeName','Turkey chili');
+ const focusedRow=()=>page.evaluate(()=>{const active=document.activeElement,list=[...document.querySelectorAll('#customRecipeIngredientsList .ingredient-row')];const row=list.findIndex(item=>item.contains(active));return [active.className||active.id,row+1];});
+ await rows.first().locator('.ing-amount').focus();
+ // Leaving the title finds pictures without opening the section above the ingredients.
+ await expect(page.locator('#recipePictureHint')).toHaveText(' · 2 suggestions');
+ await expect(page.locator('#recipePictures')).not.toHaveAttribute('open');
+ await page.keyboard.press('Control+A');await page.keyboard.type('1');await page.keyboard.press('Enter');
+ expect(await focusedRow()).toEqual(['ing-name',1]);
+ await page.keyboard.type('ground turkey');await page.keyboard.press('Enter');
+ expect(await focusedRow()).toEqual(['ing-amount',2]);
+ await page.keyboard.type('2');await page.keyboard.press('Enter');await page.keyboard.type('kidney beans');await page.keyboard.press('Enter');
+ await expect(rows).toHaveCount(3);expect(await focusedRow()).toEqual(['ing-amount',3]);
+ // Enter on an empty last ingredient moves on to the method instead of saving.
+ await page.keyboard.press('Enter');await page.keyboard.press('Enter');
+ await expect(page.locator('#customRecipeSteps')).toBeFocused();await expect(dialog).toBeVisible();
+ await page.keyboard.type('Brown the turkey. Add beans and simmer.');
+ await page.click('#saveCustomRecipeBtn');await expect(dialog).toBeHidden();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).recipes.find(recipe=>recipe.name==='Turkey chili'));
+ expect(saved.portions.map(item=>[item.amount,item.unit,item.name])).toEqual([[1,'each','ground turkey'],[2,'each','kidney beans']]);
+ // A named ingredient still needs an amount.
+ await page.click('#addRecipeBtn');await page.fill('#customRecipeName','Toast');
+ await rows.first().locator('.ing-name').fill('bread');await rows.first().locator('.ing-amount').fill('');
+ await page.fill('#customRecipeSteps','Toast it.');await page.click('#saveCustomRecipeBtn');
+ await expect(dialog).toBeVisible();
+ expect(await rows.first().locator('.ing-amount').evaluate(input=>input.validity.valueMissing)).toBe(true);
 });

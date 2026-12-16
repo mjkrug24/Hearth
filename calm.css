@@ -539,3 +539,4 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 .meal-draft-row>strong{display:block;font-size:13px;line-height:1.55}
 .dialog-primary{display:flex;gap:inherit;margin-left:auto}
 @media(hover:none),(pointer:coarse){.keyboard-note{display:none}}
+.summary-hint{font-weight:500;color:var(--muted)}
