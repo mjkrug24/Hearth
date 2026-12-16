@@ -349,3 +349,8 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 
 /* Home Nutrition card: what today's planned meals will add. */
 .summary-card .summary-planned{margin:8px 0 0;font-size:13px;color:var(--text)}
+
+/* Week view drag and drop (mouse only): the card shows it can move, the day under it shows where it lands. */
+@media (hover:hover) and (pointer:fine){#mealWeekGrid .planned-meal[draggable=true]{cursor:grab}}
+#mealWeekGrid .planned-meal.is-dragging{opacity:.5}
+#mealWeekGrid .meal-day.drop-target{outline:2px dashed var(--brand);outline-offset:-2px;background:var(--brand-wash)}

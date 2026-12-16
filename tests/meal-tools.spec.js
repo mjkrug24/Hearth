@@ -189,3 +189,21 @@ test('Repeat last week copies the previous week forward with its meal prep',asyn
  await page.locator('#mealWeekNext').click();
  await expect(page.locator('#repeatMealWeek')).toBeHidden();
 });
+
+test('Dragging a meal to another day in the week view moves it, but not a portion before its batch',async({page})=>{
+ const thursday='2026-09-17';
+ const dinner={...meal(today),mealSlot:'dinner'};
+ const batch={...meal(tomorrow),servings:3,mealSlot:'dinner'};
+ const portion={id:crypto.randomUUID(),kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:recipe,servings:1,due:thursday,done:true,leftoverSourceId:batch.id,mealSlot:'lunch'};
+ await page.setViewportSize({width:1440,height:1000});
+ await setup(page,{meals:[dinner,batch,portion],groceries:[],pantry:[]});
+ await page.click('#mealTab-week');
+ const day=date=>page.locator(`#mealWeekGrid [data-day="${date}"]`);
+ await page.locator(`[data-drag-meal="${dinner.id}"]`).dragTo(day(thursday));
+ await expect.poll(async()=>(await saved(page)).meals.find(row=>row.id===dinner.id).due).toBe(thursday);
+ await expect(page.locator('#toast')).toHaveText('Meal moved to Sep 17');
+ await expect(day(thursday).locator('.planned-meal')).toHaveCount(2);
+ await page.locator(`[data-drag-meal="${portion.id}"]`).dragTo(day(today));
+ await expect(page.locator('#toast')).toHaveText('This portion comes from the batch on Wed, Sep 16. Plan it on or after that day.');
+ expect((await saved(page)).meals.find(row=>row.id===portion.id).due).toBe(thursday);
+});

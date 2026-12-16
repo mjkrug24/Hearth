@@ -289,13 +289,23 @@ export function installHousehold(ctx){
   const prepAction=!meal.done&&!meal.leftoverSourceId?button('Meal prep',`data-prep-meal="${esc(meal.id)}"`,'text-button'):'';
   return '<div class="meal-flow"><small class="meal-stage">'+slotLabel(meal)+' &middot; '+stage+preppedText+portionStatus+logged+'</small>'+warning+'<div class="meal-flow-actions">'+primary+'<details class="meal-menu"><summary data-meal-menu="'+esc(meal.id)+'" aria-label="More actions for '+esc(meal.name)+'">'+icon('menu')+'</summary><div>'+button('Edit plan',`data-edit-meal="${meal.id}"`,'text-button')+button('Move to tomorrow',`data-move-meal="${meal.id}" title="Move to ${dateKey(addDays(parseDay(meal.due||today()),1))}"`,'text-button')+(!meal.done?button('Already cooked',`data-cook="${meal.id}"`,'text-button')+button('Log eaten',`data-eaten-meal="${meal.id}"`,'text-button'):'')+prepAction+leftovers+button('Remove from plan',remove,'text-button danger')+'</div></details></div></div>';
  }
+ // A batch stays on or before its first prepped portion, and a portion on or after its batch.
+ function mealMoveIssue(meal,due,meals){
+  const batchIssue=prepBatchIssue(meal,{...meal,due},meals);if(batchIssue)return batchIssue;
+  const source=meal.leftoverSourceId&&meals.find(item=>item.id===meal.leftoverSourceId);
+  return source?.due&&due<source.due?`This portion comes from the batch on ${parseDay(source.due).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}. Plan it on or after that day.`:'';
+ }
+ async function moveMealTo(meal,due){
+  const account=state.homeAccount,issue=mealMoveIssue(meal,due,homeItems('meals'));if(issue){toast(issue);return false;}
+  try{await homeChange('meals',{...meal,due});if(account===state.homeAccount)toast('Meal moved to '+parseDay(due).toLocaleDateString(undefined,{month:'short',day:'numeric'}));return true;}
+  catch(error){if(account===state.homeAccount)toast(error.message||'Could not move this meal.');return false;}
+ }
  async function moveMealLater(button){
   const meal=homeItems('meals').find(item=>item.id===button.dataset.moveMeal);if(!meal)return;
   const account=state.homeAccount,due=dateKey(addDays(parseDay(meal.due||today()),1));
-  const prepIssue=prepBatchIssue(meal,{...meal,due},homeItems('meals'));if(prepIssue)return toast(prepIssue);
+  if(mealMoveIssue(meal,due,homeItems('meals')))return moveMealTo(meal,due);
   button.disabled=true;
-  try{await homeChange('meals',{...meal,due});if(account!==state.homeAccount)return;toast('Meal moved to '+parseDay(due).toLocaleDateString(undefined,{month:'short',day:'numeric'}));}
-  catch(error){if(account===state.homeAccount)toast(error.message||'Could not move this meal.');}
+  try{await moveMealTo(meal,due);}
   finally{button.disabled=false;if(account===state.homeAccount){const summary=$$('[data-meal-menu]').find(item=>item.dataset.mealMenu===meal.id&&item.checkVisibility());(summary||$('#mealTab-'+sections.meals)).focus({preventScroll:true});}}
  }
  function plannedMealCard(meal){const image=(meal.recipeSnapshot||recipeFor(meal,allRecipes()))?.image;return '<div class="planned-meal'+(image?' has-photo':'')+'">'+(image?'<img class="planned-meal-photo" src="'+esc(image)+'" alt="" loading="lazy">':'')+button(esc(meal.name),`data-planned-meal="${meal.id}"`,'text-button')+'<small>'+esc(countText(Number(meal.servings)))+'</small>'+mealActions(meal)+'</div>';}
@@ -344,7 +354,7 @@ export function installHousehold(ctx){
   renderRegion($('#mealWeekDays'),dates.map(date=>button('<span>'+esc(date.toLocaleDateString(undefined,{weekday:'short'}))+'</span><strong>'+date.getDate()+'</strong>',`data-week-day="${dateKey(date)}" aria-pressed="${dateKey(date)===weekDay}" aria-label="${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}"`)).join(''),$('#mealWeekPrev'));
   const lastWeek=new Set(dates.map(date=>dateKey(addDays(date,-7))));$('#repeatMealWeek').classList.toggle('hidden',!homeItems('meals').some(meal=>lastWeek.has(meal.due)));
   const recipes=allRecipes(),dayTotal=meals=>{const n=dayNutrition(meals,meal=>recipeFor(meal,recipes));return n.counted?`<small class="meal-day-total" title="One serving of each planned meal${n.counted<n.total?`; ${n.total-n.counted} without nutrition`:''}">${n.calories.toLocaleString()}${n.counted<n.total?'+':''} kcal · ${n.protein} g protein</small>`:'';};
-  renderRegion($('#mealWeekGrid'),dates.map(date=>{const key=dateKey(date),meals=homeItems('meals').filter(meal=>meal.due===key).sort(bySlot);return `<section class="meal-day ${key===today()?'is-today':''} ${key===weekDay?'selected-day':''}"><strong>${esc(date.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}${dayTotal(meals)}</strong>${meals.map(plannedMealCard).join('')}${button(icon('plus')+' Plan',`data-plan-day="${key}"`)}${meals.length?button('Clear day',`data-clear-day="${key}" aria-label="Clear meals on ${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}"`,'text-button meal-day-clear'):''}</section>`;}).join(''),$('#mealTab-week'));
+  renderRegion($('#mealWeekGrid'),dates.map(date=>{const key=dateKey(date),meals=homeItems('meals').filter(meal=>meal.due===key).sort(bySlot);return `<section class="meal-day ${key===today()?'is-today':''} ${key===weekDay?'selected-day':''}" data-day="${key}"><strong>${esc(date.toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}${dayTotal(meals)}</strong>${meals.map(meal=>plannedMealCard(meal).replace('<div class="planned-meal','<div draggable="true" data-drag-meal="'+esc(meal.id)+'" class="planned-meal')).join('')}${button(icon('plus')+' Plan',`data-plan-day="${key}"`)}${meals.length?button('Clear day',`data-clear-day="${key}" aria-label="Clear meals on ${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}"`,'text-button meal-day-clear'):''}</section>`;}).join(''),$('#mealTab-week'));
   renderToday();
  }
  // Today: one timeline for events and meals, a short to-do list, and quick summaries.
@@ -571,6 +581,16 @@ export function installHousehold(ctx){
   $('#macroDate').value=entry.date;saveMacro('logs',[...macroLogs(),entry]);
  }});
  installColumnChartTips($('#macroWeek'));
+ // Desktop week view: drag a meal onto another day. Move to tomorrow and Edit plan stay the keyboard and touch way.
+ const weekGrid=$('#mealWeekGrid');let draggedMeal='';
+ const clearDrop=()=>{for(const day of weekGrid.querySelectorAll('.drop-target'))day.classList.remove('drop-target');};
+ weekGrid.addEventListener('dragstart',event=>{const card=event.target.closest?.('[data-drag-meal]');if(!card)return;draggedMeal=card.dataset.dragMeal;event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',card.querySelector('[data-planned-meal]')?.textContent||'');card.classList.add('is-dragging');});
+ weekGrid.addEventListener('dragend',event=>{event.target.closest?.('[data-drag-meal]')?.classList.remove('is-dragging');clearDrop();draggedMeal='';});
+ weekGrid.addEventListener('dragover',event=>{const day=event.target.closest('[data-day]');if(!draggedMeal||!day)return;event.preventDefault();event.dataTransfer.dropEffect='move';if(!day.classList.contains('drop-target')){clearDrop();day.classList.add('drop-target');}});
+ weekGrid.addEventListener('dragleave',event=>{const day=event.target.closest('[data-day]');if(day&&!day.contains(event.relatedTarget))day.classList.remove('drop-target');});
+ weekGrid.addEventListener('drop',async event=>{const day=event.target.closest('[data-day]'),id=draggedMeal;if(!id||!day)return;event.preventDefault();clearDrop();draggedMeal='';
+  const meal=homeItems('meals').find(item=>item.id===id);if(!meal||meal.due===day.dataset.day)return;
+  await moveMealTo(meal,day.dataset.day);});
  $('#pantryList').addEventListener('click',event=>{
   const trigger=event.target.closest('[data-log-pantry]');
   if(!trigger)return;
