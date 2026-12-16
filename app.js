@@ -1089,6 +1089,20 @@ householdUI.navigate(state.app,false);theme();render();renderHome();
 // Installed-app shortcuts open one place by hash; the hash is cleared so a reload returns to the remembered page.
 function openShortcut(){const link=shortcutLinks[location.hash];if(!link)return;history.replaceState(null,'',location.pathname+location.search);householdUI.openPlace(link.go,link.section);}
 openShortcut();addEventListener('hashchange',openShortcut);
+// Shared to Hearth from another app (manifest share_target): a link opens recipe import with it filled
+// in; other text opens Quick Add with it. The share fields are cleared so a reload doesn't repeat it.
+function openShared(){
+ const params=new URLSearchParams(location.search),keys=['share-url','share-text','share-title'];
+ if(!keys.some(key=>params.has(key)))return;
+ const text=(params.get('share-text')||'').trim(),title=(params.get('share-title')||'').trim();
+ const link=[params.get('share-url')||'',text].map(value=>value.match(/https?:\/\/\S+/)?.[0]).find(Boolean)||'';
+ for(const key of keys)params.delete(key);
+ const rest=params.toString();history.replaceState(null,'',location.pathname+(rest?'?'+rest:'')+location.hash);
+ if(link){householdUI.openPlace('meals','recipes');$('#importRecipeBtn').click();$('#recipeImportUrl').value=link;return;}
+ const words=text||title;if(!words)return;
+ $('#quickAddBtn').click();$('#quickText').value=words.slice(0,500);$('#quickText').dispatchEvent(new Event('input',{bubbles:true}));
+}
+openShared();
 let callbackError='';
 if(provider==='supabase'){
  try{

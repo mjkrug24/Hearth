@@ -57,3 +57,10 @@ test('every installed-app shortcut opens a place the app knows, with a published
   for(const icon of shortcut.icons||[])assert.ok(publicFiles.includes(icon.src),`${icon.src} is published`);
  }
 });
+
+test('the share target sends links and text to "/" with the fields the app reads',async()=>{
+ const manifest=JSON.parse(readFileSync(root+'manifest.json','utf8')),app=readFileSync(root+'app.js','utf8');
+ const target=manifest.share_target;
+ assert.equal(target.action,'/');assert.equal(target.method,'GET');
+ for(const field of Object.values(target.params))assert.ok(app.includes(`'${field}'`),`app.js reads ${field}`);
+});
