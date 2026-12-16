@@ -145,3 +145,34 @@ test('Recipes offers Set targets until targets exist, and it opens the form on T
  await expect(page.locator('#recipeSetTargets')).toBeHidden();
  await expect(page.locator('#recipeRecommendationHint')).toContainText('remaining 150 g protein');
 });
+
+test('Adding or editing a food log entry can be undone from the message',async({page})=>{
+ await page.clock.install({time:new Date('2026-12-14T18:00:00Z')});
+ await page.setViewportSize({width:390,height:844});
+ await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');
+ const logs=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')||'[]'));
+ await page.locator('[data-app=meals]').first().click();
+ await page.locator('#macroLogShortcut').click();
+ await page.fill('#macroManualName','Apple');
+ for(const [id,value] of [['Protein','0'],['Carbs','25'],['Fat','0']])await page.fill('#macroManual'+id,value);
+ await page.getByRole('button',{name:'Add to log',exact:true}).click();
+ await expect(page.locator('#toast')).toContainText('Added to food log.');
+ expect((await logs()).map(entry=>entry.name)).toEqual(['Apple']);
+ await page.locator('#toast').getByRole('button',{name:'Undo'}).click();
+ await expect(page.locator('#toast')).toHaveText('Removed from the food log.');
+ expect(await logs()).toEqual([]);
+ // Editing: Undo puts the earlier servings back.
+ await page.fill('#macroManualName','Apple');
+ for(const [id,value] of [['Protein','0'],['Carbs','25'],['Fat','0']])await page.fill('#macroManual'+id,value);
+ await page.getByRole('button',{name:'Add to log',exact:true}).click();
+ await page.getByRole('button',{name:'Edit Apple in food log'}).click();
+ await page.fill('#macroEntryServings','2');
+ await page.locator('#macroEntryDialog').getByRole('button',{name:/Save/}).click();
+ await expect(page.locator('#toast')).toContainText('Food log updated.');
+ expect((await logs())[0].servings).toBe(2);
+ await page.locator('#toast').getByRole('button',{name:'Undo'}).click();
+ await expect(page.locator('#toast')).toHaveText('Change undone.');
+ expect((await logs())[0].servings).toBe(1);
+});

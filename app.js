@@ -83,7 +83,12 @@ document.addEventListener('close',event=>{
  });
 },true);
 document.addEventListener('invalid',event=>{for(let details=event.target.closest('details');details;details=details.parentElement?.closest('details'))details.open=true;},true);
-function toast(message){$('#toast').textContent=message;$('#toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),6000);}
+// A toast can carry one action, such as Undo; it then stays up a little longer.
+function toast(message,{action,actionLabel='Undo'}={}){
+ const box=$('#toast');box.textContent=message;
+ if(action){const button=document.createElement('button');button.type='button';button.className='toast-action';button.textContent=actionLabel;button.onclick=()=>{box.classList.add('hidden');clearTimeout(toastTimer);action();};box.append(' ',button);}
+ box.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.classList.add('hidden'),action?10000:6000);
+}
 async function api(url,options={}){
  const request={cache:'no-store',credentials:'same-origin',...options,headers:{'Content-Type':'application/json',...options.headers}};
  const requiresAccount=url==='/api/media'||url==='/api/recipe-import'||hostedCalendar&&url.startsWith('/api/google/');

@@ -62,6 +62,17 @@ export function installHousehold(ctx){
  const macroDate=()=>$('#macroDate').value||today();
  const bodyWeights=()=>normalizeBodyWeights(read('hearth-body-weights-'+state.homeAccount,[]));
  function saveBodyWeights(next){if(write('hearth-body-weights-'+state.homeAccount,next)===false)throw Error('Could not save your weight. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.({bodyWeights:next});}
+ // Undo for a food log entry just added or edited: puts back what was there, unless the entry changed since.
+ function undoLog(added,previous=null){
+  const account=state.homeAccount,stamp=row=>row.updatedAt||row.createdAt;
+  return {action:()=>{
+   if(account!==state.homeAccount)return;
+   const logs=macroLogs(),current=logs.find(row=>row.id===added.id);
+   if(!current||stamp(current)!==stamp(added))return toast('That food log entry changed since, so it was left as it is.');
+   saveMacro('logs',previous?logs.map(row=>row.id===added.id?previous:row):logs.filter(row=>row.id!==added.id));
+   toast(previous?'Change undone.':'Removed from the food log.');
+  }};
+ }
  function saveMacro(part,value){if(write(macroKey(part),value)===false)throw Error('Could not save the food log. Device storage is full or unavailable.');ctx.syncSettingsToPocketBase?.({[part==='logs'?'macroLogs':'macroTargets']:value});renderMacros();recipeCards();renderWeek();dashboard();}
  const memberOptions=(value='')=>'<option value="">Anyone</option>'+members().map(m=>`<option value="${esc(m)}" ${m===value?'selected':''}>${esc(person(m))}</option>`).join('');
  const headings={home:'Today',meals:'Meals',shopping:'Shopping'};
@@ -710,7 +721,7 @@ export function installHousehold(ctx){
    const name=$('#macroManualName').value.trim();if(!name)throw Error('Name the food or meal.');
    const macros=normalizeMacros({...Object.fromEntries(macroNames.map(part=>[part,$('#macroManual'+part[0].toUpperCase()+part.slice(1)).value])),calories:$('#macroManualCalories').value});
    const entry={id:crypto.randomUUID(),date:macroDate(),name,servings:1,perServing:macros,macros,macroSource:$('#macroManualSource').value,createdAt:new Date().toISOString()};
-   saveMacro('logs',[...macroLogs(),entry]);event.target.reset();$('#macroManualHint').textContent='';toast('Added to food log.');
+   saveMacro('logs',[...macroLogs(),entry]);event.target.reset();$('#macroManualHint').textContent='';toast('Added to food log.',undoLog(entry));
   }catch(error){$('#macroManualError').textContent=error.message;}
  };
  // Foods logged before are suggested by name; picking one fills its last nutrition into the empty fields.
@@ -749,7 +760,7 @@ export function installHousehold(ctx){
    const perServing=normalizeMacros({...Object.fromEntries(macroNames.map(name=>[name,$('#recipeLog'+name[0].toUpperCase()+name.slice(1)).value])),calories:$('#recipeLogCalories').value});
    const entry={id:crypto.randomUUID(),date,name:recipe.name,recipeId:recipe.id,...(selectedMeal?{mealId:selectedMeal.id}:{}),
     servings,perServing,macros:recipeMacros({macros:perServing},servings),...logNutritionSource(safeRecipeMacros(recipe),perServing,recipe),createdAt:new Date().toISOString()};
-   $('#macroDate').value=date;saveMacro('logs',[...macroLogs(),entry]);$('#recipeDialog').close();toast('Meal added to food log.');
+   $('#macroDate').value=date;saveMacro('logs',[...macroLogs(),entry]);$('#recipeDialog').close();toast('Meal added to food log.',undoLog(entry));
   }catch(error){$('#recipeLogError').textContent=error.message;}
  };
  $('#macroEntryForm').onsubmit=e=>{e.preventDefault();try{
@@ -763,7 +774,7 @@ export function installHousehold(ctx){
   const updated={...savedEntry,id:repeat?crypto.randomUUID():entry.id,name,date,servings,perServing,
    macros:unchanged?entry.macros:recipeMacros({macros:perServing},servings),...logNutritionSource(macroEditor.perServing,perServing,{macroSource,calorieSource}),
    createdAt:repeat?new Date().toISOString():entry.createdAt,updatedAt:new Date().toISOString()};
-  $('#macroDate').value=date;saveMacro('logs',[...logs.filter(row=>repeat||row.id!==entry.id),updated]);$('#macroEntryDialog').close();toast(repeat?`Logged ${quantity(servings)} ${servings===1?'serving':'servings'} of ${name} · ${macroCalories(updated.macros)} kcal.`:'Food log updated.');
+  $('#macroDate').value=date;saveMacro('logs',[...logs.filter(row=>repeat||row.id!==entry.id),updated]);$('#macroEntryDialog').close();toast(repeat?`Logged ${quantity(servings)} ${servings===1?'serving':'servings'} of ${name} · ${macroCalories(updated.macros)} kcal.`:'Food log updated.',undoLog(updated,repeat?null:entry));
  }catch(error){$('#macroEntryError').textContent=error.message;}};
  $('#undoMacroDelete').onclick=()=>{try{if(!deletedMacro||deletedMacro.account!==state.homeAccount)return;const entry=deletedMacro.entry,logs=macroLogs();if(!logs.some(row=>row.id===entry.id))saveMacro('logs',[...logs,entry]);deletedMacro=null;renderMacros();toast('Food restored');}catch(error){toast(error.message);}};
  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
