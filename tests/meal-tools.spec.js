@@ -88,6 +88,11 @@ test('Draft reserves leftovers for open slots and saves uncooked meals with thei
  await dialog.getByRole('checkbox',{name:'Lunch'}).check();
  const slot=(date,name)=>dialog.locator(`[data-draft-key="${date}:${name}"]`);
  await expect(dialog.locator('.meal-draft-day').first()).toContainText('Already planned: '+breakfast.name);
+ // On a phone the footer keeps just Cancel and Confirm plan side by side; Refresh suggestions sits above the days.
+ await expect(dialog.locator('.dialog-actions button')).toHaveText(['Cancel','Confirm plan']);
+ const [cancel,confirm]=await Promise.all([dialog.getByRole('button',{name:'Cancel'}).boundingBox(),dialog.getByRole('button',{name:'Confirm plan'}).boundingBox()]);
+ expect(Math.abs(cancel.y-confirm.y)).toBeLessThan(2);
+ await expect(dialog.getByRole('button',{name:'Refresh suggestions'})).toBeVisible();
  await expect(slot(today,'lunch')).toHaveValue('leftovers:'+breakfast.id);
  await expect(slot(today,'dinner')).toHaveValue('leftovers:'+breakfast.id);
  await slot(tomorrow,'lunch').selectOption('recipe:'+omelet.id);

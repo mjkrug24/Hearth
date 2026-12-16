@@ -109,8 +109,9 @@
     <label class="check"><input type="checkbox" name="mealSlots" value="lunch"> Lunch</label>
     <label class="check"><input type="checkbox" name="mealSlots" value="dinner" checked> Dinner</label>
   </fieldset>
+  <div class="meal-draft-refresh"><button type="button" class="text-button" id="refreshMealDraft">Refresh suggestions</button></div>
   <div id="mealDraftRows"></div><p class="error" id="mealDraftError" role="alert"></p>
-  <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button type="button" class="button" id="refreshMealDraft">Refresh suggestions</button><button type="submit" class="primary" id="saveMealDraft">Confirm plan</button></div>
+  <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="primary" id="saveMealDraft">Confirm plan</button></div>
 </form></dialog>
 <dialog id="leftoversDialog" aria-labelledby="leftoversTitle"><form id="leftoversForm">
   <div class="dialog-heading"><h2 id="leftoversTitle">Leftovers</h2><button type="button" class="icon" data-close aria-label="Close leftovers">×</button></div>
