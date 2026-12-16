@@ -554,3 +554,9 @@ test('Schedule names the calendar when there is more than one',async({page})=>{
  await page.selectOption('#viewSelect','schedule');
  await expect(page.locator('.agenda-event',{hasText:'Work shift'})).toContainText('· Work calendar');
 });
+
+test('The calendar week title matches the meal week format',async({page})=>{
+ await setup(page,false);
+ await page.selectOption('#viewSelect','week');
+ await expect(page.locator('#periodTitle')).toHaveText(/^Sep 13\s–\s19$/);
+});

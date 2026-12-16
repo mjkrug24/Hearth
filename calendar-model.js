@@ -11,6 +11,8 @@ export function friendlyDay(key,todayKey=dateKey(new Date())){
  if(offset===0)return 'Today';if(offset===1)return 'Tomorrow';if(offset===-1)return 'Yesterday';
  return parseDay(key).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',...(key.slice(0,4)!==todayKey.slice(0,4)?{year:'numeric'}:{})});
 }
+// "Sep 14 – 20", "Sep 28 – Oct 4"; the year appears only when the range crosses into a new one.
+export function dateRange(start,end,locale){const format=new Intl.DateTimeFormat(locale,{month:'short',day:'numeric'});return format.formatRange?format.formatRange(start,end):format.format(start)+' – '+format.format(end);}
 export const minute = s => Number(s.slice(0,2))*60+Number(s.slice(3,5));
 // When an event's start moves, its end moves by the same amount so the event keeps its length.
 // Works in calendar days and clock minutes, so daylight-saving changes don't shift the end by an hour.

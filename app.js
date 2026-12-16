@@ -6,7 +6,7 @@ import {shortcutLinks} from './shortcuts.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
 import {buildBackup,backupFileName,downloadJSON,readBackup,restorePlan,restoreSummary} from './backup.js';
 import {createMonthView} from './calendar-month.js';
-import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey,shiftEnd} from './calendar-model.js';
+import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey,shiftEnd,dateRange} from './calendar-model.js';
 import {recipes} from './recipes.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
@@ -50,7 +50,6 @@ state.events=[...state.localEvents];
 for(const kind of kinds) state.home[kind]=(state.home[kind]||[]).map(item=>({...item,id:item.id||crypto.randomUUID(),kind}));
 const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
 const monthTitle=d=>d.toLocaleDateString(undefined,{month:'long',year:'numeric'});
-const shortDate=d=>d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const timeLabel=t=>{const [h,m]=t.split(':').map(Number);return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' AM':' PM');};
 let toastTimer,syncSequence=0,shareCalendar=null,editingItem=null;
 // Restore a dialog's trigger even when a refresh has replaced its original row.
@@ -424,7 +423,7 @@ function renderAgenda(){
 }
 function render(){
   renderMini();renderCalendars();$('#viewSelect').value=state.view;
-  const title=state.view==='schedule'?'Next 6 months':state.view==='day'?state.date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',year:'numeric'}):state.view==='week'?shortDate(addDays(state.date,-state.date.getDay()))+' – '+shortDate(addDays(state.date,6-state.date.getDay())):monthTitle(state.date);
+  const title=state.view==='schedule'?'Next 6 months':state.view==='day'?state.date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric',year:'numeric'}):state.view==='week'?dateRange(addDays(state.date,-state.date.getDay()),addDays(state.date,6-state.date.getDay())):monthTitle(state.date);
   $('#periodTitle').textContent=title;$('#prevBtn').disabled=$('#nextBtn').disabled=state.view==='schedule';
   const content=$('#calendarContent'),markup=state.view==='month'?month.render():state.view==='schedule'?renderAgenda():renderTimeline();
   const anchor=state.view==='month'&&!month.pending&&content.querySelector('.month-grid')?month.anchor():null;

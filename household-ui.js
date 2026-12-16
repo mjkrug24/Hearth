@@ -1,6 +1,6 @@
 import {installCookingMode} from './cooking-mode.js';
 import {createTodayBoard} from './today-board.js';
-import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,friendlyDay} from './calendar-model.js';
+import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,friendlyDay,dateRange} from './calendar-model.js';
 import {recipes,hasIngredient,recipeSourceUrl} from './recipes.js';
 import {installWorkouts} from './workout-ui.js';
 import {installShopping} from './shopping-ui.js';
@@ -377,9 +377,7 @@ export function installHousehold(ctx){
   renderWeek();dashboard();
  }
  $('#cookingDialog').addEventListener('close',()=>{if(cookingMeal){cookingMeal=null;renderWeek();dashboard();}});
- // "Sep 14 – 20", "Sep 28 – Oct 4"; the year appears only when the week crosses into a new one.
- function weekRange(start,end){const format=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric'});return format.formatRange?format.formatRange(start,end):format.format(start)+' – '+format.format(end);}
- function renderWeek(){const first=state.mealWeek,dates=Array.from({length:7},(_,i)=>addDays(first,i));if(!dates.some(date=>dateKey(date)===weekDay))weekDay=dates.some(date=>dateKey(date)===today())?today():dateKey(first);$('#mealWeekTitle').textContent=weekRange(first,addDays(first,6));
+ function renderWeek(){const first=state.mealWeek,dates=Array.from({length:7},(_,i)=>addDays(first,i));if(!dates.some(date=>dateKey(date)===weekDay))weekDay=dates.some(date=>dateKey(date)===today())?today():dateKey(first);$('#mealWeekTitle').textContent=dateRange(first,addDays(first,6));
   // Each day shows a dot per planned meal (up to three), so empty days stand out while planning.
   const plannedOn=key=>homeItems('meals').filter(meal=>meal.due===key).length;
   renderRegion($('#mealWeekDays'),dates.map(date=>{const key=dateKey(date),count=plannedOn(key);return button('<span>'+esc(date.toLocaleDateString(undefined,{weekday:'short'}))+'</span><strong>'+date.getDate()+'</strong><i class="week-day-dots" aria-hidden="true">'+'<b></b>'.repeat(Math.min(count,3))+'</i>',`data-week-day="${key}" aria-pressed="${key===weekDay}" aria-label="${esc(date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'}))}, ${count?count+(count===1?' meal':' meals'):'nothing planned'}"`);}).join(''),$('#mealWeekPrev'));

@@ -45,3 +45,11 @@ test('shiftEnd keeps an event the same length when its start moves',async()=>{
  assert.equal(shiftEnd(null,{date:'2026-09-18',time:'10:00'},end),null);
  assert.equal(shiftEnd({date:'2026-09-18',time:'10:00'},{date:'',time:'10:00'},end),null);
 });
+
+test('dateRange shortens a range in one month and names the year only across years',async()=>{
+ const {dateRange}=await import('../calendar-model.js');
+ const plain=s=>s.replace(/\s+/g,' ');
+ assert.equal(plain(dateRange(new Date(2026,8,14),new Date(2026,8,20),'en-US')),'Sep 14 – 20');
+ assert.equal(plain(dateRange(new Date(2026,8,28),new Date(2026,9,4),'en-US')),'Sep 28 – Oct 4');
+ assert.equal(plain(dateRange(new Date(2026,11,28),new Date(2027,0,3),'en-US')),'Dec 28, 2026 – Jan 3, 2027');
+});
