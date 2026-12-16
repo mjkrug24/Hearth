@@ -59,3 +59,13 @@ test('friendly day names read naturally and keep the year only when it differs',
  assert.equal(friendlyDay('2026-11-02','2026-11-01'),'Tomorrow');
  assert.equal(friendlyDay('','2026-09-15'),'');
 });
+
+test('shopping list text groups items to buy by aisle with amounts and notes',async()=>{
+ const {shoppingListText}=await import('../household-model.js');
+ const text=shoppingListText([
+  {name:'Milk',amount:2,unit:'cup'},{name:'Bananas',amount:6},{name:'Coffee',quantity:'whole bean',aisle:'Pantry & other'},
+  {name:'Eggs',done:true},{name:'Spinach',amount:0,unit:'cup'}
+ ]);
+ assert.equal(text,'Dairy & eggs\n- Milk (2 cup)\n\nPantry & other\n- Coffee (whole bean)\n\nProduce\n- Bananas (6 each)\n- Spinach');
+ assert.equal(shoppingListText([{name:'Eggs',done:true}]),'');
+});

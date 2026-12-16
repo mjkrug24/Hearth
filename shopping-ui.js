@@ -1,6 +1,6 @@
 import {dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {ingredientUnits} from './nutrition.js';
-import {aisleFor,foodKey,groceryMatches,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
+import {shoppingListText,aisleFor,foodKey,groceryMatches,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,useSoon} from './household-model.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
@@ -102,7 +102,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  editUnit.addEventListener('change',itemEditor.updateUnit);
  editDialog.addEventListener('close',()=>{if(!editDialog.open)itemEditor.cancel();});
  const groceryList=$('#groceryList');
- groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
+ groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}${button('Copy list','id="copyGroceries"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
  groceryList.innerHTML='<div id="activeGroceries"></div><details class="purchased hidden"><summary>Purchased</summary><div id="purchasedGroceries"></div></details><div id="groceryEmpty" class="empty empty-illustrated hidden"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>No groceries on the list.</p></div>';
  const purchased=groceryList.querySelector('.purchased'),purchasedSummary=purchased.querySelector('summary');
  let renderedScope;
@@ -119,6 +119,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    const sources=[...(mealSources.get(ingredientKey(item))||[])];
    return sources.length?'For '+sources.join(', '):'Added for meal plans';
   };
+  $('#copyGroceries').classList.toggle('hidden',!active.length);
   const progress=$('#shoppingProgress'),status=groceries.length?`${active.length} ${active.length===1?'item':'items'} to pick up`:'';
   if(progress.textContent!==status)progress.textContent=status;
   $('#transferPurchased').disabled=!done.length;$('#transferPurchased').classList.toggle('hidden',!done.length);$('#transferPurchased').textContent='Put away purchased items ('+done.length+')';
@@ -276,6 +277,11 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  };
  $('#transferPurchased').onclick=()=>transfer(homeItems('groceries').filter(i=>i.done));
  document.body.insertAdjacentHTML('beforeend',`<dialog id="walmartDialog" aria-labelledby="walmartTitle"><div class="dialog-heading"><h2 id="walmartTitle">Shop at Walmart</h2><button type="button" class="icon" data-close aria-label="Close Walmart shopping">×</button></div><label for="walmartList">Your shopping list</label><textarea id="walmartList" rows="8" readonly></textarea><div class="dialog-actions"><button type="button" class="primary" id="copyWalmartList">Copy list</button><a class="button" href="https://www.walmart.com/" target="_blank" rel="noopener noreferrer">Open Walmart ↗</a></div><p id="walmartCopyStatus" role="status" aria-live="polite"></p><h3>Find items</h3><div id="walmartItems"></div></dialog>`);
+ $('#copyGroceries').onclick=async()=>{
+  const text=shoppingListText(homeItems('groceries'));if(!text)return;
+  try{await navigator.clipboard.writeText(text);toast('Shopping list copied.');}
+  catch{toast('Could not copy the list. Your browser blocked clipboard access.');}
+ };
  $('#shopWalmart').onclick=()=>{
   const items=homeItems('groceries').filter(i=>!i.done);if(!items.length)return toast('Your grocery list is clear!');
   const clean=value=>String(value??'').replace(/\s+/g,' ').trim();

@@ -225,3 +225,13 @@ export async function advanceChore(item,skipped=false,actor){
 }
 export function useSoon(pantry,today=dateKey(new Date())){const end=dateKey(addDays(parseDay(today),7));return pantry.filter(i=>i.expires&&i.expires<=end&&i.amount>0).sort((a,b)=>a.expires.localeCompare(b.expires));}
 export function aisleFor(name){const n=normalizedFood(name);return /milk|cheese|yogurt|butter|egg/.test(n)?'Dairy & eggs':/chicken|beef|salmon|fish/.test(n)?'Meat & seafood':/tomato|potato|broccoli|spinach|carrot|onion|fruit|banana|lemon|cucumber|avocado|pepper|garlic/.test(n)?'Produce':/frozen/.test(n)?'Frozen':'Pantry & other';}
+
+// Plain text of the groceries still to buy, grouped by aisle, for pasting into a message or another app.
+export function shoppingListText(groceries=[]){
+ const active=groceries.filter(item=>item?.name&&!item.done),aisles=new Map();
+ for(const item of active){const aisle=item.aisle||aisleFor(item.name);if(!aisles.has(aisle))aisles.set(aisle,[]);aisles.get(aisle).push(item);}
+ return [...aisles].sort(([a],[b])=>a.localeCompare(b)).map(([aisle,items])=>aisle+'\n'+items.map(item=>{
+  const amount=Number(item.amount)>0?`${item.amount} ${item.unit||'each'}`:'',details=[amount,item.quantity].filter(Boolean).join(', ');
+  return '- '+item.name+(details?` (${details})`:'');
+ }).join('\n')).join('\n\n');
+}

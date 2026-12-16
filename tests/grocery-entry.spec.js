@@ -153,3 +153,12 @@ test('Pantry rows keep Edit and Delete in a menu, like groceries',async({page})=
  await expect(row.getByRole('button',{name:'Edit Olive oil'})).toBeVisible();
  await expect(row.getByRole('button',{name:'Delete Olive oil'})).toBeVisible();
 });
+
+test('Copy list puts the groceries still to buy on the clipboard, grouped by aisle',async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await setup(page,[{id:'a',kind:'groceries',name:'Milk',amount:2,unit:'cup'},{id:'b',kind:'groceries',name:'Bananas',amount:6,unit:'each'},{id:'c',kind:'groceries',name:'Eggs',done:true}]);
+ await openList(page,'shopping');
+ await page.getByRole('button',{name:'Copy list'}).click();
+ await expect(page.locator('#toast')).toHaveText('Shopping list copied.');
+ expect((await page.evaluate(()=>navigator.clipboard.readText())).replace(/\r\n/g,'\n')).toBe('Dairy & eggs\n- Milk (2 cup)\n\nProduce\n- Bananas (6 each)');
+});
