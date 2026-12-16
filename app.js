@@ -3,7 +3,7 @@ import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
 import {installHousehold} from './household-ui.js';
 import {kinds,applyChanges,foodKey} from './household-model.js';
-import {buildBackup,backupFileName,downloadJSON} from './backup.js';
+import {buildBackup,backupFileName,downloadJSON,readBackup,restorePlan,restoreSummary} from './backup.js';
 import {createMonthView} from './calendar-month.js';
 import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey} from './calendar-model.js';
 import {recipes} from './recipes.js';
@@ -241,6 +241,32 @@ $('#downloadBackup').onclick=()=>{
   calendar:{localEvents:read('hearth-events',[]).filter(event=>!event.googleEventId),hiddenCalendars:state.hidden||[],calendarColors:read(calColorKey,{})}
  }));
  toast('Backup downloaded.');
+};
+const personalKeys={favorites:'favorites',hiddenRecipes:'hidden-recipes',macroTargets:'macro-targets',macroLogs:'macro-logs',workouts:'workouts',rememberedProducts:'remembered-products',stapleRules:'staple-rules'};
+$('#restoreBackup').onclick=()=>$('#restoreBackupFile').click();
+$('#restoreBackupFile').onchange=async event=>{
+ const file=event.target.files?.[0];event.target.value='';if(!file)return;
+ const button=$('#restoreBackup');button.disabled=true;
+ try{
+  if(file.size>25e6)throw Error('This backup file is too large.');
+  const backup=readBackup(await file.text());
+  const current={household:Object.fromEntries(kinds.map(kind=>[kind,homeItems(kind)])),calendar:{localEvents:state.localEvents},
+   personal:Object.fromEntries(Object.entries(personalKeys).map(([name,key])=>[name,read('hearth-'+key+'-'+state.homeAccount,name==='macroTargets'?null:name==='workouts'?{}:[])]))};
+  const plan=restorePlan(backup,current,kinds,{sharedIds:state.shared});
+  if(plan.empty){toast('Everything in this backup is already in Hearth.');return;}
+  const saved=new Date(backup.exportedAt),from=Number.isFinite(+saved)?' from '+saved.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
+  const skipped=plan.skipped?` ${plan.skipped} older item${plan.skipped===1?'':'s'} can't be added to a shared household and will be skipped.`:'';
+  if(!confirm(`Restore ${restoreSummary(plan)} from this backup${from}? Nothing you have now is changed or removed.${skipped}`))return;
+  for(const [name,value] of Object.entries(plan.personal))if(write('hearth-'+personalKeys[name]+'-'+state.homeAccount,value)===false)throw Error('Could not restore the backup. Device storage is full or unavailable.');
+  if(Object.keys(plan.personal).length)syncSettingsToPocketBase(plan.personal);
+  for(let index=0;index<plan.household.length;index+=200)await householdUI.restoreItems(plan.household.slice(index,index+200));
+  const events=plan.events.map(item=>normalizeEvent({...item,calendar:'local',googleCalendarId:null}));
+  if(householdStore)for(let index=0;index<events.length;index+=200)await saveHouseholdChange('events','Restore events from backup',events.slice(index,index+200).map(item=>({item})));
+  else if(events.length){state.events.push(...events);saveLocal();}
+  householdUI.refreshWorkouts?.();renderHome();render();
+  toast('Backup restored.');
+ }catch(error){toast(error.message||'Could not restore the backup.');}
+ finally{button.disabled=false;}
 };
 function saveLocal(){state.localEvents=state.events.filter(e=>!e.googleEventId);write('hearth-events',state.localEvents);}
 function hostedAccountId(){

@@ -340,3 +340,6 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 .week-chart-table table{width:100%;margin-top:8px;border-collapse:collapse}
 .week-chart-table :is(th,td){padding:4px 6px;text-align:right;border-bottom:1px solid var(--line)}
 .week-chart-table :is(th:first-child){text-align:left}
+
+/* Settings: backup buttons side by side. */
+.backup-actions{display:flex;flex-wrap:wrap;gap:8px}
