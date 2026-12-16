@@ -542,7 +542,17 @@ async function homeChange(kind,item,remove=false){
  state.home=next;
  renderHome();
 }
-for(const [button,kind] of [['#clearTasks','tasks'],['#clearGroceries','groceries']])$(button).onclick=async()=>{const completed=state.home[kind].filter(x=>x.done);if(!completed.length)return toast('No completed items to clear.');if(!confirm('Remove '+completed.length+' completed items?'))return;$(button).disabled=true;try{for(const item of completed)await homeChange(kind,item,true);}catch{}finally{$(button).disabled=false;}};
+// Clear checked/completed: shown only when something is ticked (household-ui render; it keeps its space so
+// ticking the first item doesn't move the list). Groceries say they skip
+// the pantry, since Put away purchased items is the other way to finish a shop.
+for(const [button,kind] of [['#clearTasks','tasks'],['#clearGroceries','groceries']])$(button).onclick=async()=>{
+ const completed=homeItems(kind).filter(x=>x.done),count=completed.length;if(!count)return toast('No completed items to clear.');
+ const question=kind==='groceries'?`Remove ${count} checked ${count===1?'item':'items'} from the list without adding ${count===1?'it':'them'} to the pantry?`:`Remove ${count} completed ${count===1?'task':'tasks'}?`;
+ if(!confirm(question))return;
+ const heading=$(button).closest('.card').querySelector('h2'),hadFocus=document.activeElement===$(button);
+ $(button).disabled=true;try{for(const item of completed)await homeChange(kind,item,true);}catch{}finally{$(button).disabled=false;}
+ if(hadFocus&&$(button).style.visibility==='hidden'){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+};
 
 $('#shareForm').onsubmit=async e=>{e.preventDefault();const button=$('#shareAddBtn'),email=$('#shareEmail').value.trim();if(!email)return;button.disabled=true;$('#shareError').textContent='';try{await post('/api/google/share',{calendar:shareCalendar.id,email,role:$('#shareRole').value});$('#shareEmail').value='';toast('Shared with '+email);await loadSharing();}catch(error){$('#shareError').textContent=error.message;}finally{button.disabled=false;}};
 document.addEventListener('click',async e=>{

@@ -340,3 +340,21 @@ test('Home’s plan names a meal’s slot once; Meals → Today keeps it with th
  await go(page,'Meals');
  await expect(page.locator('#todayMealList .meal-stage').first()).toHaveText('Dinner · Planned');
 });
+
+test('Clear completed tasks shows only when a task is done, and counts them in words',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await local(page,{tasks:[{id:'a',kind:'tasks',name:'Pay rent',due:day,done:false},{id:'b',kind:'tasks',name:'Water the plants',due:day,done:false}]});
+ await go(page,'Calendar');
+ await page.locator('#tasksToggle').click();
+ const clear=page.locator('#clearTasks');
+ await expect(clear).toBeHidden();
+ await page.getByRole('checkbox',{name:'Complete Pay rent'}).click();
+ await page.getByRole('checkbox',{name:'Complete Water the plants'}).click();
+ await expect(clear).toBeVisible();
+ let question='';
+ page.once('dialog',dialog=>{question=dialog.message();dialog.accept();});
+ await clear.click();
+ await expect(clear).toBeHidden();
+ expect(question).toBe('Remove 2 completed tasks?');
+ await expect(page.locator('#taskList')).not.toContainText('Pay rent');
+});

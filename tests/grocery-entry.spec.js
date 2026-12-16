@@ -232,3 +232,19 @@ test('A checked grocery stays in place for a moment, can be unticked there, then
  await expect(page.locator('#groceryList .purchased > summary')).toHaveText('Purchased (1)');
  await expect(page.locator('#groceryForm [name=name]')).not.toBeFocused();
 });
+
+test('Clear checked appears once something is ticked and says the items skip the pantry',async({page})=>{
+ await setup(page,[{id:'a',kind:'groceries',name:'Milk',amount:1,unit:'gallon'},{id:'b',kind:'groceries',name:'Bananas',amount:6,unit:'each'}]);
+ await openList(page,'shopping');
+ const clear=page.locator('#clearGroceries');
+ await expect(clear).toBeHidden();
+ await page.getByRole('checkbox',{name:'Complete Milk'}).click();
+ await expect(clear).toBeVisible();
+ let question='';
+ page.once('dialog',dialog=>{question=dialog.message();dialog.accept();});
+ await clear.click();
+ await expect(page.locator('#activeGroceries')).not.toContainText('Milk');
+ expect(question).toBe('Remove 1 checked item from the list without adding it to the pantry?');
+ await expect(clear).toBeHidden();
+ await expect(page.locator('#activeGroceries')).toContainText('Bananas');
+});
