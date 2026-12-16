@@ -1,6 +1,7 @@
 import {prepareTimerAlert,timerAlert} from './timer-alert.js';
 import {escapeHTML as esc,parseDay} from './calendar-model.js';
 import {installScreenWake} from './screen-wake.js';
+import {ingredientLine} from './household-model.js';
 export function installCookingMode(){
  const $=s=>document.querySelector(s);let deadline=0,timer=null,finish=null;
  installScreenWake({dialog:$('#cookingDialog'),checkbox:$('#cookingWake'),status:$('#wakeStatus')});
@@ -19,5 +20,5 @@ export function installCookingMode(){
   section.innerHTML='<h3>Portioning</h3><p>'+(plan.keep>0?esc(`Keep ${servingText(plan.keep)} for ${dayName(plan.cookDay,{weekday:'long'})} ${plan.cookSlot}, then pack `):'Pack ')+esc(`${count} ${count===1?'container':'containers'}.${frozen?` Freeze ${frozen===count?(count===1?'it':'them all'):frozen===1?'the last one':`the last ${frozen}`}.`:''}`)+'</p>'+
    '<ul>'+plan.portions.map(row=>`<li><span><strong>${esc(dayName(row.due))}</strong> ${esc(row.slot)} · ${esc(servingText(row.servings))}</span><span class="cooking-portion-store${row.freeze?' freezer':''}">${row.freeze?'Freezer':'Fridge'}</span></li>`).join('')+'</ul>';
  }
- return {open(recipe,servings,onFinish,portions=null){finish=onFinish;renderPortions(portions);$('#cookingTitle').textContent=recipe.name;$('#cookingScale').textContent=servings+' servings. Ingredient amounts are scaled; method describes the original '+recipe.servings+' servings.';$('#cookingIngredients').innerHTML=recipe.portions.map(p=>`<label class="cooking-check"><input type="checkbox"><span>${Math.round(p.amount*servings/recipe.servings*100)/100} ${esc(p.unit)} ${esc(p.name)}</span></label>`).join('');$('#cookingSteps').innerHTML=recipe.steps.map((step,i)=>`<label class="cooking-check"><input type="checkbox"><span><strong>Step ${i+1}</strong>${esc(step)}</span></label>`).join('');$('#cookingSteps').onchange();$('#finishCooking').textContent=onFinish?'Review pantry usage':'Finish cooking';$('#wakeStatus').textContent='';$('#cookingDialog').showModal();}};
+ return {open(recipe,servings,onFinish,portions=null){finish=onFinish;renderPortions(portions);$('#cookingTitle').textContent=recipe.name;$('#cookingScale').textContent=servings+' servings. Ingredient amounts are scaled; method describes the original '+recipe.servings+' servings.';$('#cookingIngredients').innerHTML=recipe.portions.map(p=>`<label class="cooking-check"><input type="checkbox"><span>${esc(ingredientLine(p.amount*servings/recipe.servings,p.unit,p.name))}</span></label>`).join('');$('#cookingSteps').innerHTML=recipe.steps.map((step,i)=>`<label class="cooking-check"><input type="checkbox"><span><strong>Step ${i+1}</strong>${esc(step)}</span></label>`).join('');$('#cookingSteps').onchange();$('#finishCooking').textContent=onFinish?'Review pantry usage':'Finish cooking';$('#wakeStatus').textContent='';$('#cookingDialog').showModal();}};
 }

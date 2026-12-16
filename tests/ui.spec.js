@@ -74,12 +74,12 @@ test('Add, view, scale, add ingredients, and delete custom recipe',async({page})
  await expect(recipeBtn.locator('.custom-badge')).toContainText('Custom');
  await recipeBtn.click();
  await expect(page.locator('#recipeDialog')).toBeVisible();
- await expect(page.locator('#recipeDetails')).toContainText('fillet salmon');
+ await expect(page.locator('#recipeDetails')).toContainText('salmon fillet');
  await expect(page.locator('#recipeDetails')).toContainText('Melt butter with minced garlic');
  await page.locator('#recipeOptions summary').click();await expect(page.locator('#deleteRecipeBtn')).toBeVisible();
  await expect(page.locator('#editRecipeBtn')).toBeVisible();
  await page.fill('#recipeServings','4');
- await expect(page.locator('#recipeDetails')).toContainText('4 fillet salmon');
+ await expect(page.locator('#recipeDetails')).toContainText('4 salmon fillets');
  await recipeOption(page,'addIngredients');await page.click('#confirmPreview');
  await expect(page.locator('#recipeDialog')).not.toBeVisible();
  await expect(page.locator('#groceryList')).toContainText('Salmon');

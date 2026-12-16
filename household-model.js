@@ -10,6 +10,28 @@ export const ingredientKey=i=>normalizedFood(i.name)+'|'+ingredientMeasure(i.uni
 export const ingredientBaseAmount=i=>Number(i.amount)*ingredientMeasure(i.unit).factor;
 export const pantryAvailableOn=(item,date)=>!isDateKey(item.expires)||item.expires>=date;
 export const quantity=n=>Math.round(Number(n)*100)/100;
+// Recipe ingredient lines in plain English: "2 potatoes", "2 cups broccoli", "2 salmon fillets",
+// "1 tbsp olive oil". Abbreviated and metric units never change; counted units take a plural above one.
+const pluralUnits={slice:'slices',loaf:'loaves',serving:'servings',pack:'packs',bag:'bags',box:'boxes',bottle:'bottles',carton:'cartons',can:'cans',cup:'cups',clove:'cloves',fillet:'fillets',pinch:'pinches'};
+const unitAfterName=new Set(['clove','fillet']);
+function pluralWord(word){
+ const lower=word.toLowerCase();
+ if(/s$/.test(lower))return word;
+ if(/(potato|tomato|mango)$/.test(lower))return word+'es';
+ if(/(ch|sh|x|z)$/.test(lower))return word+'es';
+ if(/[^aeiou]y$/.test(lower))return word.slice(0,-1)+'ies';
+ if(/(leaf|loaf|half)$/.test(lower))return word.slice(0,-1)+'ves';
+ return word+'s';
+}
+// Pluralizes the last word before any comma or bracket: "onion, diced" → "onions, diced".
+function pluralName(name){const match=String(name).match(/^(.*?)([A-Za-z]+)(\s*[,(].*)?$/);return match?match[1]+pluralWord(match[2])+(match[3]||''):name;}
+export function ingredientLine(amount,unit,name){
+ const count=quantity(amount),many=count>1,base=String(unit||'each').trim().toLowerCase(),label=String(name||'').trim();
+ if(base==='each'||!base)return count+' '+(many?pluralName(label):label);
+ const unitText=many&&pluralUnits[base]?pluralUnits[base]:base;
+ if(unitAfterName.has(base))return new RegExp('\\b'+base,'i').test(label)?count+' '+(many?pluralName(label):label):count+' '+label+' '+unitText;
+ return count+' '+unitText+' '+label;
+}
 const groceryUnits=new Map(ingredientUnits.flatMap(unit=>[[unit,unit],[unit==='box'?'boxes':unit+'s',unit]]));
 export function groceryUnit(unit){
  const value=String(unit||'each').trim();

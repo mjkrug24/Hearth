@@ -15,7 +15,7 @@ import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchI
 import {settingsEqual} from './settings-merge.js';
 import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {stableUUID} from './planning.js';
-import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity,wholeToBuy,listName} from './household-model.js';
+import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity,wholeToBuy,listName,ingredientLine} from './household-model.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const paths={check:'m5 12.5 4.5 4.5L19 7',home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
@@ -438,7 +438,7 @@ export function installHousehold(ctx){
  }
  // Servings to cook: the planned meal plus any meal-prep portions.
  const recipeCount=recipe=>{const prepped=prepState();return Math.max(1,Math.min(20,(Number($('#recipeServings').value)||recipe.servings)+prepped.servings*prepped.days.length));};
- const ingredientItems=(recipe,count)=>recipe.portions.map(portion=>'<li>'+quantity(portion.amount*count/recipe.servings)+' '+esc(portion.unit+' '+portion.name)+'</li>').join('');
+ const ingredientItems=(recipe,count)=>recipe.portions.map(portion=>'<li>'+esc(ingredientLine(portion.amount*count/recipe.servings,portion.unit,portion.name))+'</li>').join('');
  function renderRecipe(){
   if(!selectedRecipe)return;renderPrep();const recipe=selectedRecipe,count=recipeCount(recipe),values=safeRecipeMacros(recipe),expanded=$('#recipeMethod')?.open;
   const macros=values?'<p class="recipe-macro-summary">'+esc(nutritionSummary(values,recipe))+'</p>':'<p class="muted">'+esc(nutritionDescription(recipe))+'. Enter values when you log a portion.</p>';

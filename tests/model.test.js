@@ -69,3 +69,26 @@ test('shopping list text groups items to buy by aisle with amounts and notes',as
  assert.equal(text,'Dairy & eggs\n- Milk (2 cup)\n\nPantry & other\n- Coffee (whole bean)\n\nProduce\n- Bananas (6 each)\n- Spinach');
  assert.equal(shoppingListText([{name:'Eggs',done:true}]),'');
 });
+
+test('ingredientLine reads recipe amounts in plain English',async()=>{
+ const {ingredientLine}=await import('../household-model.js');
+ assert.equal(ingredientLine(2,'each','potato'),'2 potatoes');
+ assert.equal(ingredientLine(1,'each','egg'),'1 egg');
+ assert.equal(ingredientLine(3,'each','egg'),'3 eggs');
+ assert.equal(ingredientLine(2,'each','bell pepper'),'2 bell peppers');
+ assert.equal(ingredientLine(2,'each','berry'),'2 berries');
+ assert.equal(ingredientLine(2,'each','onion, diced'),'2 onions, diced');
+ assert.equal(ingredientLine(2,'each','oats'),'2 oats');
+ assert.equal(ingredientLine(2,'cup','broccoli'),'2 cups broccoli');
+ assert.equal(ingredientLine(0.5,'cup','rice'),'0.5 cup rice');
+ assert.equal(ingredientLine(1.5,'cup','rice'),'1.5 cups rice');
+ assert.equal(ingredientLine(2,'fillet','salmon'),'2 salmon fillets');
+ assert.equal(ingredientLine(1,'fillet','salmon'),'1 salmon fillet');
+ assert.equal(ingredientLine(3,'clove','garlic'),'3 garlic cloves');
+ assert.equal(ingredientLine(2,'clove','garlic clove'),'2 garlic cloves');
+ assert.equal(ingredientLine(2,'pinch','salt'),'2 pinches salt');
+ assert.equal(ingredientLine(2,'loaf','bread'),'2 loaves bread');
+ assert.equal(ingredientLine(2,'tbsp','olive oil'),'2 tbsp olive oil');
+ assert.equal(ingredientLine(400,'g','pasta'),'400 g pasta');
+ assert.equal(ingredientLine(1/3,'cup','milk'),'0.33 cup milk');
+});
