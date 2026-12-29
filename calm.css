@@ -573,3 +573,22 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 .walmart-import-note{margin:12px 0 0;font-size:14px}
 .pantry-transfer-name{width:100%;min-height:40px;padding:6px 10px;font-weight:650}
 @media(max-width:600px){.preview-row>span:first-child:has(>.pantry-transfer-name){flex:1 1 100%}.preview-row:has(.pantry-transfer-name)>.quantity-input{margin-left:0}}
+
+/* Small phones (up to 380px): the header keeps to one row, so the wordmark gives way to the logo,
+   and page headers stack their buttons under the title instead of squeezing it. */
+@media(max-width:380px){
+ .topbar{gap:4px;padding-inline:10px}
+ .topbar .brand{font-size:0;gap:0}
+ #quickAddBtn,.topbar .quick-add{padding:8px 12px}
+ body:has(#menuBtn:not(.menu-placeholder):not(.hidden)) .topbar .brand{display:none}
+ .workout-heading{flex-wrap:wrap;gap:8px}
+ .workout-heading>.button{flex:1 1 100%}
+ .workout-toolbar{flex-wrap:wrap;gap:8px}
+ .workout-toolbar>.section-tabs{flex:1 1 100%}
+ .workout-toolbar>.section-tabs>button{flex:1 1 0;min-width:0;padding-inline:6px}
+ .workout-toolbar>.button{flex:1 1 100%}
+ .pantry-filters{grid-template-columns:minmax(0,1fr)}
+}
+/* Below the wide layout the calendar view picker sizes to its words instead of filling the row. */
+@media(max-width:900px){#calendarWorkspace .toolbar #viewSelect{width:auto;min-width:120px;justify-self:end}}
+@media(max-width:380px){#calendarWorkspace #periodTitle{font-size:19px}}
