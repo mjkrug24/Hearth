@@ -319,11 +319,6 @@
  #sidebar .calendar-row{margin-inline:-8px}
  #sidebar .calendar-row .color-swatch{order:2}
  #sidebar .calendar-row label span{font-size:14px}
- #sidebar .quiet-link{font-size:13px;margin:18px 0}
- #sidebar .sync-card{background:var(--card);border:0;border-radius:var(--radius);box-shadow:var(--card-shadow);padding:18px 20px;font-size:13px}
- #sidebar .sync-card strong{font-size:15px;font-weight:650}
- #sidebar .sync-card p{margin:6px 0 14px}
- #sidebar .sync-card .text-button{width:auto;padding:8px 0 0;min-height:0}
 
  /* Calendar card: one floating surface that fills the rest of the window. */
  #calendarWorkspace{margin:8px var(--page-gutter) var(--page-gutter) 0;border:0;border-radius:var(--radius);background:var(--card);box-shadow:var(--card-shadow)}

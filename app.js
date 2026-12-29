@@ -26,16 +26,16 @@ const localCalendar={id:'local',name:'On this device',backgroundColor:'#6b7340',
 // Curated calendar palette: warm and distinct. Events show a tint of the colour with it at full strength on the edge.
 // Choices are saved by position, so add new colours at the end.
 const calendarPalette=[
- {bg:'#6b7340',fg:'#ffffff'}, // olive (local / primary)
- {bg:'#c44536',fg:'#ffffff'}, // warm red
- {bg:'#7b68a5',fg:'#ffffff'}, // soft purple
- {bg:'#3a7d44',fg:'#ffffff'}, // forest green
- {bg:'#d4853a',fg:'#ffffff'}, // amber / burnt orange
- {bg:'#3872a8',fg:'#ffffff'}, // ocean blue
- {bg:'#b5566e',fg:'#ffffff'}, // rose
- {bg:'#5a8a6f',fg:'#ffffff'}, // sage
- {bg:'#8c6e3f',fg:'#ffffff'}, // warm brown
- {bg:'#4a7c91',fg:'#ffffff'}, // steel teal
+ {name:'Olive',bg:'#6b7340',fg:'#ffffff'}, // olive (local / primary)
+ {name:'Warm red',bg:'#c44536',fg:'#ffffff'}, // warm red
+ {name:'Soft purple',bg:'#7b68a5',fg:'#ffffff'}, // soft purple
+ {name:'Forest green',bg:'#3a7d44',fg:'#ffffff'}, // forest green
+ {name:'Amber',bg:'#d4853a',fg:'#ffffff'}, // amber / burnt orange
+ {name:'Ocean blue',bg:'#3872a8',fg:'#ffffff'}, // ocean blue
+ {name:'Rose',bg:'#b5566e',fg:'#ffffff'}, // rose
+ {name:'Sage',bg:'#5a8a6f',fg:'#ffffff'}, // sage
+ {name:'Warm brown',bg:'#8c6e3f',fg:'#ffffff'}, // warm brown
+ {name:'Steel teal',bg:'#4a7c91',fg:'#ffffff'}, // steel teal
 ];
 const calColorKey='hearth-calendar-colors';
 function colorizeCalendars(calendars){const saved=read(calColorKey,{});return calendars.map((c,i)=>{const pi=saved[c.id]??((i+1)%calendarPalette.length);const color=calendarPalette[pi]||calendarPalette[0];return {...c,backgroundColor:color.bg,foregroundColor:color.fg};});}
@@ -292,6 +292,7 @@ function resetCalendar(){
 }
 function updateCalendarActions(){
  const button=$('#connectBtn'),accountAction=$('#signInBtn');
+ $('.sync-card').classList.toggle('connected',state.connected);
  if(hosted){
   const signedIn=pb.isAuthenticated();
   const label=signedIn?'Allow Calendar access':'Sign in with Google';
@@ -321,7 +322,7 @@ async function sync(){
     if(hosted){
      const key=calendarCacheKey();if(key)localStorage.removeItem(key);
      resetCalendar();updateCalendarActions();render();renderDashboard();
-    }else{state.connected=false;$('#connectBtn').textContent='Reconnect';}
+    }else{state.connected=false;$('.sync-card').classList.remove('connected');$('#connectBtn').textContent='Reconnect';}
    }
   }
   finally{if(sequence===syncSequence){state.loading=false;$('#connectBtn').disabled=false;}}
@@ -572,7 +573,7 @@ document.addEventListener('click',async e=>{
  if(b?.dataset.event){if(state.suppressClick){state.suppressClick=false;return;}openEvent(displayEvents().find(x=>x.id===b.dataset.event));return;}
  if(b?.dataset.day){state.date=parseDay(b.dataset.day);state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);render();sync();return;}
  if(b?.dataset.share){shareCalendar=state.calendars.find(c=>c.id===b.dataset.share);$('#shareName').textContent=shareCalendar.name;$('#shareEmail').value=state.partner||settings.spouse||'';$('#shareRole').value='reader';$('#shareError').textContent='';$('#shareDialog').showModal();loadSharing();return;}
- if(b?.dataset.colorFor){const calId=b.dataset.colorFor;const existing=$('.color-palette-popover');const wasSame=existing&&existing.dataset.calId===calId;existing?.remove();if(wasSame)return;const pop=document.createElement('div');pop.className='color-palette-popover';pop.dataset.calId=calId;pop.innerHTML=calendarPalette.map((p,i)=>`<button type="button" class="palette-dot${safeColor((state.calendars.find(c=>c.id===calId)||localCalendar).backgroundColor)===p.bg?' selected':''}" data-pick-color="${i}" data-pick-cal="${esc(calId)}" style="background:${p.bg}" aria-label="Color ${i+1}" title="Select color"></button>`).join('');b.closest('.calendar-row').appendChild(pop);return;}
+ if(b?.dataset.colorFor){const calId=b.dataset.colorFor;const existing=$('.color-palette-popover');const wasSame=existing&&existing.dataset.calId===calId;existing?.remove();if(wasSame)return;const pop=document.createElement('div');pop.className='color-palette-popover';pop.dataset.calId=calId;pop.innerHTML=calendarPalette.map((p,i)=>`<button type="button" class="palette-dot${safeColor((state.calendars.find(c=>c.id===calId)||localCalendar).backgroundColor)===p.bg?' selected':''}" data-pick-color="${i}" data-pick-cal="${esc(calId)}" style="background:${p.bg};color:${p.fg}" aria-label="${p.name}" title="${p.name}"></button>`).join('');pop.setAttribute('role','group');pop.setAttribute('aria-label','Calendar color');b.closest('.calendar-row').appendChild(pop);pop.scrollIntoView({block:'nearest'});return;}
  if(b?.dataset.pickColor!=null){const calId=b.dataset.pickCal,pi=Number(b.dataset.pickColor);const saved=read(calColorKey,{});saved[calId]=pi;write(calColorKey,saved);syncSettingsToPocketBase({calendarColors:saved});$('.color-palette-popover')?.remove();if(calId==='local'){applyLocalColor();const localInState=state.calendars.find(c=>c.id==='local');if(localInState){localInState.backgroundColor=localCalendar.backgroundColor;localInState.foregroundColor=localCalendar.foregroundColor;}}else{state.calendars=colorizeCalendars(state.calendars.map(c=>({...c})));}renderCalendars();render();renderDashboard();return;}
  if(b?.dataset.recipe){openRecipe(b.dataset.recipe);return;}
  if(b?.dataset.deleteItem||b?.dataset.editItem){const kind=b.dataset.kind,item=homeItems(kind).find(x=>x.id===(b.dataset.deleteItem||b.dataset.editItem));if(!item)return;if(b.dataset.deleteItem){try{await homeChange(kind,item,true);}catch{}}else{editingItem={...item,kind};$('#itemName').value=item.name;$('#itemDue').value=item.due||'';$('#itemQuantity').value=item.quantity||'';$('#taskFields').classList.toggle('hidden',kind!=='tasks');$('#inventoryFields').classList.toggle('hidden',!['pantry','groceries'].includes(kind));$('#itemAssignee').innerHTML='<option value="">Anyone</option>'+[...new Set((state.shared?state.members:['device']))].map(email=>`<option value="${esc(email)}">${esc(person(email))}</option>`).join('');$('#itemAssignee').value=item.assignedTo||'';$('#itemPriority').value=item.priority||'normal';$('#itemRepeat').value=item.repeat||'none';$('#itemAmount').value=item.amount||'';$('#itemUnit').value=item.unit||'each';householdUI.prepareItem(item);$('#itemError').textContent='';$('#itemDialog').showModal();}return;}

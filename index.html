@@ -12,8 +12,8 @@
   <aside id="sidebar">
     <button class="create" id="createBtn"><span>＋</span> Create event</button>
     <section class="mini"><div class="mini-head"><strong id="miniTitle"></strong><button class="icon" id="miniPrev" aria-label="Previous mini-calendar month">‹</button><button class="icon" id="miniNext" aria-label="Next mini-calendar month">›</button></div><div id="miniGrid"></div></section>
-    <div id="calendarLists"></div><a class="quiet-link" href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noopener">Manage calendars in Google ↗</a>
-    <section class="sync-card"><strong>Google Calendar</strong><p id="syncStatus" role="status">Checking connection…</p><button id="connectBtn" class="button">Connect</button><button class="text-button" id="syncDetailsButton">Sync details</button></section>
+    <div id="calendarLists"></div>
+    <section class="sync-card" aria-label="Google Calendar"><strong>Google Calendar</strong><p id="syncStatus" role="status">Checking connection…</p><button id="connectBtn" class="button">Connect</button><button class="text-button" id="syncDetailsButton">Sync details</button><a class="quiet-link" href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noopener">Manage calendars in Google ↗</a></section>
   </aside>
   <section id="calendarWorkspace">
     <div class="toolbar"><button class="button" id="todayBtn">Today</button><button class="icon" id="prevBtn" aria-label="Previous period">‹</button><button class="icon" id="nextBtn" aria-label="Next period">›</button><h1 id="periodTitle"></h1><label class="search"><span class="sr-only">Search events</span><input id="searchInput" type="search" placeholder="Search events"></label><select id="viewSelect" aria-label="Calendar view"><option value="month">Month</option><option value="week">Week</option><option value="day">Day</option><option value="schedule">Schedule</option></select></div>

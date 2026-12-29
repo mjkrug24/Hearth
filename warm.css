@@ -90,19 +90,39 @@ dialog{padding:28px;max-height:calc(100dvh - 32px)}dialog .dialog-heading h2{fon
 }
 
 /* Calendar Row, Color Popover, & Household Share Dialog */
-.calendar-row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;transition:background .15s}
+.calendar-row{display:flex;align-items:center;gap:8px;margin:0;padding:0 8px;border-radius:10px;transition:background .15s}
+/* Touch keeps 44px rows; a mouse can hit closer ones. */
+@media(hover:hover) and (pointer:fine){.calendar-row :is(label,.icon){min-height:34px}.calendar-row .icon{height:34px}}
 .calendar-row:hover{background:var(--soft)}
 .calendar-row label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
 .calendar-row label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500}
-.calendar-row .color-swatch{width:16px;height:16px;border-radius:50%;border:2px solid var(--bg);padding:0;cursor:pointer;flex-shrink:0;box-shadow:0 0 0 1px var(--line),0 1px 3px #00000018;}
+.calendar-row .color-swatch{width:20px;height:20px;min-height:20px;border-radius:50%;border:2px solid var(--bg);padding:0;cursor:pointer;flex-shrink:0;box-shadow:0 0 0 1px var(--line),0 1px 3px #00000018;}
 .calendar-row .color-swatch:hover{transform:scale(1.25);box-shadow:0 0 0 2px var(--accent),0 2px 6px #00000025}
 
 
-.color-palette-popover{position:absolute;top:calc(100% + 4px);left:4px;z-index:40;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 28px #0003;animation:surfacePopIn .2s cubic-bezier(0.16,1,0.3,1) both}
+/* Colour picker: a small 5 x 2 grid that opens under the calendar's own dot. */
+.color-palette-popover{position:absolute;top:calc(100% + 2px);left:0;z-index:40;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;grid-template-columns:repeat(5,28px);gap:10px;box-shadow:0 8px 28px #0003;animation:surfacePopIn .2s cubic-bezier(0.16,1,0.3,1) both}
+@media(min-width:901px){.color-palette-popover{left:auto;right:0}}
 
-.palette-dot{width:24px;height:24px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer;transition:transform .12s,box-shadow .12s}
-.palette-dot:hover{transform:scale(1.2)}
-.palette-dot.selected{border-color:var(--text);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent);transform:scale(1.1)}
+.palette-dot{display:grid;place-items:center;width:28px;height:28px;min-height:28px;border-radius:50%;border:0;padding:0;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.palette-dot:hover{transform:scale(1.12)}
+.palette-dot.selected{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text)}
+.palette-dot.selected:after{content:'';width:6px;height:11px;margin-top:-3px;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+@media(hover:none){.color-palette-popover{grid-template-columns:repeat(5,40px)}.palette-dot{width:40px;height:40px;min-height:40px}}
+
+/* Google Calendar sync: quiet footnotes under the calendar list. Until it is connected, the title and
+   a real button stay so signing in is easy to find. */
+.sync-card{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;margin-top:18px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.sync-card strong{flex:1 0 100%;font-weight:600;color:var(--text)}
+.sync-card p{margin:0;line-height:1.5}
+.sync-card:not(.connected) p{flex:1 0 100%;margin:2px 0 8px}
+.sync-card.connected strong{display:none}
+.sync-card :is(.text-button,.quiet-link),.sync-card.connected .button{display:inline-flex;align-items:center;width:auto;height:auto;min-height:28px;padding:0;border:0;background:none;box-shadow:none;color:var(--muted);font-size:12px;font-weight:500;text-decoration:none}
+.sync-card :is(.text-button,.quiet-link):hover,.sync-card.connected .button:hover{color:var(--text);background:none;text-decoration:underline}
+.sync-card .button.hidden{display:none}
+.sync-card .quiet-link{flex:1 0 100%}
+.sync-card #syncDetailsButton{flex:1 0 100%;justify-content:flex-start}
+@media(hover:none){.sync-card :is(.text-button,.quiet-link),.sync-card.connected .button{min-height:44px}}
 
 .share-dialog{width:min(520px,94vw);padding:24px;border-radius:20px}
 .share-calendar-name{color:var(--accent);font-weight:600;font-size:14px;margin:2px 0 0}
@@ -255,7 +275,7 @@ aside{padding-top:14px}
 
 /* Food planning, calorie tracking, and recipe pictures. */
 .calendar-row .color-swatch{opacity:0;pointer-events:none;transition:opacity .15s}.calendar-row:hover .color-swatch,.calendar-row:focus-within .color-swatch,.calendar-row .color-swatch:focus-visible{opacity:1;pointer-events:auto}
-@media(hover:none){.calendar-row .color-swatch{opacity:1;pointer-events:auto}}
+@media(hover:none){.calendar-row .color-swatch{width:28px;height:28px;min-height:28px;opacity:1;pointer-events:auto}}
 .upcoming-cooking h2{font-size:21px}.upcoming-meal>small{color:var(--muted)}.upcoming-meal .planned-meal{padding:8px 0}
 #macroProgress .macro-progress-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid>button{grid-column:1/-1}#recipeLogFields .macro-target-grid,#macroEntryDialog .macro-target-grid,.recipe-macros-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .recipe-picture-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.recipe-picture-choice{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:0;text-align:left}.recipe-picture-choice img{width:100%;height:100px;object-fit:cover}.recipe-picture-choice span{display:block;font-size:10px;overflow-wrap:anywhere}.recipe-picture-preview{max-width:100%;height:140px;border-radius:8px}.recipe-image-credit{font-size:12px;overflow-wrap:anywhere}
