@@ -5,7 +5,7 @@ import {PNG} from 'pngjs';
 const day='2026-09-15';
 async function setup(page,home={}){
  await page.clock.install({time:new Date(day+'T14:00:00Z')});
- await page.addInitScript(home=>{localStorage.setItem('hearth-guest','1');if(!localStorage.getItem('options-seeded')){localStorage.setItem('options-seeded','1');localStorage.setItem('hearth-home',JSON.stringify(home));localStorage.setItem('hearth-workouts-device',JSON.stringify({profile:{equipment:['bands','dumbbells'],days:3,minutes:35},sessions:[]}));}},home);
+ await page.addInitScript(home=>{localStorage.setItem('hearth-guest','1');if(!localStorage.getItem('options-seeded')){localStorage.setItem('options-seeded','1');localStorage.setItem('hearth-home',JSON.stringify(home));}},home);
  await page.route('**/api/google/status',r=>r.fulfill({json:{configured:false,connected:false}}));await page.goto('/');
 }
 const go=openApp;
@@ -46,15 +46,6 @@ test('Recipe title picture search saves the selected photo, credit, and label ca
  await page.click('#saveCustomRecipeBtn');await expect(page.locator('#customRecipeDialog')).toBeHidden();const recipe=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')).recipes[0]);expect(recipe.image).toContain('upload.wikimedia.org');expect(recipe.imageCredit).toBe('Test photographer / CC BY-SA 4.0');expect(recipe.macros.calories).toBe(250);
  await page.locator('#recipeList [data-recipe="'+recipe.id+'"]').click();await page.locator('#recipeMethod summary').click();await expect(page.locator('.recipe-image-credit')).toContainText('Test photographer');
  await page.keyboard.press('Escape');await page.click('#addRecipeBtn');await page.route('https://commons.wikimedia.org/w/api.php?*',r=>r.abort());await page.fill('#customRecipeName','Offline food');await page.fill('#customRecipeMinutes','15');await expect(page.locator('#recipePictureStatus')).toContainText('unavailable');await expect(page.locator('#saveCustomRecipeBtn')).toBeEnabled();
-});
-
-test('Workout focus, saved alternatives, explanations and session swaps work together',async({page})=>{
- await setup(page);await go(page,'workouts');await page.click('#workoutEditSetup');await page.selectOption('#workoutFocus','upper');await page.locator('#workoutProfileForm button[type=submit]').click();
- const options=page.locator('.workout-next .exercise-options').filter({has:page.locator('[data-prefer-exercise=push]')});await options.locator('summary').click();await options.locator('select').selectOption('dumbbell-floor-press');await options.getByRole('button',{name:'Use in my plan'}).click();
- await expect(page.locator('.workout-next')).toContainText('Dumbbell floor press');const help=page.locator('.workout-next li').filter({hasText:'Dumbbell floor press'}).locator('.exercise-help');await help.locator('summary').click();await expect(help).toContainText('Lie on the floor');await expect(help.locator('a').first()).toHaveAttribute('href',/youtube.com\/results/);
- await page.reload();await expect(page.locator('.workout-next')).toContainText('Dumbbell floor press');await page.locator('.workout-next [data-workout-start]').click();
- const entry=page.locator('.workout-entry').filter({hasText:'Dumbbell floor press'});await entry.locator('.exercise-options summary').click();await entry.locator('.exercise-options select').selectOption('wall-pushup');await entry.locator('[data-swap-exercise]').click();
- const changed=page.locator('.workout-entry').filter({hasText:'Wall push-up'});await expect(changed.locator('.workout-reps').first()).toHaveValue('8');await expect(changed.locator('.workout-load').first()).toHaveValue('0');await changed.locator('.workout-reps').first().fill('12');await changed.locator('.workout-effort').first().selectOption('7');await page.locator('#workoutSessionForm button[type=submit]').click();await page.click('#workoutHistoryTab');await expect(page.locator('#workoutHistory')).toContainText('Wall push-up');
 });
 
 test('A recipe picture can be uploaded or pasted, and is stored as a small JPEG',async({page})=>{

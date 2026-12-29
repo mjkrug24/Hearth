@@ -20,11 +20,9 @@ test('Installed-app shortcut links open their place and clear the hash',async({p
 
  await page.evaluate(()=>{location.hash='#calendar';});
  await expect(page.locator('#calendarWorkspace')).toBeVisible();
- await page.evaluate(()=>{location.hash='#workouts';});
- await expect(page.locator('[data-app=workouts]').first()).toHaveAttribute('aria-current','page');
 
  await page.reload();
- await expect(page.locator('[data-app=workouts]').first()).toHaveAttribute('aria-current','page');
+ await expect(page.locator('[data-app=calendar]').first()).toHaveAttribute('aria-current','page');
 });
 
 test('An unknown hash leaves the remembered page alone',async({page})=>{
@@ -59,4 +57,14 @@ test('Sharing to Hearth while offline still opens the app',async({page,context})
  await expect(page.locator('#quickDialog')).toBeVisible();
  await expect(page.locator('#quickText')).toHaveValue('Eggs');
  await context.setOffline(false);
+});
+
+test('A device last left on Workouts opens Home, and its saved workouts are kept',async({page})=>{
+ const saved=JSON.stringify({profile:{days:3},sessions:[{id:'s1',date:'2026-09-14'}]});
+ await page.addInitScript(saved=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-settings',JSON.stringify({destination:'workouts'}));localStorage.setItem('hearth-workouts-device',saved);},saved);
+ await page.goto('/#workouts');
+ await expect(page.locator('[data-app=home]').first()).toHaveAttribute('aria-current','page');
+ await expect(page.locator('.app-tabs .nav-item')).toHaveText(['Home','Calendar','Meals','Shopping']);
+ await expect(page.getByText(/workout/i).filter({visible:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>localStorage.getItem('hearth-workouts-device'))).toBe(saved);
 });

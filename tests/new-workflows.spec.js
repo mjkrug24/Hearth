@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
 import {openList} from './navigation.js';
 
-test('Quick Add finds saved food, recipes, and workouts and opens their usual editors',async({page})=>{
+test('Quick Add finds saved food and recipes and opens their usual editors',async({page})=>{
  const mealName=recipes[2].name;
  await page.setViewportSize({width:390,height:844});
  await page.addInitScript(()=>{
@@ -11,11 +11,6 @@ test('Quick Add finds saved food, recipes, and workouts and opens their usual ed
    id:'parfait-log',name:'Morning parfait',date:'2026-09-15',servings:1.5,perServing,
    macros:{protein:27,carbs:36,fat:12,calories:360}
   }]));
-  localStorage.setItem('hearth-workouts-device',JSON.stringify({
-   profile:{equipment:['dumbbells'],days:3,minutes:35},sessions:[],templates:[{
-    id:'garage-strength',name:'Garage strength',entries:[{exerciseId:'dumbbell-floor-press',sets:[{reps:12,load:25}]}]
-   }]
-  }));
  });
  await setup(page);
  const trigger=page.getByRole('button',{name:'Quick Add',exact:true});
@@ -41,19 +36,6 @@ test('Quick Add finds saved food, recipes, and workouts and opens their usual ed
  await expect(page.locator('#macroEntryServings')).toHaveValue('1.5');
  await expect(page.locator('#macroEntryprotein')).toHaveValue('18');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')).length)).toBe(1);
- await page.keyboard.press('Escape');
- await expect(trigger).toBeFocused();
-
- await trigger.click();
- await quick.locator('#quickType').selectOption('workout');
- await field.fill('garage');
- expect(await quick.evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth)).toBe(true);
- await savedResult('Garage strength').click();
- await expect(page.locator('#workoutDialogTitle')).toHaveText('Garage strength');
- await expect(page.locator('.workout-reps')).toHaveValue('12');
- await expect(page.locator('.workout-load')).toHaveValue('25');
- await expect(page.locator('.workout-effort')).toHaveValue('');
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-workouts-device')).sessions.length)).toBe(0);
  await page.keyboard.press('Escape');
  await expect(trigger).toBeFocused();
 });

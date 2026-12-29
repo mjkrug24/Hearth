@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dinnerAvailability,nextWorkoutTime} from '../calendar-availability.js';
+import {dinnerAvailability} from '../calendar-availability.js';
 import {draftMeals} from '../meal-draft.js';
 
 const day='2026-12-16';
@@ -14,14 +14,6 @@ test('Dinner availability uses the longest continuous opening and excludes free 
  assert.equal(dinnerAvailability(events,[day],now).get(day),30);
  assert.equal(dinnerAvailability([...events,{date:day,endDate:'2026-12-17',allDay:true}],[day],now).get(day),0);
  assert.equal(dinnerAvailability([],[day],new Date(day+'T19:35:20')).get(day),24);
-});
-
-test('Workout time starts in the next suitable slot and rounds up on busy days',()=>{
- const events=[timed('14:00','14:23'),timed('14:55','15:03')];
- assert.deepEqual(nextWorkoutTime(events,day,35,now),{time:'15:05',end:'15:40'});
- assert.equal(nextWorkoutTime([timed('14:00','20:45')],day,35,now),null);
- assert.equal(nextWorkoutTime([], '2026-12-15',35,now),null);
- assert.deepEqual(nextWorkoutTime([], '2026-12-17',35,now),{time:'06:00',end:'06:35'});
 });
 
 test('Calendar cooking limits apply to dinner on busy dates and leave lunch and other dates flexible',()=>{

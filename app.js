@@ -153,17 +153,17 @@ function renderHouseholdStore(){
   lastSettingsStore=store;lastSettingsView=settingsView;
   applyPocketBaseSettings(settingsView,previous,Object.hasOwn(store.data,'settingsVersion'));
  }
- renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();updatePocketBaseUI();
+ renderHome();render();renderSyncDetails();updatePocketBaseUI();
 }
 function closeAccountEditors(){
  dialogFocusEpoch++;
  lastOutsideFocus=null;
- for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','recipeImportDialog','workoutDialog','workoutTemplateDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog','mealDraftDialog','leftoversDialog','pantryLogDialog'])$('#'+id)?.close();
+ for(const id of ['recipeDialog','cookingDialog','customRecipeDialog','recipeImportDialog','macroEntryDialog','itemDialog','previewDialog','pickerDialog','postponeDialog','eventDialog','quickDialog','walmartDialog','syncDialog','mealDraftDialog','leftoversDialog','pantryLogDialog'])$('#'+id)?.close();
  $('#undoDelete').removeAttribute('data-id');
  $('#undoBar').classList.add('hidden');
 }
 function activateHousehold(){const key=pb.getUrl()+':'+pb.user()?.id;if(householdStore?.identity===key)return;closeAccountEditors();householdStore?.close();state.lastHomeSync=null;householdStore=new HouseholdStore(pb,localStorage,renderHouseholdStore);householdStore.identity=key;renderHouseholdStore();}
-function leaveHousehold(){closeAccountEditors();householdStore?.close();householdStore=null;lastSettingsStore=null;lastSettingsView=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';state.householdSyncBlocked=false;state.lastHomeSync=null;restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();householdUI?.refreshWorkouts?.();render();renderSyncDetails();}
+function leaveHousehold(){closeAccountEditors();householdStore?.close();householdStore=null;lastSettingsStore=null;lastSettingsView=null;unsubscribeHousehold?.();unsubscribeHousehold=null;state.shared=false;state.homeAccount='device';state.members=[];state.homePending=0;state.homeSyncError='';state.householdSyncBlocked=false;state.lastHomeSync=null;restoreDeviceHome();state.localEvents=read('hearth-events',[]).map(normalizeEvent);state.events=[...state.events.filter(e=>e.googleCalendarId),...state.localEvents];renderHome();render();renderSyncDetails();}
 async function loadPocketBaseData(){
  if(!pb.isAuthenticated())return;
  activateHousehold();
@@ -269,7 +269,7 @@ $('#restoreBackupFile').onchange=async event=>{
   const events=plan.events.map(item=>normalizeEvent({...item,calendar:'local',googleCalendarId:null}));
   if(householdStore)for(let index=0;index<events.length;index+=200)await saveHouseholdChange('events','Restore events from backup',events.slice(index,index+200).map(item=>({item})));
   else if(events.length){state.events.push(...events);saveLocal();}
-  householdUI.refreshWorkouts?.();renderHome();render();
+  renderHome();render();
   toast('Backup restored.');
  }catch(error){toast(error.message||'Could not restore the backup.');}
  finally{button.disabled=false;}

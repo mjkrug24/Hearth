@@ -3,11 +3,9 @@
 @media(min-width:901px){
  :root{--content-width:100%;--page-gutter:clamp(24px,2.6vw,48px);--gap:clamp(16px,1.3vw,24px)}
  #homeWorkspace{padding:28px var(--page-gutter) 56px}
- #workoutWorkspace{padding-inline:var(--page-gutter)}
  #mediaWorkspace{padding:28px var(--page-gutter) 48px}
  .home-heading,#mediaWorkspace .home-heading,.media-links,.media-activity,#mealTodayPanel,.food-activity,
- #foodActivity,#homeWorkspace .macro-tracker,.meal-shortcuts,.home-grid,#dashboard.today-board,
- .workout-heading,.workout-layout,.workout-toolbar,#workoutWorkspace .workout-resume{max-width:none}
+ #foodActivity,#homeWorkspace .macro-tracker,.meal-shortcuts,.home-grid,#dashboard.today-board{max-width:none}
  #homeWorkspace>.section-tabs{margin-left:0}
  .agenda{max-width:none;padding:16px var(--page-gutter)}
 }
@@ -15,12 +13,12 @@
 /* Full-width layout: home .
    Today page on wide screens:
    901-1099px   two columns as before (plan and to-do | summaries stacked).
-   1100-1679px  plan and to-do side by side, then the four summaries as a row of stat tiles.
+   1100-1679px  plan and to-do side by side, then the three summaries as a row of stat tiles.
                 Both rows share one rhythm: the gap between plan and to-do lines up with the middle tile gap.
-   1680px+      one row: plan | to-do | the summaries as a 2x2 tile grid. Everything is top-aligned;
+   1680px+      one row: plan | to-do | the summaries stacked in a column. Everything is top-aligned;
                 only plan and to-do share a bottom edge, and tiles never grow past their content.
-   household-ui.js renders two pieces that only these screens show (hidden attribute elsewhere):
-   the Workouts week figure and the Coming up "Week plan" link. */
+   today-board.js renders one piece that only these screens show (hidden attribute elsewhere):
+   the Coming up "Week plan" link. */
 @media(min-width:901px){
  /* Heading row: the storage note sits on the date's line and ends at the cards' right edge. */
  #homeWorkspace[data-screen=home] .home-heading{align-items:flex-end;gap:24px;margin-bottom:24px}
@@ -30,14 +28,9 @@
  /* Text links inside the cards line up with the card headings. */
  #dashboard .summary-card>.text-button,#dashboard .today-actions .text-button{padding-inline:0}
  /* Every summary link ends in the same chevron as "Open shopping list". */
- #homeMacroSummary>.text-button:after,#homeWorkoutSummary>.text-button:after{content:'';width:22px;height:22px;flex-shrink:0;background:currentColor;
+ #homeMacroSummary>.text-button:after{content:'';width:22px;height:22px;flex-shrink:0;background:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E") center/contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 5 7 7-7 7'/%3E%3C/svg%3E") center/contain no-repeat}
- /* Workouts leads with a figure like its neighbours: training days in the last week.
-    Today's session is already in To do, so the tile does not repeat it. */
- #dashboard #homeWorkoutSummary>.workout-week-summary[hidden]{display:block}
- #dashboard #homeWorkoutSummary>.workout-week-summary+.workout-next{display:none}
- #dashboard #homeWorkoutSummary>.workout-next{color:var(--muted)}
  /* Coming up: meal name first, its day underneath; at most two meals, then a link to the week. */
  #dashboard .home-cooking .upcoming-meal .text-button{order:-1;font-size:16px;line-height:1.35;min-height:0;padding:0 0 2px}
  #dashboard .home-cooking .upcoming-meal{padding:8px 0}
@@ -51,7 +44,7 @@
 @media(min-width:1100px){
  #dashboard.today-board{grid-template-columns:minmax(0,1fr);align-items:start}
  #dashboard .today-main{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
- #dashboard .today-side{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+ #dashboard .today-side{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
  /* Cards in a row share edges; their links settle on one line at the bottom. */
  #dashboard .today-section,#dashboard .summary-card{display:flex;flex-direction:column;min-width:0}
  #dashboard .today-section>.today-actions{margin-top:auto;padding-top:14px}
@@ -72,7 +65,7 @@
 
 @media(min-width:1680px){
  #dashboard.today-board{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
- #dashboard .today-side{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-content:start}
+ #dashboard .today-side{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-content:start}
 }
 
 /* Full-width layout: meals .
@@ -300,93 +293,6 @@
 }
 @media(min-width:1280px){
  /* One or two groups keep a readable width instead of stretching across the window. */
-}
-
-/* Full-width layout: workouts .
-   Phone and tablet (<=900px) keep the stacked layout from workouts.css; nothing here applies below 901px. */
-
-/* Heading row: the title, section tabs and page actions share one line once there is room. */
-@media(min-width:1100px){
- #workoutWorkspace{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-content:start;align-items:center;column-gap:12px;row-gap:24px}
- #workoutWorkspace>:is(.workout-heading,.workout-toolbar){display:contents}
- #workoutWorkspace>:not(.workout-heading,.workout-toolbar){grid-column:1/-1;min-width:0;width:auto;max-width:none;margin-inline:0}
- #workoutWorkspace .workout-heading>div{grid-column:1;grid-row:1;margin-right:clamp(20px,2.2vw,40px)}
- #workoutWorkspace .workout-toolbar>.section-tabs{grid-column:2;grid-row:1;justify-self:start;margin:0}
- #workoutWorkspace #workoutEditSetup{grid-column:3;grid-row:1;margin:0}
- #workoutWorkspace #workoutLogToday{grid-column:4;grid-row:1}
- #workoutWorkspace .workout-heading #workoutStorage{display:block;margin-top:4px}
- #workoutWorkspace .workout-resume{margin:0}
-}
-
-@media(min-width:1280px){
- /* Today: the session takes the main column; schedule, quick start and guidance share a side column. */
- #workoutWorkspace .workout-plan-card{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,26vw,500px);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"session side" "session guide";gap:var(--gap);align-items:start}
- #workoutWorkspace .workout-plan-card:has(.workout-plan-notices){grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"notices notices" "session side" "session guide"}
- #workoutWorkspace #workoutPlan{display:contents}
- #workoutWorkspace .workout-plan-notices{grid-area:notices}
- #workoutPlan>.workout-next{grid-area:session;align-self:stretch}
- #workoutWorkspace .workout-board-side{grid-area:side}
- #workoutWorkspace .workout-guidance-details{grid-area:guide;margin:0;padding:0 16px;border:0}
- #workoutPlan .workout-session-stats{max-width:620px}
- #workoutPlan .workout-session-adjust{max-width:620px}
- #workoutPlan .workout-session-preview{padding:22px clamp(20px,2vw,32px) 26px}
- /* Exercises sit in two columns of soft tiles instead of one long list. */
- #workoutPlan .workout-next .workout-movements{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 0;align-items:start}
- #workoutPlan .workout-next .workout-movements li{border:0;border-radius:14px;background:var(--surface);padding:14px 16px 8px}
- #workoutPlan .workout-next .workout-movement-actions details[open]{background:var(--card)}
-
- /* Routines: title, search and create share the heading; routine cards keep their size and add columns. */
- #workoutWorkspace .workout-library-card{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
- #workoutWorkspace .workout-library-card>.card-heading{display:contents}
- #workoutWorkspace .workout-library-card h2{grid-column:1;grid-row:1}
- #workoutWorkspace .workout-routine-search{grid-column:2;grid-row:1;display:flex;align-items:center;gap:10px;width:clamp(280px,22vw,380px);max-width:none;margin:0;color:var(--muted)}
- #workoutWorkspace .workout-routine-search input{flex:1;min-width:0}
- #workoutWorkspace #workoutTemplateAdd{grid-column:3;grid-row:1}
- #workoutWorkspace #workoutTemplateList{grid-column:1/-1;margin-top:20px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--gap)}
- #workoutTemplateList>p.muted,#workoutHistory>p.muted{grid-column:1/-1;margin:0;padding:40px 24px;border-radius:14px;background:var(--surface);text-align:center;font-size:14px}
-
- /* Progress: charts in a left column, the workout log beside them. */
- #workoutWorkspace .workout-history-card{display:grid;grid-template-columns:clamp(380px,28vw,540px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:clamp(24px,2.4vw,44px);align-items:start}
- #workoutWorkspace .workout-history-card>.card-heading{grid-column:1/-1}
- #workoutWorkspace .workout-progress-overview{grid-column:1;grid-row:2/span 2;grid-template-columns:minmax(0,1fr);gap:var(--gap)}
- #workoutWorkspace .workout-history-header{grid-column:2;grid-row:2;margin:0 0 12px}
- #workoutWorkspace #workoutHistory{grid-column:2;grid-row:3;align-items:start}
- #workoutWorkspace .workout-progress-overview section{padding:18px 20px}
- /* Exercise highlights read as a short list in the narrower column. */
- #workoutWorkspace .workout-progress-highlights{grid-template-columns:minmax(0,1fr);gap:0;margin:10px 0 4px}
- #workoutWorkspace .workout-progress-highlights>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;padding:10px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}
- #workoutWorkspace .workout-progress-highlights dt{grid-column:1;grid-row:1}
- #workoutWorkspace .workout-progress-highlights time{grid-column:1;grid-row:2;margin-top:2px}
- #workoutWorkspace .workout-progress-highlights dd{grid-column:2;grid-row:1/span 2;margin:0;font-size:16px;text-align:right}
-
- /* Training setup: the form flows into columns instead of one tall stack. */
- #workoutWorkspace .workout-profile-card{max-width:none}
- #workoutWorkspace #workoutProfileForm{display:block;columns:3 420px;column-gap:clamp(28px,3vw,56px)}
- #workoutProfileForm>*{break-inside:avoid;margin:0 0 18px}
- #workoutProfileForm>:is(.workout-setup-actions,#workoutProfileStatus){column-span:all}
- #workoutProfileForm>:is(#workoutInferred,#workoutProfileStatus):empty{margin:0}
- #workoutWorkspace .workout-profile-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
- #workoutWorkspace .workout-profile-card fieldset:not(#workoutAvailableDays){grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
- #workoutWorkspace .workout-setup-actions{margin:6px 0 0}
-}
-
-@media(min-width:1680px){
- /* Today: the session card turns sideways (summary left, exercises right) and lines up with Schedule;
-    quick starts run as a row of tiles underneath, with the guidance beside them. */
- #workoutWorkspace .workout-plan-card{grid-template-rows:auto auto;grid-template-areas:"session schedule" "quick guide";align-items:stretch}
- #workoutWorkspace .workout-plan-card:has(.workout-plan-notices){grid-template-rows:auto auto auto;grid-template-areas:"notices notices" "session schedule" "quick guide"}
- #workoutWorkspace .workout-board-side{display:contents}
- #workoutPlan .workout-week{grid-area:schedule;align-content:start}
- #workoutPlan .workout-quick-starts{grid-area:quick;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-self:start}
- #workoutPlan .workout-quick-starts>.workout-card-title{grid-column:1/-1;justify-content:start;gap:20px;margin-bottom:2px}
- #workoutPlan .workout-quick-item{align-content:start;padding:14px 16px;border:0;border-radius:14px;background:var(--surface)}
- #workoutWorkspace .workout-guidance-details{align-self:start;padding-top:8px}
- #workoutPlan>.workout-next:not(.workout-no-session){display:grid;grid-template-columns:minmax(380px,1fr) minmax(0,1.5fr)}
- #workoutPlan>.workout-next .workout-session-banner{border-bottom:0;border-right:1px solid var(--line);padding:clamp(28px,2vw,40px)}
- #workoutPlan .workout-session-preview{padding:28px clamp(24px,2vw,36px) 30px}
- /* The workout log adds columns beside the charts. */
- #workoutWorkspace #workoutHistory{grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:12px}
- #workoutHistory>button{grid-column:1/-1}
 }
 
 /* Full-width layout: calendar-media .

@@ -1,4 +1,3 @@
-@import url('./workouts.css');
 /* Grouped surfaces and a shared accent keep content and navigation distinct. */
 :root{
  --bg:#fffefa;--surface:#f4f4ef;--soft:#eeeee8;--text:#242d28;--muted:#59635d;--line:#dcdfd7;
@@ -327,19 +326,18 @@ aside{padding-top:14px}
 /* Desktop and compact navigation place the same labeled destinations on a distinct surface. */
 
 
-:is(#homeWorkspace,#workoutWorkspace,#mediaWorkspace){background:var(--surface)}
+:is(#homeWorkspace,#mediaWorkspace){background:var(--surface)}
 #sidebar,.toolbar{background:var(--bg)}
-:is(.home-heading h1,.workout-heading h1,.dialog-heading h2,.toolbar h1,.card h2,.today-meal-heading h2,.workout-next h3,.media-label strong){
+:is(.home-heading h1,.dialog-heading h2,.toolbar h1,.card h2,.today-meal-heading h2,.media-label strong){
  color:var(--text);font-family:var(--system-ui);font-weight:650;
 }
-:is(.home-heading h1,.workout-heading h1){font-size:clamp(27px,3vw,34px);letter-spacing:-.035em;line-height:1.15}
+.home-heading h1{font-size:clamp(27px,3vw,34px);letter-spacing:-.035em;line-height:1.15}
 .home-heading p{line-height:1.45}
 .card h2{line-height:1.3;}
 
 .storage-badge:before{background:var(--muted)}
 
-#homeWorkspace :is(.home-heading,.dashboard,.home-grid,.section-tabs,.week-plan,#mealTodayPanel,.food-activity),
-#workoutWorkspace :is(.workout-heading,.workout-toolbar,.workout-layout){max-width:var(--content-width);margin-inline:auto}
+#homeWorkspace :is(.home-heading,.dashboard,.home-grid,.section-tabs,.week-plan,#mealTodayPanel,.food-activity){max-width:var(--content-width);margin-inline:auto}
 
 /* Keep the two food previews first, and group the shorter summaries on the next row. */
 .dashboard{grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;align-items:stretch}
@@ -358,7 +356,6 @@ aside{padding-top:14px}
 .dashboard .dinner-preview p{margin:4px 0}
 #homeMacroSummary progress,.macro-progress progress,.media-feed-title progress{accent-color:var(--brand)}
 .macro-progress{background:var(--surface);border:1px solid var(--line)}
-.workout-next{background:var(--surface)}
 
 .media-link,.media-icon{background:var(--bg)}
 .media-icon{border:1px solid var(--line);color:var(--muted)}

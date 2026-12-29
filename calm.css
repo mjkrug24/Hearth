@@ -49,10 +49,10 @@ main{height:calc(100dvh - 68px)}
 #quickAddBtn,.topbar .quick-add{background:var(--brand);color:var(--on-action);border-radius:999px;padding:8px 16px}
 
 /* Page shell and headings. */
-#homeWorkspace,#workoutWorkspace,#mediaWorkspace{background:var(--page)}
+#homeWorkspace,#mediaWorkspace{background:var(--page)}
 #homeWorkspace{padding:28px clamp(16px,4vw,48px) 56px}
 .home-heading{max-width:var(--content-width);margin:0 auto 22px;align-items:flex-end}
-.home-heading h1,.workout-heading h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(30px,3.4vw,40px);font-weight:600;letter-spacing:-.8px;line-height:1.1;margin:0}
+.home-heading h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(30px,3.4vw,40px);font-weight:600;letter-spacing:-.8px;line-height:1.1;margin:0}
 .home-heading p,.workspace-subtitle{color:var(--muted);font-size:15px;margin:6px 0 0}
 .storage-badge{border:0;background:transparent;padding:0;font-size:13px;color:var(--muted);min-height:0;margin-left:auto}
 .storage-badge:before{width:6px;height:6px}
@@ -109,8 +109,6 @@ hr,.list-row,.list-group{border-color:var(--line)}
 .todo-list>li:first-child{border-top:0}
 .todo-list .todo-task{display:flex;gap:12px;align-items:center;padding:12px 0;font-size:16px}
 .todo-list .todo-task small{display:block;font-size:13px}
-.todo-workout{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}
-.todo-workout small{display:block;font-size:13px}
 .todo-thaw{padding:12px 0}
 .todo-thaw small{display:block;font-size:13px}
 .upcoming-meal{display:flex;flex-direction:column;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
@@ -138,7 +136,7 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
  .app-tabs .nav-item svg{width:22px;height:22px}
  #homeWorkspace{padding:18px 14px 110px}
  .home-heading{margin-bottom:16px}
- .home-heading h1,.workout-heading h1{font-size:30px}
+ .home-heading h1{font-size:30px}
  .card,.today-section{padding:18px}
  .day-timeline:before{left:60px}
  .timeline-item{grid-template-columns:50px minmax(0,1fr);gap:22px}
@@ -146,7 +144,7 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
  .timeline-time{font-size:12px}
  .section-tabs{width:100%;display:flex}
  .section-tabs button{flex:1}
- #listSections,#mealSections,#workoutWorkspace .section-tabs{width:100%}
+ #listSections,#mealSections{width:100%}
 }
 
 /* Meals → Today: planned meals match the other cards instead of carrying their own border. */
@@ -243,7 +241,7 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 @keyframes hearth-toast{from{opacity:0;transform:translate(-50%,8px)}}
 
 /* Pages and sections settle in when they are opened. */
-#calendarWorkspace:not(.hidden),#workoutWorkspace:not(.hidden),#mediaWorkspace:not(.hidden),
+#calendarWorkspace:not(.hidden),#mediaWorkspace:not(.hidden),
 #homeWorkspace .home-grid>:not(.hidden),#homeWorkspace .home-heading,
 #dashboard:not(.hidden),#tasksPanel:not(.hidden){animation:hearth-enter var(--motion-slow) var(--ease-out) backwards}
 #homeWorkspace .home-grid>:nth-child(2){animation-delay:40ms}
@@ -321,7 +319,7 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 #updateBar .text-button{color:var(--bg);opacity:.8}
 #updateBar:not(.hidden){animation:hearth-fade var(--motion-base) var(--ease-out) backwards}
 
-/* Column charts (food log calories, exercise trends): one series in a validated green (light #2e7d4f,
+/* Column charts (food log calories): one series in a validated green (light #2e7d4f,
    dark #57b37c); text stays in text colours, a target is a dashed reference line with its name and number. */
 :root{--chart-series:#2e7d4f}
 :root[data-theme=dark]{--chart-series:#57b37c}
@@ -450,9 +448,6 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
 /* Meals > Week: the planned week's average, above the days. */
 .meal-week-summary{margin:-4px 0 12px;font-size:13px;color:var(--muted)}
 
-/* Home Workouts card: its line shares .workout-next with the Workouts page, which paints a
-   surface behind it; here it's plain card text like the other summaries. */
-#homeWorkoutSummary>.workout-next{background:none}
 
 /* Put groceries away: the amount sits on the name row, then the expiry date and the nutrition
    label share one line; an opened nutrition label takes the full width below. */
@@ -467,9 +462,6 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .meal-flow>.meal-eaten{display:flex;align-items:center;gap:4px;margin-top:4px;color:var(--brand);font-weight:600}
 .meal-eaten svg{width:14px;height:14px;stroke-width:2.4;flex:none}
 
-.workout-done-home{display:flex;align-items:center;gap:5px;margin:4px 0 2px;font-size:14px}
-.workout-done-home svg{width:16px;height:16px;stroke-width:2.4;color:var(--brand);flex:none}
-.workout-done-home strong{color:var(--brand)}
 
 /* Quick Add: Add, Review details and Paste list share a row; the last item added shows beneath. */
 #quickForm>#quickAddNow{margin-right:6px}
@@ -585,12 +577,6 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
  .topbar .brand{font-size:0;gap:0}
  #quickAddBtn,.topbar .quick-add{padding:8px 12px}
  body:has(#menuBtn:not(.menu-placeholder):not(.hidden)) .topbar .brand{display:none}
- .workout-heading{flex-wrap:wrap;gap:8px}
- .workout-heading>.button{flex:1 1 100%}
- .workout-toolbar{flex-wrap:wrap;gap:8px}
- .workout-toolbar>.section-tabs{flex:1 1 100%}
- .workout-toolbar>.section-tabs>button{flex:1 1 0;min-width:0;padding-inline:6px}
- .workout-toolbar>.button{flex:1 1 100%}
  .pantry-filters{grid-template-columns:minmax(0,1fr)}
 }
 /* Below the wide layout the calendar view picker sizes to its words instead of filling the row. */
@@ -621,8 +607,8 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 @media(pointer:coarse) and (min-width:901px) and (max-width:1599px){#calendarWorkspace .month-infinite .event-chip .chip-time{display:none}}
 
 /* Headings share the serif, which has one weight. */
-.brand,.home-heading h1,.workout-heading h1,.toolbar h1,#calendarWorkspace .toolbar h1,dialog .dialog-heading h2,.auth-header h2,.media-label strong,.workout-next h3{font-family:var(--heading-font);font-weight:400;letter-spacing:-.2px}
-.brand,.home-heading h1,.workout-heading h1,#calendarWorkspace .toolbar h1{color:var(--heading)}
+.brand,.home-heading h1,.toolbar h1,#calendarWorkspace .toolbar h1,dialog .dialog-heading h2,.auth-header h2,.media-label strong{font-family:var(--heading-font);font-weight:400;letter-spacing:-.2px}
+.brand,.home-heading h1,#calendarWorkspace .toolbar h1{color:var(--heading)}
 /* Events take a tint of their calendar's colour with its full strength on the edge, so any colour stays readable. */
 :is(.event-chip,.timed-event){background:color-mix(in srgb,var(--event) var(--event-tint),var(--card));color:var(--text);border-left:4px solid var(--event)}
 /* A plain mix with cream greys the colour; where the browser can, light mode keeps more of its hue. */

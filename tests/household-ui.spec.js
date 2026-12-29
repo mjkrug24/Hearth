@@ -224,32 +224,27 @@ test('Food logs can be corrected, repeated on another day, and restored after re
  await expect(page.locator('#macroLogCount')).toHaveText('1 logged');await page.reload();
  const logs=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-macro-logs-device')));expect(logs).toHaveLength(2);
  expect(logs.find(row=>row.date===day).macros).toEqual({protein:7.5,carbs:1.5,fat:6});
- await go(page,'Home');await expect(page.locator('#homeMacroSummary')).toContainText('7.5');await expect(page.locator('#homeWorkoutSummary')).toContainText('Set up workouts');
+ await go(page,'Home');await expect(page.locator('#homeMacroSummary')).toContainText('7.5');
  await page.setViewportSize({width:390,height:844});await go(page,'Meals');await page.locator('[data-meal-view=recipes]').click();
  await expect(page.locator('[data-meal-view=recipes]')).toHaveAttribute('aria-selected','true');await expect(page.locator('#recipesPanel h2')).toBeInViewport();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('Assigned to me uses the Hearth member and refresh preserves unfinished setup fields',async({page})=>{
+test('Assigned to me uses the Hearth member and refresh preserves unfinished target fields',async({page})=>{
  const store=sharedStore([{id:id(),kind:'tasks',name:'My errand',assignedTo:'owner@example.com',done:false},{id:id(),kind:'tasks',name:'Their errand',assignedTo:'partner@example.com',done:false}]);
  await sharedSetup(page,store);await go(page,'Tasks');await page.selectOption('#taskFilter','mine');
  await expect(page.locator('#taskList')).toContainText('My errand');await expect(page.locator('#taskList')).not.toContainText('Their errand');
  await go(page,'Meals');await page.locator('#macroTargetsDetails summary').click();await page.fill('#macroTargetProtein','77');await page.clock.fastForward(16000);await expect(page.locator('#macroTargetProtein')).toHaveValue('77');
- await go(page,'Workouts');await page.check('#workoutEquipment input[value=bands]');await page.fill('#workoutNotes','Avoid overhead movements');
- await page.clock.fastForward(16000);await expect(page.locator('#workoutNotes')).toHaveValue('Avoid overhead movements');await expect(page.locator('#workoutEquipment input[value=bands]')).toBeChecked();
- await expect(page.locator('#workoutProfileStatus')).toContainText('Unsaved');
 });
 
-test('Refresh preserves open food and workout drafts; signing out clears personal drafts',async({page})=>{
+test('Refresh preserves open food drafts; signing out clears personal drafts',async({page})=>{
  await sharedSetup(page,sharedStore([]));await meals(page,'recipes');await page.locator('#recipeList [data-recipe]').first().click();await page.click('[data-recipe-intent=log]');
  await page.fill('#recipeLogServings','0.5');await page.fill('#recipeLogDate','2026-09-14');await page.locator('#recipeMacroDetails summary').click();await page.fill('#recipeLogProtein','22');
  await page.clock.fastForward(16000);await expect(page.locator('#recipeLogServings')).toHaveValue('0.5');await expect(page.locator('#recipeLogDate')).toHaveValue('2026-09-14');await expect(page.locator('#recipeLogProtein')).toHaveValue('22');await page.keyboard.press('Escape');
  await meals(page);await page.locator('.macro-manual summary').click();await page.fill('#macroManualName','Private food draft');
  await go(page,'Tasks');await page.fill('#taskForm [name=name]','Private task draft');
- await go(page,'Workouts');await page.fill('#workoutNotes','Private setup draft');await page.click('#workoutLogToday');await page.selectOption('#workoutAddExercise',{index:1});await page.click('#workoutAddExerciseBtn');
- await page.locator('.workout-reps').first().fill('11');await page.locator('.workout-effort').first().selectOption('8');await page.clock.fastForward(16000);await expect(page.locator('.workout-reps').first()).toHaveValue('11');await expect(page.locator('.workout-effort').first()).toHaveValue('8');await page.keyboard.press('Escape');
  await page.click('#pbAccountBtn');await page.click('#pbDisconnectBtn');await page.click('#authGuestBtn');
- await go(page,'Workouts');await expect(page.locator('#workoutNotes')).toHaveValue('');await go(page,'Tasks');await expect(page.locator('#taskForm [name=name]')).toHaveValue('');
+ await go(page,'Tasks');await expect(page.locator('#taskForm [name=name]')).toHaveValue('');
  await go(page,'Meals');await expect(page.locator('#mealTab-today')).toHaveAttribute('aria-selected','true');await expect(page.locator('#macroManualName')).toHaveValue('');await expect(page.locator('#macroDate')).toHaveValue(day);
 });
 test('Tasks show on their due day in the calendar and can be completed there',async({page})=>{
@@ -304,8 +299,6 @@ test('Home reminds you tonight to thaw a frozen meal prep portion due tomorrow',
  await expect(todo.locator('.todo-thaw small')).toHaveText(`Move the ${recipes[2].name} from the freezer to the fridge tonight.`);
  // Today's portion names the meal it came from.
  await expect(page.locator('.timeline-meal',{hasText:'From Friday’s dinner'})).toHaveCount(1);
- // The Workouts card's line is plain card text, without the Workouts page's surface.
- await expect(page.locator('#homeWorkoutSummary .workout-next')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
 });
 
 test('The Calendar’s Tasks button counts tasks due today or overdue',async({page})=>{

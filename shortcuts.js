@@ -3,6 +3,5 @@
 export const shortcutLinks={
  '#shopping':{go:'shopping',section:'list'},
  '#food-log':{go:'meals',section:'today'},
- '#workouts':{go:'workouts',section:''},
  '#calendar':{go:'calendar',section:''},
 };

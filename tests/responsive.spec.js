@@ -40,8 +40,6 @@ for(const width of [320,360,700,900])test(`main screens fit ${width}px without s
  for(const view of ['today','week','recipes']){await openApp(page,'meals');await page.locator(`[data-meal-view=${view}]`).click();await check('Meals '+view);}
  await openList(page,'shopping');
  for(const list of ['list','pantry']){await page.locator('#shoppingTab-'+list).click();await check('Shopping '+list);}
- await openApp(page,'workouts');
- for(const section of ['plan','library','history']){await page.locator(`[data-workout-section=${section}]`).click();await check('Workouts '+section);}
  await page.locator('#mediaBtn, [data-app=media]').filter({visible:true}).first().click();await check('Media');
  expect(problems,problems.join('\n')).toEqual([]);
 });

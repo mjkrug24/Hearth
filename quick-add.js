@@ -1,11 +1,11 @@
 import {dateKey,addDays,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {groceryMatches,groceryQuantityChanges,itemSignature} from './household-model.js';
 
-const savedTypes={recipe:'Open recipe',food:'Log food again',workout:'Start workout'};
-const prompts={groceries:'What do you need?',tasks:'What needs doing?',event:'What’s happening?',recipe:'Find a recipe',food:'Find a food you’ve logged',workout:'Find a saved workout'};
+const savedTypes={recipe:'Open recipe',food:'Log food again'};
+const prompts={groceries:'What do you need?',tasks:'What needs doing?',event:'What’s happening?',recipe:'Find a recipe',food:'Find a food you’ve logged'};
 const placeholder={
  groceries:'Milk, 2 cartons',tasks:'Take out recycling tomorrow',event:'Dinner Friday at 19:00',
- recipe:'Search recipes',food:'Search recently logged foods',workout:'Search saved workouts'
+ recipe:'Search recipes',food:'Search recently logged foods'
 };
 
 // Grocery amounts can come first or last: "Milk, 2 cartons", "2 cartons of milk", "6 eggs", "a gallon of milk",
@@ -56,7 +56,7 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
  document.body.insertAdjacentHTML('beforeend',`<dialog id="quickDialog" aria-labelledby="quickTitle">
   <div class="dialog-heading"><h2 id="quickTitle">Quick Add</h2><button type="button" class="icon" data-close aria-label="Close Quick Add">&times;</button></div>
   <form id="quickForm">
-   <label>Add or find<select id="quickType"><option value="groceries">Shopping</option><option value="tasks">Tasks</option><option value="event">Calendar</option><option value="recipe">Recipe</option><option value="food">Recent food</option><option value="workout">Saved workout</option></select></label>
+   <label>Add or find<select id="quickType"><option value="groceries">Shopping</option><option value="tasks">Tasks</option><option value="event">Calendar</option><option value="recipe">Recipe</option><option value="food">Recent food</option></select></label>
    <label>What do you need?<input id="quickText" maxlength="500" placeholder="Milk, 2 cartons" list="quickRecent" required></label>
    <datalist id="quickRecent"></datalist>
    <p id="quickSuggest" class="quick-suggest hidden"><button type="button" class="text-button" id="quickSwitch"></button></p>

@@ -1,7 +1,6 @@
-import {clock,dateKey,isDateKey,occursOn,parseDay,segment} from './calendar-model.js';
+import {dateKey,occursOn,segment} from './calendar-model.js';
 
 const dinner={start:17*60,end:20*60};
-const training={start:6*60,end:21*60};
 
 function openWindows(events,date,hours,now){
  const currentMinute=now.getHours()*60+now.getMinutes()+Math.ceil((now.getSeconds()+now.getMilliseconds()/1000)/60);
@@ -31,14 +30,3 @@ export function dinnerAvailability(events,dates,now=new Date()){
  return new Map(dates.map(date=>[date,Math.max(0,...openWindows(events,date,dinner,now).map(slot=>slot.end-slot.start))]));
 }
 
-export function nextWorkoutTime(events,date,duration,now=new Date()){
- if(!isDateKey(date)||date<dateKey(now)||!Number.isFinite(duration)||duration<=0)return null;
- for(const window of openWindows(events,date,training,now)){
-  const start=Math.ceil(window.start/5)*5;
-  if(start+duration>window.end)continue;
-  const startTime=parseDay(date),endTime=parseDay(date);
-  startTime.setMinutes(start);endTime.setMinutes(start+duration);
-  return {time:clock(startTime),end:clock(endTime)};
- }
- return null;
-}

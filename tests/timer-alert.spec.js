@@ -32,17 +32,3 @@ test('The cooking timer chimes and vibrates when it ends',async({page})=>{
  expect(await page.evaluate(()=>window.alerts)).toEqual({tones:2,vibrations:[[200,100,200]],contexts:1});
 });
 
-test('The workout rest timer chimes and vibrates when rest is over',async({page})=>{
- await page.clock.install({time:new Date('2026-12-03T16:00:00Z')});
- await page.addInitScript(recordAlerts);
- await page.addInitScript(()=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-workouts-device',JSON.stringify({profile:{focus:'upper',equipment:['dumbbells']},sessions:[]}));});
- await page.route('**/api/google/status',route=>route.fulfill({json:{connected:false,configured:false}}));
- await page.goto('/');
- await page.locator('[data-app=workouts]').first().click();
- await page.locator('.workout-next [data-workout-start]').click();
- await page.selectOption('#workoutRestDuration','60');
- await page.click('#workoutRestStart');
- await page.clock.fastForward(61000);
- await expect(page.locator('#workoutRestStatus')).toHaveText('Rest complete.');
- expect(await page.evaluate(()=>window.alerts)).toEqual({tones:2,vibrations:[[200,100,200]],contexts:1});
-});

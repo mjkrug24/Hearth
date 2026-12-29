@@ -2,7 +2,6 @@ import {installCookingMode} from './cooking-mode.js';
 import {createTodayBoard} from './today-board.js';
 import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,friendlyDay,dateRange} from './calendar-model.js';
 import {recipes,hasIngredient,recipeSourceUrl} from './recipes.js';
-import {installWorkouts} from './workout-ui.js';
 import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
@@ -19,12 +18,11 @@ import {amountWithUnit,kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingCha
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const paths={check:'m5 12.5 4.5 4.5L19 7',home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
-paths.workouts='M3 8v8m3-10v12m3-8h6m3-4v12m3-10v8';
 paths.media='M3 5h18v14H3zM10 9l5 3-5 3z';
 paths.book='M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2v15';
 paths.film='M3 4h18v16H3zm4 0v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4';
 paths.series='M3 5h18v13H3zm4 16h10M8 1l4 4 4-4';
-const destinations=['home','calendar','meals','shopping','workouts','media'];
+const destinations=['home','calendar','meals','shopping','media'];
 // The bar shows five places: Tasks and Shopping share Lists, and Media sits in the header.
 export const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||paths.plus}"/></svg>`;
 const button=(label,attrs='',style='button')=>`<button type="button" class="${style}" ${attrs}>${label}</button>`;
@@ -94,7 +92,7 @@ export function installHousehold(ctx){
  const label=name=>name[0].toUpperCase()+name.slice(1);
 
  // Reuse the existing forms and their accessible labels in focused destinations.
- $('.app-tabs').innerHTML=['home','calendar','meals','lists','workouts'].map(n=>n==='lists'?
+ $('.app-tabs').innerHTML=['home','calendar','meals','lists'].map(n=>n==='lists'?
   button(icon('shopping')+'<span>Shopping</span>','data-nav="lists" aria-label="Shopping"','nav-item'):
   button(icon(n)+`<span>${label(n)}</span>`,`data-app="${n}" aria-label="${label(n)}"`,'nav-item')).join('');
  $('#pbAccountBtn').insertAdjacentHTML('beforebegin',button(icon('media'),'data-app="media" aria-label="Media" title="Media"','icon nav-media'));
@@ -156,7 +154,7 @@ export function installHousehold(ctx){
  $('#macroManualForm .macro-target-grid').insertAdjacentHTML('afterend','<label class="food-log-source">Nutrition source<select id="macroManualSource"><option value="entered">Entered values</option><option value="label">Package label</option><option value="reference">Reference data</option><option value="estimate">Estimate</option></select></label>');
  const mobileAccount=$('#accountBtn');mobileAccount.innerHTML=icon('account')+'<span>Account</span>';
 
- const workspaces={calendar:$('#calendarWorkspace'),home:$('#homeWorkspace'),workouts:$('#workoutWorkspace'),media:$('#mediaWorkspace')};
+ const workspaces={calendar:$('#calendarWorkspace'),home:$('#homeWorkspace'),media:$('#mediaWorkspace')};
  const workspace=destination=>Object.hasOwn(workspaces,destination)?workspaces[destination]:workspaces.home;
  const scrollElement=destination=>destination==='calendar'?$('#calendarContent'):workspace(destination);
  const scrollKey=()=>state.app+'/'+(sections[state.app]||'');
@@ -216,11 +214,11 @@ export function installHousehold(ctx){
    const subtitle=$('#homeWorkspace .workspace-subtitle');
    subtitle.classList.toggle('hidden',destination!=='home');
   }
-  if(destination!=='media'){render();if(destination==='workouts')workouts.render();}
+  if(destination!=='media')render();
   // The calendar places its own first scroll position (the current month or hour), so only restore a remembered one.
   const savedScroll=scrollPositions.get(scrollKey());if(savedScroll!=null||destination!=='calendar')scrollElement(destination).scrollTop=savedScroll||0;
   if(refresh&&destination==='media')ctx.loadMedia();
-  else if(refresh){if(destination!=='calendar'&&destination!=='workouts')loadHome();sync();}
+  else if(refresh){if(destination!=='calendar')loadHome();sync();}
  }
  $$('[data-app]').forEach(b=>b.onclick=()=>navigate(b.dataset.app));
  $('[data-nav=lists]').onclick=()=>navigate('shopping');
@@ -885,10 +883,9 @@ export function installHousehold(ctx){
   }
   if(goSection==='list')$('#shoppingTab-list').focus();
  }
- document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-home-workout')){navigate('workouts');workouts.openNext();}if(b.dataset.go)openDashboardLink(b);if(b.dataset.pick){const id=b.dataset.pick,meal=selectedMeal;$('#pickerDialog').close();openRecipe(id,pickerDay,meal?{...meal,recipeSnapshot:null}:null);}if(b.dataset.startMeal){const meal=homeItems('meals').find(m=>m.id===b.dataset.startMeal);if(meal)startMeal(meal);}if(b.dataset.eatenMeal){const meal=homeItems('meals').find(m=>m.id===b.dataset.eatenMeal);if(meal)logMealEaten(meal);}if(b.dataset.moveMeal)await moveMealLater(b);if(b.dataset.cook)cook(homeItems('meals').find(m=>m.id===b.dataset.cook));if(b.dataset.changeMeal){const m=homeItems('meals').find(m=>m.id===b.dataset.changeMeal);openPicker(m.due,m);}if(b.dataset.postpone){postponed=homeItems('tasks').find(t=>t.id===b.dataset.postpone);$('#postponeDate').value=postponed.due||today();$('#postponeError').textContent='';$('#postponeDialog').showModal();}if(b.dataset.skip)await complete('tasks',homeItems('tasks').find(t=>t.id===b.dataset.skip),true,true);if(b.id==='importRecipes')await importRecipes();if(b.id==='findUseSoon'){$('#recipeUseSoon').checked=true;navigate('meals');chooseSection('meals','recipes');}});
+ document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go)openDashboardLink(b);if(b.dataset.pick){const id=b.dataset.pick,meal=selectedMeal;$('#pickerDialog').close();openRecipe(id,pickerDay,meal?{...meal,recipeSnapshot:null}:null);}if(b.dataset.startMeal){const meal=homeItems('meals').find(m=>m.id===b.dataset.startMeal);if(meal)startMeal(meal);}if(b.dataset.eatenMeal){const meal=homeItems('meals').find(m=>m.id===b.dataset.eatenMeal);if(meal)logMealEaten(meal);}if(b.dataset.moveMeal)await moveMealLater(b);if(b.dataset.cook)cook(homeItems('meals').find(m=>m.id===b.dataset.cook));if(b.dataset.changeMeal){const m=homeItems('meals').find(m=>m.id===b.dataset.changeMeal);openPicker(m.due,m);}if(b.dataset.postpone){postponed=homeItems('tasks').find(t=>t.id===b.dataset.postpone);$('#postponeDate').value=postponed.due||today();$('#postponeError').textContent='';$('#postponeDialog').showModal();}if(b.dataset.skip)await complete('tasks',homeItems('tasks').find(t=>t.id===b.dataset.skip),true,true);if(b.id==='importRecipes')await importRecipes();if(b.id==='findUseSoon'){$('#recipeUseSoon').checked=true;navigate('meals');chooseSection('meals','recipes');}});
  document.addEventListener('click',event=>{const menu=event.target.closest('.meal-menu');for(const other of $$('.meal-menu[open]'))if(other!==menu||event.target.closest('button'))other.open=false;});
  document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const menu=event.target.closest('.meal-menu[open]');if(menu){event.preventDefault();menu.open=false;menu.querySelector('summary').focus();}});
- const workouts=installWorkouts(ctx);
  const tools=installMealTools({home:currentHome,recipes:allRecipes,hidden:hiddenRecipes,targets:macroTargets,logs:macroLogs,favorites,scope:activityKey,save:saveFoodChange,planningEvents:ctx.planningEvents,toast});
  $('#draftTodayMeals').onclick=()=>tools.openDraft(macroDate());
  $('#draftWeekMeals').onclick=()=>tools.openDraft(weekDay);
@@ -949,7 +946,7 @@ export function installHousehold(ctx){
    openMacroEditor(null,true,{...values,date:today()});
    $('#macroEntryDate').value=today();
   }}));
-  return [...recipes,...foods,...workouts.quickAddActions()];
+  return [...recipes,...foods];
  }
- return {navigate,render,renderMacros,refreshWorkouts:workouts.render,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,saveGroceries,getShoppingScope:activityKey,openPlace,restoreItems:changes=>batch('Restore from backup',changes)};
+ return {navigate,render,renderMacros,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,saveGroceries,getShoppingScope:activityKey,openPlace,restoreItems:changes=>batch('Restore from backup',changes)};
 }

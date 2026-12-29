@@ -1,7 +1,7 @@
 {
   "name": "Hearth",
   "short_name": "Hearth",
-  "description": "Shared household calendar, tasks, groceries, meal planning, food log, and workouts.",
+  "description": "Shared household calendar, tasks, groceries, meal planning, and food log.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -52,19 +52,6 @@
       "short_name": "Food log",
       "description": "Log what you ate today",
       "url": "/#food-log",
-      "icons": [
-        {
-          "src": "icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "Workouts",
-      "short_name": "Workouts",
-      "description": "Open today’s workout",
-      "url": "/#workouts",
       "icons": [
         {
           "src": "icon-192.png",

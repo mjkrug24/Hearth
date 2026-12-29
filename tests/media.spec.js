@@ -46,7 +46,7 @@ test('Media keeps the workspace open while launching services and remembers the 
  await expect(workspace).toBeVisible();
 
  const tabs=nav.getByRole('button');
- await expect(tabs).toHaveCount(5);
+ await expect(tabs).toHaveCount(4);
  for(const width of [320,768,1440]){
   await page.setViewportSize({width,height:844});
   for(const theme of ['light','dark']){
