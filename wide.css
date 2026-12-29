@@ -44,6 +44,7 @@
  #dashboard .today-main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch}
  #dashboard .today-side{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr}
  #dashboard .today-tasks{grid-template-rows:1fr auto}
+ #dashboard .today-tasks.fitting{grid-template-rows:auto auto;align-content:start;align-items:start}
  #dashboard .today-side>.home-cooking{display:none}
  /* The week ahead: seven even columns, each a day's plans with its meal. */
  #dashboard .today-week{grid-column:1/-1}

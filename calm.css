@@ -776,3 +776,15 @@ dialog .people-list li{padding:0}
  .today-meal-heading .macro-day-controls{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);flex:none;flex-wrap:nowrap;width:max-content}
  .macro-day-controls>.day-steps{margin-left:0}
 }
+
+/* Home's Shopping card: a short read-only list under To do (today-board.js fits it to the space). */
+.shop-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.shop-heading>*,.today-shopping .shop-heading>*{margin:0}
+.today-shopping .shop-heading .muted{font-size:14px}
+.shop-list{list-style:none;margin:8px 0 0;padding:0}
+.shop-list>li{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:7px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
+.shop-list>li:first-child{border-top:0}
+.shop-list>li.hidden{display:none}
+.shop-list span{min-width:0;overflow-wrap:anywhere}
+.shop-list small{flex:none;max-width:50%;text-align:right;font-size:13px;color:var(--muted)}
+[data-more]:empty{display:none}

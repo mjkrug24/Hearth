@@ -1,7 +1,8 @@
 // Today page: one timeline of events and meals, a to-do list, and summary cards.
 import {escapeHTML as esc,occursOn,friendlyDay,parseDay,addDays,dateKey} from './calendar-model.js';
 import {macroCalories,dayCalories,dayMacros} from './nutrition.js';
-import {recipeFor,useSoon} from './household-model.js';
+import {listName,recipeFor,useSoon} from './household-model.js';
+import {buyingText,packFor} from './purchase-sizes.js';
 import {caloriesLeft,macroRings} from './macro-rings.js';
 import {dayNutrition} from './meal-week.js';
 import {thawReminders} from './leftovers.js';
@@ -23,6 +24,32 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
   const note=upcoming.counted?`${upcoming.calories.toLocaleString()}${upcoming.counted<upcoming.total?'+':''} kcal still planned${goal?` · ${Math.max(0,goal-calories-upcoming.calories).toLocaleString()} left`:''}`:goal?caloriesLeft(calories,goal):'';
   return {rings:macroRings({calories,totals,targets}),note:note?`<p class="macro-note">${note}</p>`:''};
  }
+ // To do comes first, then as much of the shopping list as fits. On wide screens the two share a column beside
+ // Today's plan and Nutrition: tasks past the first few, then items to buy, show only while that column has room,
+ // so neither makes the row taller. Smaller screens stack the cards and show a short list.
+ const perGroup=4,stackedItems=5,wide=matchMedia('(min-width:1100px)');
+ function fitCards(){
+  const column=$('#dashboard .today-tasks');if(!column?.checkVisibility())return;
+  const [todo,shopping]=column.children,items=[...shopping.querySelectorAll('.shop-list>li')],groups=[...todo.querySelectorAll('.todo-group')].map(group=>[...group.querySelectorAll('li')]);
+  const show=(row,shown)=>row.classList.toggle('hidden',!shown);
+  for(const rows of groups)rows.forEach((row,index)=>show(row,index<perGroup));
+  items.forEach((row,index)=>show(row,!wide.matches&&index<stackedItems));
+  if(wide.matches){
+   const room=column.clientHeight,gap=parseFloat(getComputedStyle(column).rowGap)||0;
+   column.classList.add('fitting');
+   const fits=()=>todo.offsetHeight+gap+shopping.offsetHeight<=room+1;
+   for(let index=perGroup;groups.some(rows=>rows.length>index);index++){
+    const next=groups.map(rows=>rows[index]).filter(Boolean);
+    next.forEach(row=>show(row,true));if(!fits()){next.forEach(row=>show(row,false));break;}
+   }
+   for(const row of items){show(row,true);if(!fits()){show(row,false);break;}}
+   column.classList.remove('fitting');
+  }
+  const waiting=rows=>rows.filter(row=>row.classList.contains('hidden')).length,more=(card,rows)=>{const count=waiting(rows);card.querySelector('[data-more]').textContent=count&&count<rows.length?`+${count} more · `:'';};
+  // With no items showing, the count beside the heading already says how many there are.
+  more(todo,groups.flat());more(shopping,items);
+ }
+ new ResizeObserver(fitCards).observe($('#dashboard'));
  // The seven days after today, for wide screens; smaller ones keep the Coming up card instead.
  function weekAhead(day){
   const events=displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')),recipes=allRecipes();
@@ -57,12 +84,12 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
   const tasks=homeItems('tasks').filter(t=>!t.done&&(!t.due||t.due<=day)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
   const later=homeItems('tasks').filter(t=>!t.done&&t.due>day).length;
   // Under a heading per person, then the household; a long list shows its first few and links to the rest.
-  const perGroup=4,todoRow=task=>`<li><label class="todo-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}${task.due&&task.due<day?`<small class="error">${esc(friendlyDay(task.due,day))}</small>`:''}</span></label></li>`;
+  const todoRow=task=>`<li><label class="todo-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}${task.due&&task.due<day?`<small class="error">${esc(friendlyDay(task.due,day))}</small>`:''}</span></label></li>`;
   const groups=taskGroups(tasks);
-  const taskRows=groups.map(({label,tasks:own},index)=>`<section class="todo-group" aria-labelledby="todoGroup${index}"><h3 id="todoGroup${index}">${esc(label)}</h3><ul class="todo-list">${own.slice(0,perGroup).map(todoRow).join('')}</ul></section>`).join('');
+  const taskRows=groups.map(({label,tasks:own},index)=>`<section class="todo-group" aria-labelledby="todoGroup${index}"><h3 id="todoGroup${index}">${esc(label)}</h3><ul class="todo-list">${own.map(todoRow).join('')}</ul></section>`).join('');
   const thawRows=thawReminders(homeItems('meals'),day).map(meal=>`<li class="todo-thaw"><div><strong>Thaw tomorrow’s ${esc(mealSlot(meal))}</strong><small class="muted">Move the ${esc(recipeFor(meal,allRecipes())?.name||meal.name)} from the freezer to the fridge tonight.</small></div></li>`).join('');
-  const groceries=homeItems('groceries').filter(item=>!item.done).length,expiring=useSoon(homeItems('pantry')).length;
-  const remaining=groups.reduce((sum,group)=>sum+Math.max(0,group.tasks.length-perGroup),0);
+  const pantry=homeItems('pantry'),groceries=homeItems('groceries').filter(item=>!item.done),expiring=useSoon(pantry).length;
+  const shopRows=groceries.map(item=>`<li><span>${esc(listName(item.name))}</span><small>${esc(buyingText(item,packFor(item,pantry)).buy||'')}</small></li>`).join('');
   // Wide screens show two upcoming meals and link to the week plan for the rest.
   const cooking=cookingRows(day),cookingMore=(cooking.match(/class="upcoming-meal"/g)||[]).length-2;
   renderRegion(dashboard,`
@@ -74,10 +101,10 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
     <div class="today-tasks">
     <section class="today-section today-todo" aria-labelledby="todayTodoHeading"><h2 id="todayTodoHeading">To do</h2>
      ${thawRows||taskRows?`${thawRows?`<ul class="todo-list">${thawRows}</ul>`:''}<div class="todo-groups">${taskRows}</div>`:'<p class="muted">Nothing due today.</p>'}
-     <div class="today-actions">${button((remaining>0?remaining+' more · ':'')+(later?`${later} upcoming · `:'')+'All tasks '+icon('next'),'data-go="tasks"','text-button')}</div>
+     <div class="today-actions">${button('<span data-more></span>'+(later?`${later} upcoming · `:'')+'All tasks '+icon('next'),'data-go="tasks"','text-button')}</div>
     </section>
-    <article class="summary-card today-shopping"><h2>Shopping</h2><p class="summary-figure">${groceries} <small>${groceries===1?'item':'items'} to buy</small></p>
-     ${expiring?`<p class="muted">${expiring} pantry ${expiring===1?'item':'items'} to use soon</p>`:''}${button('Open shopping list '+icon('next'),'data-go="shopping" data-go-section="list"','text-button')}</article>
+    <article class="summary-card today-shopping"><div class="shop-heading"><h2>Shopping</h2><p class="muted">${groceries.length?`${groceries.length} to buy`:'Nothing to buy'}</p></div>${shopRows?`<ul class="shop-list">${shopRows}</ul>`:''}
+     ${expiring?`<p class="muted">${expiring} pantry ${expiring===1?'item':'items'} to use soon</p>`:''}${button('<span data-more></span>Open shopping list '+icon('next'),'data-go="shopping" data-go-section="list"','text-button')}</article>
     </div>
    </div>
    <div class="today-side" role="complementary" aria-label="Summaries">
@@ -85,6 +112,7 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
     <article class="summary-card home-cooking"><h2>Coming up</h2>${cooking}${button((cookingMore>0?cookingMore+' more · ':'')+'Week plan '+icon('next'),'data-go="meals" data-go-section="week" hidden','text-button home-week-link')}</article>
    </div>
    ${weekAhead(day)}`,$('[data-app=home]'));
+  fitCards();
  }
  return {render:dashboard};
 }
