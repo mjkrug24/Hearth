@@ -768,3 +768,11 @@ dialog .people-list li{padding:0}
 .summary-people{display:grid;gap:10px;margin-bottom:6px}
 .summary-people section+section{border-top:1px solid var(--line);padding-top:10px}
 .summary-people h3{font-size:15px;font-weight:650;line-height:1.2}
+
+/* Desktop: the day steps up beside the tabs and centers on the page, so tabs, day and plan buttons share one row. */
+@media(min-width:1100px){
+ #homeWorkspace #mealTodayPanel>.today-meal-heading{position:relative;min-height:46px;margin-top:-64px;justify-content:flex-end;pointer-events:none}
+ .today-meal-heading>*{pointer-events:auto}
+ .today-meal-heading .macro-day-controls{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);flex:none;flex-wrap:nowrap;width:max-content}
+ .macro-day-controls>.day-steps{margin-left:0}
+}
