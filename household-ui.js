@@ -801,6 +801,8 @@ export function installHousehold(ctx){
  const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,renderRegion,button,icon,toast,getScope:activityKey,saveGroceries,clearList,onOrderSaved:orderSaved,
   readProducts:()=>savedProducts(),
   saveProducts:products=>savePantryPreference('remembered-products','rememberedProducts',products),
+  readWalmart:()=>read('hearth-walmart-products-'+state.homeAccount,[]),
+  saveWalmart:products=>savePantryPreference('walmart-products','walmartProducts',products),
   readRules:()=>read('hearth-staple-rules-'+state.homeAccount,[]),
   saveRules:rules=>savePantryPreference('staple-rules','stapleRules',rules)});
  const whoField=(id,before)=>whoAteField({id,before,people:eaters,current:currentPerson});

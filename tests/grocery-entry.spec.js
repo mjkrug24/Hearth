@@ -289,7 +289,7 @@ test('Empty lists and an unplanned week hide actions that have nothing to act on
  await openList(page,'shopping');
  await expect(page.locator('.shopping-tools')).toBeHidden();
  await page.fill('#groceryForm input[name=name]','Milk');await page.locator('#groceryForm').getByRole('button',{name:'Add',exact:true}).click();
- await expect(page.getByRole('button',{name:'Shop at Walmart'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Add to Walmart cart'})).toBeVisible();
  await showList(page,'pantry');
  await expect(page.locator('#pantrySearch')).toBeHidden();
  await page.fill('#pantryForm input[name=name]','Rice');await page.locator('#pantryForm').getByRole('button',{name:'Add',exact:true}).click();

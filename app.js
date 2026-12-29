@@ -128,7 +128,7 @@ function applyPocketBaseSettings(data,previous,authoritative){
   write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();
  }
  if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}
- for(const [name,key] of [['favorites','favorites'],['hiddenRecipes','hidden-recipes'],['macroLogs','macro-logs'],['rememberedProducts','remembered-products'],['stapleRules','staple-rules'],['bodyWeights','body-weights'],['peopleWeights','people-weights']]){
+ for(const [name,key] of [['favorites','favorites'],['hiddenRecipes','hidden-recipes'],['macroLogs','macro-logs'],['rememberedProducts','remembered-products'],['stapleRules','staple-rules'],['bodyWeights','body-weights'],['peopleWeights','people-weights'],['walmartProducts','walmart-products']]){
   if(Array.isArray(data[name]))write('hearth-'+key+'-'+state.homeAccount,data[name]);
   else if(authoritative||removed(name))write('hearth-'+key+'-'+state.homeAccount,[]);
  }
@@ -246,12 +246,12 @@ $('#downloadBackup').onclick=()=>{
  downloadJSON(backupFileName(),buildBackup({
   household:Object.fromEntries(kinds.map(kind=>[kind,homeItems(kind)])),
   personal:{favorites:personal('favorites',[]),hiddenRecipes:personal('hidden-recipes',[]),macroTargets:personal('macro-targets',null),macroLogs:personal('macro-logs',[]),
-   workouts:personal('workouts',{}),rememberedProducts:personal('remembered-products',[]),stapleRules:personal('staple-rules',[]),bodyWeights:personal('body-weights',[]),peopleTargets:personal('people-targets',{}),peopleWeights:personal('people-weights',[])},
+   workouts:personal('workouts',{}),rememberedProducts:personal('remembered-products',[]),stapleRules:personal('staple-rules',[]),bodyWeights:personal('body-weights',[]),peopleTargets:personal('people-targets',{}),peopleWeights:personal('people-weights',[]),walmartProducts:personal('walmart-products',[])},
   calendar:{localEvents:read('hearth-events',[]).filter(event=>!event.googleEventId),hiddenCalendars:state.hidden||[],calendarColors:read(calColorKey,{})}
  }));
  toast('Backup downloaded.');
 };
-const personalKeys={favorites:'favorites',hiddenRecipes:'hidden-recipes',macroTargets:'macro-targets',macroLogs:'macro-logs',workouts:'workouts',rememberedProducts:'remembered-products',bodyWeights:'body-weights',peopleTargets:'people-targets',peopleWeights:'people-weights',stapleRules:'staple-rules'};
+const personalKeys={favorites:'favorites',hiddenRecipes:'hidden-recipes',macroTargets:'macro-targets',macroLogs:'macro-logs',workouts:'workouts',rememberedProducts:'remembered-products',bodyWeights:'body-weights',peopleTargets:'people-targets',peopleWeights:'people-weights',walmartProducts:'walmart-products',stapleRules:'staple-rules'};
 $('#restoreBackup').onclick=()=>$('#restoreBackupFile').click();
 $('#restoreBackupFile').onchange=async event=>{
  const file=event.target.files?.[0];event.target.value='';if(!file)return;

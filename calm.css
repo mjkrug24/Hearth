@@ -797,3 +797,18 @@ dialog .people-list li{padding:0}
  /* Seven narrow columns: two lines of a title are enough until the row is opened. */
  .timeline:has(.time-day~.time-day):not(:has([data-all-day][aria-expanded=true])) .all-day-items :is(.event-chip,.cal-task span){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 }
+
+/* Add to Walmart cart */
+.walmart-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.walmart-row strong{display:block;font-weight:600;overflow-wrap:anywhere}
+.walmart-row small{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.walmart-row input[type=number]{width:68px;min-height:44px}
+.walmart-row input[type=url]{width:190px;min-height:44px}
+#walmartDialog details{margin:12px 0}
+#walmartDialog textarea{width:100%;box-sizing:border-box}
+#walmartDialog h3{margin:18px 0 4px;font-size:16px}
+#walmartDialog .walmart-send{position:sticky;bottom:-28px;margin:12px -28px 0;padding:14px 28px;background:var(--card);border-top:1px solid var(--line)}
+#walmartSend{flex:1;text-align:center;text-decoration:none}
+#walmartDialog a.button{text-decoration:none}
+#walmartGroups{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:600px){.walmart-row:has([type=url]){grid-template-columns:minmax(0,1fr) auto}.walmart-row input[type=url]{grid-column:1/-1;width:100%}}
