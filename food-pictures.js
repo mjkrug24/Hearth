@@ -2,7 +2,7 @@
 // picture for the item's name, otherwise one for its aisle.
 // Pictures are from Ingredient Atlas (CC0; see images/items/LICENSE.txt).
 import {escapeHTML as esc} from './calendar-model.js';
-import {aisleFor} from './household-model.js';
+import {aisleFor} from './food-aisles.js';
 import {normalizedFood} from './planning.js';
 import {pictureNames} from './food-picture-names.js';
 

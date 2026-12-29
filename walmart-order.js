@@ -3,6 +3,8 @@
 // the order page the title is the nearest line above it, on the invoice they share one line. Prices,
 // savings, statuses, totals and the buyer's details are left out.
 
+import {probablyNotFood} from './food-aisles.js';
+
 const attributeLine=/^(multipack quantity|pack quantity|number of [a-z ]+|flavor|size|count|color|scent|style|variety|pack size|capacity)\s*:\s*(.+)$/i;
 const labelLine=/^[a-z][a-z '&-]{0,30}:\s*\S/i;
 const qtyLine=/^(?:qty|quantity)\s*:?\s*(\d+(?:\.\d+)?)$/i;
@@ -187,6 +189,4 @@ export function pantryNameFor(title,known=[]){
  return chosen.charAt(0).toUpperCase()+chosen.slice(1);
 }
 
-// Things a grocery order often includes that don't belong in a food pantry.
-const household=/\b(?:paper towels?|toilet paper|bath tissue|facial tissues?|tissues|napkins?|paper plates?|trash bags?|garbage bags?|kitchen bags?|storage bags?|sandwich bags?|freezer bags?|zipper bags?|aluminum foil|foil|plastic wrap|parchment|detergent|dish soap|dishwasher|hand soap|body wash|bar soap|shampoo|conditioner|toothpaste|toothbrush(?:es)?|mouthwash|floss|deodorant|lotion|razors?|shaving|diapers?|wipes|batter(?:y|ies)|light bulbs?|cleaner|disinfect\w*|bleach|sponges?|laundry|fabric softener|dryer sheets|air freshener|candles?|dog food|cat food|cat litter|litter|pet food|ibuprofen|acetaminophen|vitamins|multivitamin|vitamin \w+ (?:tablets|capsules|softgels|gummies)|bandages?|cotton swabs?|cotton balls?|makeup|nail polish)\b/i;
-export const probablyNotFood=title=>household.test(String(title||''));
+export {probablyNotFood};

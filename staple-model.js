@@ -1,5 +1,6 @@
 import {dateKey} from './calendar-model.js';
-import {aisleFor,foodKey,ingredientBaseAmount,ingredientKey,pantryAvailableOn,plannedGroceryAmount,quantity,stockCovers} from './household-model.js';
+import {foodKey,ingredientBaseAmount,ingredientKey,pantryAvailableOn,plannedGroceryAmount,quantity,stockCovers} from './household-model.js';
+import {aisleFor} from './food-aisles.js';
 import {foodMeasure,ingredientUnits} from './nutrition.js';
 
 export const stapleLimit=100;

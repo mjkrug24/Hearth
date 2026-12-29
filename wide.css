@@ -205,11 +205,12 @@
 }
 /* Room for two columns of items inside each card. */
 @media(min-width:1600px){
- #activeGroceries{columns:2;column-gap:32px;margin-top:18px}
- #activeGroceries>.list-group{break-inside:avoid;border-bottom:0}
- #activeGroceries>.list-group:first-child>h3{margin-top:0}
- #activeGroceries:not(:has(>.list-group:nth-child(2))){columns:1}
- #pantryList:has(>.list-row:nth-child(2)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+ :is(#activeGroceries,#pantryList:has(>.list-group)){columns:2;column-gap:32px;margin-top:18px}
+ :is(#activeGroceries,#pantryList)>.list-group{border-bottom:0}
+ #activeGroceries>.list-group,#pantryList>.list-group>.list-row{break-inside:avoid}
+ #pantryList>.list-group>h3{break-after:avoid}
+ :is(#activeGroceries,#pantryList)>.list-group:first-child>h3{margin-top:0}
+ :is(#activeGroceries,#pantryList):not(:has(>.list-group:nth-child(2))){columns:1}
 }
 
 /* Full-width layout: calendar-media .

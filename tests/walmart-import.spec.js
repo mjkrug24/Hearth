@@ -95,7 +95,7 @@ test('A pasted Walmart order fills the pantry and takes bought groceries off the
  await review.getByRole('button',{name:'Add 4 items to pantry'}).click();
  await expect(review).toBeHidden();
 
- await expect(page.locator('#pantryList .item-copy strong')).toHaveText(['Chicken breast','Spinach','Tomato','Eggs'],{useInnerText:true});
+ await expect(page.locator('#pantryList .item-copy strong')).toHaveText(['Eggs','Chicken breast','Spinach','Tomato'],{useInnerText:true});
  await expect(page.locator('#pantryList')).not.toContainText('paper towels');
  await showList(page,'list');
  await expect(page.locator('#groceryList')).toContainText('Bread');

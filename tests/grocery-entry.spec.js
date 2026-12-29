@@ -208,7 +208,7 @@ test('The list capitalizes names and says how many to buy of half-used countable
  await expect(onion.locator('.item-amount')).toHaveText('1');await expect(onion.locator('small')).toHaveText('Need ½');
  await expect(page.locator('#activeGroceries .list-row',{hasText:'Olive oil'}).locator('.item-amount')).toHaveText('17 fl oz bottle');
  // A canned tomato is shelved with the pantry staples, not produce.
- await expect(page.locator('#activeGroceries .list-group',{hasText:'Tomato'}).locator('h3')).toHaveText('Pantry & other');
+ await expect(page.locator('#activeGroceries .list-group',{hasText:'Tomato'}).locator('h3')).toHaveText('Dry goods');
 });
 
 test('A checked grocery stays in place for a moment, can be unticked there, then moves to Purchased',async({page})=>{

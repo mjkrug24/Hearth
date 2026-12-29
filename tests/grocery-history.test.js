@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {aisleOf,groupByAisle} from '../food-aisles.js';
 import assert from 'node:assert/strict';
 import {groceryHistory} from '../household-model.js';
 
@@ -27,10 +28,13 @@ test('fractional amounts of whole-bought items say how many to buy',async()=>{
 });
 
 test('groceries land in the right aisle, using the unit for canned and bottled goods',async()=>{
- const {aisleFor}=await import('../household-model.js');
- const cases=[['eggs',,'Dairy & eggs'],['eggplant',,'Produce'],['peanut butter',,'Pantry & other'],['butter',,'Dairy & eggs'],['black pepper',,'Pantry & other'],['bell pepper',,'Produce'],
-  ['chicken broth',,'Pantry & other'],['chicken',,'Meat & seafood'],['tomato','can','Pantry & other'],['tomatoes','each','Produce'],['coconut milk','can','Pantry & other'],['milk','bottle','Dairy & eggs'],
-  ['frozen peas',,'Frozen'],['ice cream',,'Frozen'],['soy sauce',,'Pantry & other'],['heavy cream',,'Dairy & eggs'],['brown rice',,'Pantry & other']];
+ const {aisleFor}=await import('../food-aisles.js');
+ const cases=[['eggs',,'Dairy & eggs'],['eggplant',,'Produce'],['peanut butter',,'Dry goods'],['butter',,'Dairy & eggs'],['black pepper',,'Dry goods'],['bell pepper',,'Produce'],
+  ['chicken broth',,'Dry goods'],['chicken',,'Meat & seafood'],['tomato','can','Dry goods'],['tomatoes','each','Produce'],['coconut milk','can','Dry goods'],['milk','bottle','Dairy & eggs'],
+  ['frozen peas',,'Frozen'],['ice cream',,'Frozen'],['soy sauce',,'Dry goods'],['heavy cream',,'Dairy & eggs'],['brown rice',,'Dry goods'],
+  ['paper towels',,'Other'],['Dawn dish soap','bottle','Other'],['Ziploc bags',,'Other'],['trash bags',,'Other'],['shampoo','bottle','Other'],['dog food',,'Other'],
+  ['fruit cocktail','oz','Dry goods'],['fruit snacks',,'Dry goods'],['salt and pepper','pinch','Dry goods'],['egg noodles',,'Dry goods'],['potato chips',,'Dry goods'],['hot dog buns',,'Dry goods'],['Mandarin oranges','oz','Dry goods'],
+  ['oranges',,'Produce'],['Caesar salad kit',,'Produce'],['butter lettuce',,'Produce'],['spring mix',,'Produce'],['popcorn',,'Dry goods'],['Eggnog','cup','Dairy & eggs'],['American slices',,'Dairy & eggs'],['Tuna',,'Dry goods'],['tuna steak',,'Meat & seafood'],['Chicken Wings','pack','Meat & seafood'],['Protien Bars','box','Dry goods']];
  for(const [name,unit,aisle] of cases)assert.equal(aisleFor(name,unit),aisle,`${name} (${unit||'no unit'})`);
 });
 
@@ -53,4 +57,13 @@ test('amountWithUnit pluralizes counted units for list rows and leaves each and 
  const {amountWithUnit}=await import('../household-model.js');
  assert.deepEqual([[3,'cup'],[1,'cup'],[0.5,'gallon'],[2,'gallon'],[1.5,'cup'],[2,'fillet'],[2,'lb'],[3,'g'],[8,'each'],[2,''],[2,'cartons']].map(([n,u])=>amountWithUnit(n,u)),
   ['3 cups','1 cup','0.5 gallon','2 gallons','1.5 cups','2 fillets','2 lb','3 g','8 each','2 each','2 cartons']);
+});
+
+test('a chosen category wins, the old combined one is sorted again, and Other comes last',()=>{
+ assert.equal(aisleOf({name:'Coffee',aisle:'Farm stand'}),'Farm stand');
+ assert.equal(aisleOf({name:'Paper towels',aisle:'Pantry & other'}),'Other');
+ assert.equal(aisleOf({name:'Rice',aisle:'Pantry & other'}),'Dry goods');
+ assert.equal(aisleOf({name:'Fruit cocktail',unit:'oz',aisle:'Produce'}),'Dry goods');
+ assert.equal(aisleOf({name:'Tomatoes',aisle:'Produce'}),'Produce');
+ assert.deepEqual(groupByAisle([{name:'Soap'},{name:'Rice'},{name:'Spinach'},{name:'Oats'}]).map(([aisle,items])=>[aisle,items.length]),[['Dry goods',2],['Produce',1],['Other',1]]);
 });

@@ -1,6 +1,7 @@
 import {addDays,dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {ingredientUnits,tidyFood} from './nutrition.js';
-import {shoppingListText,listName,aisleFor,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,typicalKeepDays,useSoon} from './household-model.js';
+import {shoppingListText,listName,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,typicalKeepDays,useSoon} from './household-model.js';
+import {aisleFor,aisleOf,groupByAisle} from './food-aisles.js';
 import {itemPicture,photosByFood,shrinkPhoto} from './food-pictures.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
@@ -143,7 +144,8 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const id=box.dataset.check;clearTimeout(settling.get(id));settling.delete(id);
   if(box.checked)settling.set(id,setTimeout(()=>{settling.delete(id);renderShopping();},settleMs));
  });
- function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),shown=groceries.filter(i=>!i.done||settling.has(i.id)),settled=done.filter(i=>!settling.has(i.id)),aisles=[...new Set(shown.map(i=>i.aisle||aisleFor(i.name,i.unit)))].sort();
+ const byCategory=(items,row)=>groupByAisle(items).map(([aisle,own])=>`<section class="list-group"><h3>${esc(aisle)}</h3>${own.map(row).join('')}</section>`).join('');
+ function renderShopping(){const groceries=homeItems('groceries'),active=groceries.filter(i=>!i.done),done=groceries.filter(i=>i.done),shown=groceries.filter(i=>!i.done||settling.has(i.id)),settled=done.filter(i=>!settling.has(i.id));
   renderGrocerySuggestions();
   const meals=homeItems('meals'),recipes=allRecipes(),reductions=shoppingReductions(meals,recipes,homeItems('pantry'),groceries);
   const review=$('#reviewGroceryChanges');review.classList.toggle('hidden',!reductions.length);
@@ -169,7 +171,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const summary=`Purchased (${settled.length})`;
   if(purchasedSummary.textContent!==summary)purchasedSummary.textContent=summary;
   $('#groceryEmpty').classList.toggle('hidden',groceries.length>0);
-  renderRegion($('#activeGroceries'),aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${shown.filter(i=>(i.aisle||aisleFor(i.name,i.unit))===a).map(i=>renderRow(i,'groceries',groceryNote(i))).join('')}</section>`).join(''),$('#activeGroceries'));
+  renderRegion($('#activeGroceries'),byCategory(shown,i=>renderRow(i,'groceries',groceryNote(i))),$('#activeGroceries'));
   renderRegion($('#purchasedGroceries'),settled.map(i=>renderRow(i,'groceries')).join(''),settled.length?purchasedSummary:groceryName);
   if(focusPurchased&&!settled.length&&groceryName.checkVisibility())groceryName.focus({preventScroll:true});
   $('#clearShoppingList').parentElement.classList.toggle('hidden',!groceries.length);
@@ -179,7 +181,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const filtered=pantry.filter(item=>String(item.name).toLowerCase().includes(query)).sort((a,b)=>(sort==='expires'?(Number(a.amount<=0)-Number(b.amount<=0))||(isDateKey(a.expires)?a.expires:'9999-12-31').localeCompare(isDateKey(b.expires)?b.expires:'9999-12-31'):0)||a.name.localeCompare(b.name));
   const count=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+(pantry.length===1&&!query?' pantry item':' pantry items'):'';
   if($('#pantryCount').textContent!==count)$('#pantryCount').textContent=count;
-  renderRegion($('#pantryList'),filtered.map(i=>renderRow(i,'pantry')).join('')||(query?'<p class="muted">No pantry items match.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>Pantry is empty.</p></div>'),$('#pantrySearch'));
+  renderRegion($('#pantryList'),byCategory(filtered,i=>renderRow(i,'pantry'))||(query?'<p class="muted">No pantry items match.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>Pantry is empty.</p></div>'),$('#pantrySearch'));
   const soon=useSoon(pantry);$('#useSoon').classList.toggle('hidden',!soon.length);
   renderRegion($('#useSoon'),soon.length?'<strong>Use soon</strong><p>'+soon.map(i=>esc(i.name)+' · '+(i.expires<today()?'date passed':esc(friendlyDay(i.expires,today())))).join('<br>')+'</p>'+button('Find meals to use these','id="findUseSoon"','text-button'):'',$('#pantrySearch'));
   staples.render();
@@ -253,6 +255,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
     const stock={...existing,id:existing?.id||crypto.randomUUID(),kind:'pantry',name:row.name,unit:row.unit,
      expires:row.expires||'',amount:quantity((Number(existing?.amount)||0)+row.amount),done:false,
      ...(!existing?.picture&&purchase?.picture?{picture:purchase.picture}:{}),
+     ...(!existing?.aisle&&purchase&&aisleOf(purchase)!==aisleFor(purchase.name,purchase.unit)?{aisle:aisleOf(purchase)}:{}),
      ...(row.nutrition?{nutrition:row.nutrition}:{}),...(row.servingConversion?{servingConversion:row.servingConversion}:{})};
     const pack=packBought(row.name,row.amount,row.unit,purchased.find(item=>item.id===picked.id)?.packages);
     if(pack)stock.pack=pack;

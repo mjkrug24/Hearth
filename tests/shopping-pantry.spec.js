@@ -56,3 +56,25 @@ test('Items show a matching picture, and your own photo replaces it in both list
  await edit();await page.click('#itemPhotoClear');await page.getByRole('button',{name:'Save changes'}).click();
  await expect(pantry).toHaveAttribute('src','/images/items/milk.webp');
 });
+
+test('Shopping and Pantry share categories, and a pantry item can be moved to another',async({page})=>{
+ const row=(id,kind,name,x={})=>({id,kind,name,amount:1,unit:'each',done:false,...x});
+ await page.setViewportSize({width:1440,height:900});
+ await page.addInitScript(items=>{localStorage.setItem('hearth-guest','1');if(!localStorage.getItem('hearth-home'))localStorage.setItem('hearth-home',JSON.stringify(items));},{
+  groceries:[row('a','groceries','Paper towels',{aisle:'Pantry & other'}),row('b','groceries','Oats',{aisle:'Pantry & other'}),row('c','groceries','Spinach',{aisle:'Produce'})],
+  pantry:[row('d','pantry','Hand soap'),row('e','pantry','Rice'),row('f','pantry','Milk'),row('g','pantry','Ghee')]});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');await page.locator('[data-nav=lists]').click();
+ const heads=list=>page.locator(list+' .list-group>h3');
+ await expect(heads('#activeGroceries')).toHaveText(['Dry goods','Produce','Other']);
+ await expect(heads('#pantryList')).toHaveText(['Dairy & eggs','Dry goods','Other']);
+ const group=name=>page.locator('#pantryList .list-group').filter({has:page.getByRole('heading',{name,exact:true})});
+ await expect(group('Other')).toContainText('Hand soap');await expect(group('Dry goods')).toContainText('Ghee');
+ await page.locator('#pantryList [data-edit-item=g]').click();
+ await page.getByLabel('Category').fill('Dairy & eggs');await page.getByRole('button',{name:'Save changes'}).click();
+ await expect(group('Dairy & eggs')).toContainText('Ghee');
+ // Renaming something nobody filed by hand moves it by itself; the one filed by hand stays.
+ await page.locator('#pantryList [data-edit-item=e]').click();await page.locator('#itemName').fill('Shampoo');await page.getByRole('button',{name:'Save changes'}).click();
+ await expect(group('Other')).toContainText('Shampoo');
+ await page.reload();await expect(group('Dairy & eggs')).toContainText('Ghee');await expect(group('Other')).toContainText('Shampoo');
+});

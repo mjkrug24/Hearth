@@ -25,7 +25,7 @@ test('Planned shopping adds a new row without reopening purchased items and keep
  const changes=plannedShoppingChanges([{recipeSnapshot:mixed,servings:2}],[],pantry,[purchased]);
  assert.equal(changes.length,2);
  assert.deepEqual(changes.map(({item})=>[item.unit,item.amount]),[['each',2],['can',400]]);
- for(const {item} of changes){assert.notEqual(item.id,purchased.id);assert.equal(item.kind,'groceries');assert.equal(item.done,false);assert.equal(item.aisle,item.unit==='can'?'Pantry & other':'Produce');}
+ for(const {item} of changes){assert.notEqual(item.id,purchased.id);assert.equal(item.kind,'groceries');assert.equal(item.done,false);assert.equal(item.aisle,item.unit==='can'?'Dry goods':'Produce');}
  assert.notEqual(changes[0].item.id,changes[1].item.id);
  const next=applyChanges({groceries:[purchased]},changes);
  assert.deepEqual(plannedShoppingChanges([{recipeSnapshot:mixed,servings:2}],[],pantry,next.groceries),[]);

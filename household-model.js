@@ -3,6 +3,7 @@ import {normalizedFood,nextDue,stableUUID} from './planning.js';
 import {foodMeasure,ingredientUnits,singularWord,tidyFood} from './nutrition.js';
 import {withNutrition} from './recipes.js';
 import {taskChecklist} from './task-checklist.js';
+import {aisleFor,groupByAisle,keepsOnShelf} from './food-aisles.js';
 
 export const kinds=['tasks','groceries','pantry','meals','recipes'];
 export const mealSlots=['breakfast','lunch','dinner'];
@@ -350,22 +351,6 @@ export async function advanceChore(item,skipped=false,actor){
   ...(checklist.length?{checklist:checklist.map(step=>({...step,done:false}))}:{})}}];
 }
 export function useSoon(pantry,today=dateKey(new Date())){const end=dateKey(addDays(parseDay(today),7));return pantry.filter(i=>i.expires&&i.expires<=end&&i.amount>0).sort((a,b)=>a.expires.localeCompare(b.expires));}
-// The store aisle for a grocery. Pantry staples that share a word with fresh food (peanut butter,
-// black pepper, chicken broth) and anything sold in a can or bottle go to Pantry & other.
-const aisleRules=[
- ['Frozen',/\bfrozen\b|\bice cream\b/],
- ['Pantry & other',/\b(peanut|almond|cashew|nut) butter\b|\bblack pepper\b|\bpepper flakes\b|\bbroth\b|\bstock\b|\bsauce\b|\bpowder\b|\bcanned\b|\bdried\b|\bpaste\b|\bcoconut milk\b|\bbouillon\b/],
- ['Produce',/\beggplant\b/],
- ['Dairy & eggs',/\bmilk\b|\bcheese\b|\byogurt\b|\bbutter\b|\begg\b|\bcream\b|\bmozzarella\b|\bparmesan\b|\bcheddar\b|\bfeta\b/],
- ['Meat & seafood',/\bchicken\b|\bbeef\b|\bsalmon\b|\bfish\b|\bturkey\b|\bpork\b|\bshrimp\b|\bbacon\b|\bsausage\b|\bham\b|\bsteak\b|\bcod\b|\btilapia\b/],
- ['Produce',/tomato|potato|broccoli|spinach|carrot|onion|fruit|banana|lemon|lime|cucumber|avocado|pepper|garlic|lettuce|kale|apple|berr(y|ies)|mushroom|celery|zucchini|cabbage|ginger|cilantro|parsley|basil|squash|herb/],
-];
-export function aisleFor(name,unit){
- const n=normalizedFood(name);
- if(['can','bottle'].includes(String(unit||'').toLowerCase())&&!/\bmilk\b|\bcream\b/.test(n))return 'Pantry & other';
- return aisleRules.find(([,pattern])=>pattern.test(n))?.[0]||'Pantry & other';
-}
-
 // Typical days a fresh grocery keeps once home (fridge, or counter for bananas, bread and onions), kept on
 // the short side of common food-safety guidance. Used only to prefill an editable Expires date when
 // groceries are put away; shelf-stable, frozen and unknown foods get no guess. First match wins.
@@ -391,16 +376,14 @@ const keepRules=[
 const keepsLong=/\b(chips?|juice|crumbs?|jerky|crackers?|cereal|flour|sugar|oil|vinegar|jam|jelly|honey|syrup|pickles?|soup|beans in)\b/;
 export function typicalKeepDays(name,unit){
  const n=normalizedFood(name),aisle=aisleFor(name,unit);
- if(!n||aisle==='Frozen'||keepsLong.test(n)||aisleRules[1][1].test(n)||['can','jar'].includes(String(unit||'').toLowerCase()))return null;
+ if(!n||aisle==='Frozen'||keepsLong.test(n)||keepsOnShelf(n)||['can','jar'].includes(String(unit||'').toLowerCase()))return null;
  if(String(unit||'').toLowerCase()==='bottle'&&!/\b(milk|cream|kefir)\b/.test(n))return null;
  return keepRules.find(([,pattern])=>pattern.test(n))?.[0]??null;
 }
 
 // Plain text of the groceries still to buy, grouped by aisle, for pasting into a message or another app.
 export function shoppingListText(groceries=[],amountOf=item=>Number(item.amount)>0?`${item.amount} ${item.unit||'each'}`:''){
- const active=groceries.filter(item=>item?.name&&!item.done),aisles=new Map();
- for(const item of active){const aisle=item.aisle||aisleFor(item.name,item.unit);if(!aisles.has(aisle))aisles.set(aisle,[]);aisles.get(aisle).push(item);}
- return [...aisles].sort(([a],[b])=>a.localeCompare(b)).map(([aisle,items])=>aisle+'\n'+items.map(item=>{
+ return groupByAisle(groceries.filter(item=>item?.name&&!item.done)).map(([aisle,items])=>aisle+'\n'+items.map(item=>{
   const details=[amountOf(item),item.quantity].filter(Boolean).join(', ');
   return '- '+tidyFood(item.name,item.unit).name+(details?` (${details})`:'');
  }).join('\n')).join('\n\n');

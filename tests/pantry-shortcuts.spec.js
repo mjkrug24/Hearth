@@ -17,8 +17,9 @@ test('Pantry search and sorting retain filters and unfinished entries between ta
  await setup(page,{pantry:[item('Rice'),item('Apples','2026-09-20'),item('Spinach','2026-09-16'),item('Beans','2026-09-14',0)]});
  await go(page,'shopping');await showList(page,'pantry');
  const names=page.locator('#pantryList .item-copy strong');
- await expect(names).toHaveText(['Spinach','Apples','Rice','Beans']);
- await page.selectOption('#pantrySort','name');await expect(names).toHaveText(['Apples','Beans','Rice','Spinach']);
+ await expect(page.locator('#pantryList .list-group>h3')).toHaveText(['Dry goods','Produce']);
+ await expect(names).toHaveText(['Rice','Beans','Spinach','Apples']);
+ await page.selectOption('#pantrySort','name');await expect(names).toHaveText(['Beans','Rice','Apples','Spinach']);
  await page.getByLabel('Search pantry',{exact:true}).fill('  APP  ');await expect(names).toHaveText(['Apples']);await expect(page.locator('#pantryCount')).toHaveText('1 of 4 pantry items');
  await page.getByLabel('Pantry ingredient',{exact:true}).fill('Still entering this');await page.getByLabel('Pantry amount',{exact:true}).fill('2');
  await go(page,'meals');await go(page,'shopping');

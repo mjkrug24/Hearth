@@ -22,7 +22,8 @@ import {basicFoodNames,basicFoodUnits,basicNutrition} from './food-nutrition.js'
 import {recipeIngredientNutrition,ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance,tidyFood} from './nutrition.js';
 import {stableUUID,normalizedFood} from './planning.js';
 import {itemPicture,photosByFood} from './food-pictures.js';
-import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,clearListChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity,listName,ingredientLine} from './household-model.js';
+import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,clearListChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,ingredientKey,quantity,listName,ingredientLine} from './household-model.js';
+import {aisleFor,aisleOf,aisles} from './food-aisles.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const paths={check:'m5 12.5 4.5 4.5L19 7',home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
@@ -185,7 +186,7 @@ export function installHousehold(ctx){
  $('#taskForm').insertAdjacentHTML('beforeend',`<details class="task-options"><summary>Priority & repeat</summary><div class="form-grid"><label>Priority<select name="priority">${options(['normal','high','low'])}</select></label><label>Repeat<select name="repeat">${options(['none','daily','weekly','monthly'])}</select></label></div><fieldset id="createRotation"><legend>Alternate between members</legend></fieldset></details><p class="error" id="taskCreateError" role="alert"></p>`);
  $('#recipeList').insertAdjacentHTML('beforebegin',`<div class="recipe-filters"><input id="recipeSearch" type="search" aria-label="Search recipes" placeholder="Find a recipe or ingredient"><select id="recipeTime" aria-label="Preparation time"><option value="0">Any cook time</option><option value="15">15 minutes or less</option><option value="30">30 minutes or less</option><option value="45">45 minutes or less</option></select><select id="recipeSort" aria-label="Sort recipes"><option value="">Best match</option><option value="protein">Most protein</option><option value="calories">Fewest calories</option><option value="time">Quickest</option></select><span class="filter-checks"><label class="check"><input id="recipeFavorites" type="checkbox"> Favorites</label><label class="check" title="Recipes with every ingredient at home"><input id="recipePantry" type="checkbox"> Can make now</label><label class="check"><input id="recipeUseSoon" type="checkbox"> Use soon</label></span></div><div id="recipeImport"></div>`);
  $('#taskFields').insertAdjacentHTML('beforeend','<fieldset id="editRotation"><legend>Alternate between members</legend></fieldset>');
- $('#inventoryFields').insertAdjacentHTML('beforeend','<label>Expiration date<input id="itemExpires" type="date"></label><label>Aisle<input id="itemAisle" maxlength="60" list="aisles"></label><datalist id="aisles"><option>Produce</option><option>Dairy & eggs</option><option>Meat & seafood</option><option>Frozen</option><option>Pantry & other</option></datalist>');
+ $('#inventoryFields').insertAdjacentHTML('beforeend','<label>Expiration date<input id="itemExpires" type="date"></label><label>Category<input id="itemAisle" maxlength="60" list="aisles"></label><datalist id="aisles">'+aisles.map(aisle=>'<option>'+esc(aisle)+'</option>').join('')+'</datalist>');
  $('#itemUnit').innerHTML=options(ingredientUnits);
  const more=document.createElement('details');more.id='eventMore';more.innerHTML='<summary>More options</summary>';
  const location=$('#eventLocation').closest('label'),repeat=$('#eventRepeat').closest('.form-grid');location.before(more);more.append(location,$('#eventReminder').closest('label'),repeat,$('#eventNotes').closest('label'));
@@ -279,11 +280,13 @@ export function installHousehold(ctx){
   if(assignee.dataset.people!==people){const value=assignee.value;assignee.innerHTML=ownerOptions('');assignee.dataset.people=people;if([...assignee.options].some(option=>option.value===value))assignee.value=value;}
   if(rotation.dataset.members!==list){rotationFields('createRotation',$$('#createRotation input:checked').map(input=>input.value));rotation.dataset.members=list;}
  }
- let editingTask=false;
+ let editingTask=false,editingAisle='';
  // An action finishes with the item, so its editor closes and hands over.
  $('#itemActions').addEventListener('click',event=>{if(event.target.closest('button,a'))$('#itemDialog').close();});
- function prepareItem(item){$('#itemActions').innerHTML=itemActions(item);if(item.unit&&!Array.from($('#itemUnit').options).some(o=>o.value===item.unit))$('#itemUnit').insertAdjacentHTML('beforeend',options([item.unit],item.unit));$('#itemUnit').value=item.unit||'each';$('#itemExpires').value=item.expires||'';$('#itemAisle').value=item.aisle||aisleFor(item.name,item.unit);$('#itemAisle').closest('label').classList.toggle('hidden',item.kind!=='groceries');if(item.kind==='tasks')$('#itemAssignee').innerHTML=ownerOptions(taskColumn(item,taskPeople()).id);editingTask=item.kind==='tasks';rotationFields('editRotation',item.rotation||[]);shoppingUI.prepareEdit(item);checklists.prepareEdit(item);}
- function itemFields(){return {expires:$('#itemExpires').value,aisle:$('#itemAisle').value,rotation:$$('#editRotation input:checked').map(e=>e.value),...(editingTask?taskOwner($('#itemAssignee').value):{}),...shoppingUI.editFields(),...checklists.editFields()};}
+ function prepareItem(item){$('#itemActions').innerHTML=itemActions(item);if(item.unit&&!Array.from($('#itemUnit').options).some(o=>o.value===item.unit))$('#itemUnit').insertAdjacentHTML('beforeend',options([item.unit],item.unit));$('#itemUnit').value=item.unit||'each';$('#itemExpires').value=item.expires||'';$('#itemAisle').value=$('#itemAisle').dataset.shown=aisleOf(item);editingAisle=aisleOf(item)===aisleFor(item.name,item.unit)?'':item.aisle;$('#itemAisle').closest('label').classList.toggle('hidden',!['groceries','pantry'].includes(item.kind));if(item.kind==='tasks')$('#itemAssignee').innerHTML=ownerOptions(taskColumn(item,taskPeople()).id);editingTask=item.kind==='tasks';rotationFields('editRotation',item.rotation||[]);shoppingUI.prepareEdit(item);checklists.prepareEdit(item);}
+ // A category is saved only when someone picks it, so a renamed item still finds its own place.
+ function chosenAisle(){const field=$('#itemAisle'),value=field.value.trim();return value===field.dataset.shown?editingAisle:value===aisleFor($('#itemName').value,$('#itemUnit').value)?'':value;}
+ function itemFields(){return {expires:$('#itemExpires').value,aisle:chosenAisle(),rotation:$$('#editRotation input:checked').map(e=>e.value),...(editingTask?taskOwner($('#itemAssignee').value):{}),...shoppingUI.editFields(),...checklists.editFields()};}
  let itemPhotos=new Map();
  const shortDay=day=>{const text=friendlyDay(day,today()).replace(/^(Today|Tomorrow|Yesterday)$/,d=>d.toLowerCase());return Math.abs(parseDay(day)-parseDay(today()))<300*864e5?text.replace(/^\p{L}+, /u,'').replace(/, \d{4}$/,''):text;};
  // One line per item: tapping it opens the item, where every action lives (itemActions).
@@ -842,7 +845,7 @@ export function installHousehold(ctx){
    const id=usedUp?.dataset.usedUp||buyAgain.dataset.buyAgain,item=homeItems('pantry').find(row=>row.id===id);if(!item)return;
    const name=listName(item.name),listed=isListed(item);
    const changes=usedUp?[{item:{...item,amount:0,expires:''}}]:[];
-   if(!listed)changes.push({item:{id:crypto.randomUUID(),kind:'groceries',...packageToBuy(item),done:false,aisle:aisleFor(item.name,item.unit)}});
+   if(!listed)changes.push({item:{id:crypto.randomUUID(),kind:'groceries',...packageToBuy(item),done:false,aisle:aisleOf(item)}});
    if(!changes.length)return toast(`${name} is already on your shopping list.`);
    try{
     const result=await saveFoodChange(usedUp?'Used up '+name:'Buy '+name+' again',changes);
