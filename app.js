@@ -336,7 +336,7 @@ async function initConnection(){
   try{
    const s=await api('/api/google/status');
    if(key!==calendarCacheKey())return;
-   if(state.account!==(s.account||'device'))$$('dialog[open]:not(#hostedRecoveryDialog)').forEach(dialog=>dialog.close());
+   if(state.account!==(s.account||'device'))$$('dialog[open]:not(#hostedRecoveryDialog,#walmartOrderDialog)').forEach(dialog=>dialog.close());
    if(hosted&&!s.connected){resetCalendar();if(key)localStorage.removeItem(key);}
    state.connected=s.connected;state.configured=s.configured;state.verified=!!s.connected;state.account=s.account||'device';state.partner=s.partner||null;state.householdConfigured=s.householdConfigured;
    updateCalendarActions();

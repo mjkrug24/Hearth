@@ -185,6 +185,7 @@ export function installWalmartCart({homeItems,ready,readProducts,saveProducts,ge
  // An order sent by the bookmark waits here until someone is signed in, then asks before changing anything.
  const orderDialog=document.querySelector('#walmartOrderDialog'),part=selector=>orderDialog.querySelector(selector);let sent=null;
  function receive(){
+  if(orderDialog.open)return;
   if(!sent){try{sent=JSON.parse(sessionStorage.getItem('hearth-walmart-order'));}catch{/* Nothing waiting. */}}
   if(!Array.isArray(sent)||!ready()||document.querySelector('dialog[open]'))return;
   const ordered=sent.some(product=>product.count);
@@ -192,15 +193,17 @@ export function installWalmartCart({homeItems,ready,readProducts,saveProducts,ge
   part('#walmartOrderItems').innerHTML=sent.map(({title,count})=>`<li>${esc(title)}${count?` <small class="muted">Qty ${count}</small>`:''}</li>`).join('');
   part('#walmartOrderPantry').checked=false;part('#walmartOrderPantry').closest('label').classList.toggle('hidden',!ordered);
   part('.primary').disabled=!sent.length;part('#walmartOrderError').textContent='';account=getScope();
-  try{sessionStorage.removeItem('hearth-walmart-order');}catch{/* Kept only for this visit. */}
   orderDialog.showModal();
  }
- orderDialog.addEventListener('close',()=>{sent=null;});
+ // The order is kept until someone answers, so a reload or a change of account while signing in brings it back.
+ const answered=()=>{sent=null;try{sessionStorage.removeItem('hearth-walmart-order');}catch{/* Kept only for this visit. */}};
+ orderDialog.addEventListener('close',()=>{sent=null;});orderDialog.addEventListener('cancel',answered);
+ for(const close of orderDialog.querySelectorAll('[data-close]'))close.addEventListener('click',answered);
  part('form').onsubmit=event=>{
   event.preventDefault();if(getScope()!==account)return orderDialog.close();
   const products=sent,pantry=part('#walmartOrderPantry').checked;
   try{remember(products);}catch(error){part('#walmartOrderError').textContent=error.message;return;}
-  orderDialog.close();
+  answered();orderDialog.close();
   if(pantry)importOrder(products.filter(product=>product.count).map(product=>`${product.title}\nQty ${product.count}`).join('\n'));
   else toast(`Remembered ${products.length} ${products.length===1?'product':'products'}.`,{actionLabel:'Open Walmart cart',action:open});
  };

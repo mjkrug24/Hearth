@@ -6,7 +6,7 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
  const account={id:'hosted-owner',email:'owner@example.com'};
  const cloud={items:[],settings:{},settingsVersion:null};
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- let exchanges=0,authorizations=0,offline=false;
+ let exchanges=0,authorizations=0,offline=false,slowGoogle=false;
  await page.route('**/api/backend-config',route=>offline?route.abort():route.fulfill({json:{provider:'supabase',url:project,publicKey:'sb_publishable_test',googleCalendar:true}}));
  await page.route('**/api/oauth/hosted',route=>{
   const request=route.request();
@@ -17,8 +17,9 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
   exchanges++;
   return route.fulfill({json:{access_token:'hosted-token',refresh_token:'hosted-refresh',expires_in:3600,user:account,calendarConnected:true}});
  });
- await page.route('**/api/google/status',route=>{
+ await page.route('**/api/google/status',async route=>{
   if(offline)return route.abort();
+  while(slowGoogle)await new Promise(done=>setTimeout(done,50));
   if(route.request().method()==='DELETE')return route.fulfill({status:204});
   const connected=exchanges>0&&route.request().headers().authorization==='Bearer hosted-token';
   return route.fulfill({json:{connected,configured:true,account:connected?account.email:null}});
@@ -102,6 +103,17 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
  await expect(page.locator('#groceryList')).toContainText('Olive oil');
  await expect(page.locator('#homeStatus')).toHaveText('Household synced');
  await expect(page.locator('#connectBtn')).toHaveText('Sync now');
+ // An order sent by the Send to Hearth bookmark stays open while Google finishes connecting, until someone answers.
+ const order='/#walmart-order='+encodeURIComponent(JSON.stringify([['172844767',2,'Great Value Large White Eggs, 18 Count']]));
+ await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(/calendar-cache|account-cache/.test(key))localStorage.removeItem(key);});
+ slowGoogle=true;await page.goto('about:blank');await page.goto(order);
+ const sent=page.locator('#walmartOrderDialog');await expect(sent).toContainText('1 product found.');
+ slowGoogle=false;await expect(page.locator('#connectBtn')).toHaveText('Sync now');await page.waitForTimeout(500);await expect(sent).toBeVisible();
+ // A reload before answering brings it back.
+ await page.reload();await expect(sent).toContainText('1 product found.');await expect(page.locator('#connectBtn')).toHaveText('Sync now');
+ await sent.getByRole('button',{name:'Remember these products'}).click();await expect(sent).toBeHidden();
+ await expect.poll(()=>cloud.settings.walmartProducts?.[0]?.item).toBe('172844767');
+ await page.reload();await expect(page.locator('#connectBtn')).toHaveText('Sync now');await expect(sent).toBeHidden();
  // People share this account: add one, log their food and targets, and find them again after a reload.
  await page.click('#pbAccountBtn');await expect(page.locator('#accountDialog')).not.toContainText(/invitation/i);
  await page.click('#managePeople');await page.locator('#personName').fill('Emilee');await page.click('#addPersonName');await page.keyboard.press('Escape');
