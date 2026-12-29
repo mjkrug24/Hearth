@@ -1,5 +1,6 @@
 import {escapeHTML as esc} from './calendar-model.js';
 import {quantity} from './household-model.js';
+import {basicNutrition} from './food-nutrition.js';
 import {ingredientUnits,macroNames,normalizeIngredientNutrition,normalizeMacros,nutritionDescription,recipeIngredientNutrition} from './nutrition.js';
 import {pantryNutritionForUnit} from './pantry-model.js';
 import {normalizedFood} from './planning.js';
@@ -168,7 +169,7 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
    const macros=Object.fromEntries([...fields.querySelectorAll('[data-ingredient-macro]')].map(input=>[input.dataset.ingredientMacro,input.value]));
    try{
     const nutrition=normalizeIngredientNutrition({amount:get('[data-ingredient-basis]'),unit:get('[data-ingredient-unit]'),source:get('[data-ingredient-source]'),reference:get('[data-ingredient-reference]'),macros});
-    fields.querySelector('summary').textContent=nutrition?'Ingredient nutrition':'Add ingredient nutrition';
+    fields.querySelector('summary').textContent=nutrition?'Ingredient nutrition':basicNutrition(name,unit)?'Nutrition built in':'Add ingredient nutrition';
     return {name,amount,unit,...(nutrition?{nutrition}:{})};
    }catch(error){
     fields.querySelector('summary').textContent='Review ingredient nutrition';
@@ -184,11 +185,15 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
    const portions=readRecipeIngredients(),entered=normalizeMacros(readRecipeMacros(),{optional:true});
    if(entered){
     message='Entered totals override calculated nutrition.';
-   }else if(portions.some(portion=>portion.nutrition)){
-    const calculated=recipeIngredientNutrition(portions.map(portion=>({...portion,name:portion.name||'Unnamed ingredient'})),$('#customRecipeServings').value);
+   }else if(portions.some(portion=>portion.nutrition||basicNutrition(portion.name,portion.unit))){
+    // A row that is still empty isn't an ingredient yet.
+    const calculated=recipeIngredientNutrition(portions.filter(portion=>portion.name),$('#customRecipeServings').value);
     if(calculated.macros){
      const {protein,carbs,fat,calories}=calculated.macros;
      message=`Per serving: ${calories} kcal · ${protein} g protein · ${carbs} g carbs · ${fat} g fat. ${nutritionDescription({...calculated,macroSource:'ingredients'})}.`;
+    }else if(calculated.estimate){
+     const {protein,carbs,fat,calories}=calculated.estimate.macros,missing=calculated.estimate.missing;
+     message=`About ${calories} kcal · ${protein} g protein · ${carbs} g carbs · ${fat} g fat per serving, not counting ${missing.join(', ')}. Add nutrition there to complete the total.`;
     }else if(calculated.issues.length){
      message='Nutrition needs review. '+calculated.issues.join(' ');
     }
@@ -206,7 +211,7 @@ export function installRecipeEditor({api,getAccount,getPantry=()=>[],homeChange,
   const review=$('#customRecipeImportReview');
   review.textContent=imported?.warnings.join(' ')||'';
   review.classList.toggle('hidden',!review.textContent);
-  const entered=recipe?.macroSource==='ingredients'?null:recipe?.macros;
+  const entered=recipe?.macroSource==='ingredients'||recipe?.macroMissing?null:recipe?.macros;
   $('#customRecipeName').value=recipe?.name||'';recipePictures.reset(recipe);$('#customRecipeCalories').value=entered?.calories??'';
   $('#customRecipeMinutes').value=recipe?.minutes??30;
   $('#customRecipeServings').value=recipe?.servings??2;

@@ -1,5 +1,6 @@
 import {escapeHTML as esc} from './calendar-model.js';
 import {ingredientMeasure,ingredientUnits} from './nutrition.js';
+import {basicNutrition,basicNutritionText} from './food-nutrition.js';
 import {normalizePantryNutrition,normalizeServingConversion} from './pantry-model.js';
 import {productRecord} from './remembered-products.js';
 import {installNutritionCapture} from './nutrition-capture.js';
@@ -12,7 +13,7 @@ export function installPantryNutrition(host,{stockUnit,onProduct=()=>{},findProd
  const root=document.createElement('details');
  root.className='pantry-nutrition';
  root.innerHTML=`<summary>Nutrition label <span class="muted" data-pantry-nutrition-status>(optional)</span></summary>
-  <div data-nutrition-capture></div>
+  <p class="muted hidden" data-basic-nutrition></p><div data-nutrition-capture></div>
   <div class="form-grid hidden" data-pantry-package>
    <label class="check"><input type="checkbox" data-remember-package checked> Remember this package</label>
    <label>Amount per package in pantry units<input type="number" min="0.000001" max="100000" step="any" data-package-amount></label>
@@ -85,8 +86,17 @@ export function installPantryNutrition(host,{stockUnit,onProduct=()=>{},findProd
   for(const input of macros)input.value=nutrition?.macros?.[input.dataset.labelMacro]??'';
   try{showConversion(item.servingConversion);}catch{showConversion(null);}
   root.querySelector('.pantry-serving').open=false;
-  status.textContent=nutrition?'Saved':'(optional)';
-  root.open=false;
+  root.open=false;describe(nutrition?{}:item);
+  if(nutrition)status.textContent='Saved';
+ }
+
+ // Basic foods already have values; the label fields are only for replacing them.
+ function describe(item){
+  if(macros.some(input=>input.value!==''))return;
+  const basic=item.name?basicNutrition(item.name,item.unit||'each'):null,note=field('basic-nutrition');
+  status.textContent=basic?'· built in: '+basicNutritionText(item.name,item.unit):'(optional)';
+  note.classList.toggle('hidden',!basic);
+  note.textContent=basic?`Uses ${basicNutritionText(item.name,item.unit,{macros:true})} (${basic.reference}). Enter a label below only to replace it.`:'';
  }
 
  function updateUnit(){
@@ -110,5 +120,5 @@ export function installPantryNutrition(host,{stockUnit,onProduct=()=>{},findProd
  }
 
  reset();
- return {root,reset,read,updateUnit,packageFor,cancel:capture.reset};
+ return {root,reset,read,describe,updateUnit,packageFor,cancel:capture.reset};
 }

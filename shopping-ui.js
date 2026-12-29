@@ -108,12 +108,15 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   pantryUnit.value=preferredPantryUnit(pantryName.value);
   pantryEditor.updateUnit();
  }
- pantryName.addEventListener('input',suggestPantryUnit);
- pantryUnit.addEventListener('change',()=>{pantryUnitChosen=true;pantryEditor.updateUnit();});
+ const describePantryFood=()=>pantryEditor.describe({name:pantryName.value,unit:pantryUnit.value});
+ pantryName.addEventListener('input',()=>{suggestPantryUnit();describePantryFood();});
+ pantryUnit.addEventListener('change',()=>{pantryUnitChosen=true;pantryEditor.updateUnit();describePantryFood();});
  const editDialog=$('#itemDialog'),editUnit=$('#itemUnit');
  const itemEditor=installPantryNutrition($('#inventoryFields'),{stockUnit:editUnit,findProduct,isCurrent:()=>editDialog.open});
  itemEditor.root.classList.add('hidden');
  editUnit.addEventListener('change',itemEditor.updateUnit);
+ const describeEdit=()=>itemEditor.describe({name:$('#itemName').value,unit:editUnit.value});
+ $('#itemName').addEventListener('input',describeEdit);editUnit.addEventListener('change',describeEdit);
  editDialog.addEventListener('close',()=>{if(!editDialog.open)itemEditor.cancel();});
  const groceryList=$('#groceryList');
  groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Shop at Walmart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
@@ -168,7 +171,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const filtered=pantry.filter(item=>String(item.name).toLowerCase().includes(query)).sort((a,b)=>(sort==='expires'?(Number(a.amount<=0)-Number(b.amount<=0))||(isDateKey(a.expires)?a.expires:'9999-12-31').localeCompare(isDateKey(b.expires)?b.expires:'9999-12-31'):0)||a.name.localeCompare(b.name));
   const count=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+(pantry.length===1&&!query?' pantry item':' pantry items'):'';
   if($('#pantryCount').textContent!==count)$('#pantryCount').textContent=count;
-  renderRegion($('#pantryList'),filtered.map(i=>renderRow(i,'pantry',i.nutrition?'Nutrition saved':'')).join('')||(query?'<p class="muted">No pantry items match.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>Pantry is empty.</p></div>'),$('#pantrySearch'));
+  renderRegion($('#pantryList'),filtered.map(i=>renderRow(i,'pantry')).join('')||(query?'<p class="muted">No pantry items match.</p>':'<div class="empty empty-illustrated"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>Pantry is empty.</p></div>'),$('#pantrySearch'));
   const soon=useSoon(pantry);$('#useSoon').classList.toggle('hidden',!soon.length);
   renderRegion($('#useSoon'),soon.length?'<strong>Use soon</strong><p>'+soon.map(i=>esc(i.name)+' · '+(i.expires<today()?'date passed':esc(friendlyDay(i.expires,today())))).join('<br>')+'</p>'+button('Find meals to use these','id="findUseSoon"','text-button'):'',$('#pantrySearch'));
   staples.render();

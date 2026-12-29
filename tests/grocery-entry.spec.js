@@ -143,15 +143,16 @@ test('On phones the pantry amount, unit and expiration appear once an item is st
  for(const field of await details.all())await expect(field).toBeVisible();
 });
 
-test('Pantry rows keep Edit and Delete in a menu, like groceries',async({page})=>{
+test('A pantry row is one button that opens the item with its actions',async({page})=>{
  await setup(page,[]);
  await openList(page,'shopping');await showList(page,'pantry');
  await page.locator('#pantryForm [name=name]').fill('Olive oil');await page.locator('#pantryForm [name=amount]').fill('10');await page.locator('#pantryForm [name=name]').press('Enter');
  const row=page.locator('#pantryList .list-row').filter({hasText:'Olive oil'});
- await expect(row.getByRole('button',{name:'Edit Olive oil'})).toBeHidden();
- await row.locator('[data-pantry-menu]').click();
- await expect(row.getByRole('button',{name:'Edit Olive oil'})).toBeVisible();
- await expect(row.getByRole('button',{name:'Delete Olive oil'})).toBeVisible();
+ await expect(row.getByRole('button')).toHaveCount(1);
+ await row.getByRole('button',{name:'Olive oil'}).click();
+ await expect(page.locator('#itemName')).toHaveValue('Olive oil');
+ await page.locator('#itemActions').getByRole('button',{name:'Delete'}).click();
+ await expect(page.locator('#itemDialog')).toBeHidden();await expect(row).toHaveCount(0);
 });
 
 test('Copy list puts the groceries still to buy on the clipboard, grouped by aisle',async({page,context})=>{
@@ -204,8 +205,8 @@ test('The list capitalizes names and says how many to buy of half-used countable
  await openList(page,'shopping');
  const onion=page.locator('#activeGroceries .list-row',{hasText:'Onion'});
  await expect(onion.locator('strong')).toHaveText('Onion');
- await expect(onion.locator('small').first()).toHaveText('0.5 each · buy 1');
- await expect(page.locator('#activeGroceries .list-row',{hasText:'Olive oil'}).locator('small').first()).toHaveText('0.5 cup');
+ await expect(onion.locator('.item-amount')).toHaveText('0.5');await expect(onion.locator('small')).toHaveText('Buy 1');
+ await expect(page.locator('#activeGroceries .list-row',{hasText:'Olive oil'}).locator('.item-amount')).toHaveText('0.5 cup');
  // A canned tomato is shelved with the pantry staples, not produce.
  await expect(page.locator('#activeGroceries .list-group',{hasText:'Tomato'}).locator('h3')).toHaveText('Pantry & other');
 });
@@ -271,7 +272,7 @@ test('Putting groceries away fills typical keep-by dates for fresh food, marked 
 test('Grocery rows show amounts in plain English',async({page})=>{
  await setup(page,[{id:'a',kind:'groceries',name:'Broccoli',amount:2,unit:'cup'},{id:'b',kind:'groceries',name:'Rice',amount:1,unit:'cup'},{id:'c',kind:'groceries',name:'Salmon',amount:2,unit:'fillet'}]);
  await openList(page,'shopping');
- const amount=name=>page.locator('#activeGroceries .list-row',{hasText:name}).locator('small').first();
+ const amount=name=>page.locator('#activeGroceries .list-row',{hasText:name}).locator('.item-amount');
  await expect(amount('Broccoli')).toHaveText(/^2 cups\b/);
  await expect(amount('Rice')).toHaveText(/^1 cup\b/);
  await expect(amount('Salmon')).toHaveText(/^2 fillets\b/);

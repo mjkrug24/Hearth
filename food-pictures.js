@@ -14,6 +14,7 @@ const rules=[
  ['soap','(dish|hand|laundry|bar|body) (soap|wash|detergent|pods?)|soap|detergent|bleach|cleaner|cleaning|wipes'],
  ['sponge','sponges?|scrubbers?'],['lotion','shampoo|conditioner|lotion|sunscreen'],['toothbrush','toothbrush(es)?|toothpaste|floss|mouthwash'],
  ['battery','batter(y|ies)'],['bulb','light ?bulbs?'],['pill','vitamins?|medicine|ibuprofen|tylenol|advil|aspirin|pills?'],
+ ['cheese','(american|provolone|swiss|cheese) slices?'],['nuts','trail mix|mixed nuts'],['chocolate','(protein|granola|energy|cereal|candy) bars?'],['candy','fruit (snacks?|leather)'],['milk','egg ?nog'],['grapes','fruit (cocktail|cups?|salad)'],['salad','(caesar|salad) (salad )?kits?'],['pasta','bow ?ties?|farfalle|angel hair|cavatappi|fusilli|rotini|ziti'],
  ['peanuts','peanuts?|peanut butter'],['nuts','almond butter|(?<!coco)nuts?|almonds?(?! milk)|cashews?|walnuts?|pecans?|pistachios?|hazelnuts?'],
  ['ice-cream','ice cream|gelato|sorbet|frozen yogurt|popsicles?'],
  ['popcorn','popcorn'],['pretzel','pretzels?|crackers?'],['fries','fries|tater tots|hash browns?|(potato|tortilla|corn) chips|chips(?=$)'],

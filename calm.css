@@ -119,7 +119,6 @@ hr,.list-row,.list-group{border-color:var(--line)}
 @media(max-width:1099px){.today-week{display:none}}
 
 /* Lists screens: Tasks | Shopping sit under one Lists heading. */
-.list-row{padding:12px 0}
 .list-group h3{font-size:12px;letter-spacing:.08em;color:var(--muted)}
 
 /* Dialogs share the card look. */
@@ -213,8 +212,30 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 /* Below 1200px the tab above names the list, so its card doesn't repeat it. */
 @media(max-width:1199px){:is(#groceriesPanel,#pantryPanel)>.card-heading{justify-content:flex-end}:is(#groceriesPanel,#pantryPanel)>.card-heading h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 
+/* How much of a basic food was eaten; its macros follow. */
+.macro-portion{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.macro-portion.hidden{display:none}
+.macro-portion :is(input,select){width:100%;min-width:0}
+
 /* A picture leads every shopping and pantry item. */
-.item-picture{width:40px;height:40px;flex:none;object-fit:contain}
+/* Lists are one compact line per item; the whole line opens it. A mouse gets tighter rows than a finger. */
+.list-row{padding:0;gap:4px}
+.list-row>.checkbox-target{min-width:40px;min-height:44px}
+.item-open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 8px;border:0;border-radius:10px;background:none;text-align:left;cursor:pointer}
+.item-open:hover{background:var(--soft)}
+.item-open .item-copy{flex:1;min-width:0;display:block;line-height:1.3}
+.item-open .item-copy strong{display:block;font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.item-open .item-copy small{display:block;margin:0;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-column .item-open .item-copy small{white-space:normal}
+.item-amount{flex:none;color:var(--muted);font-size:13.5px}
+.list-row.done .item-copy strong{text-decoration:line-through}
+.overdue .item-copy small{color:var(--danger)}
+.buy-again{flex:none;min-height:36px;padding:0 8px;font-size:13px}
+@media(hover:hover) and (pointer:fine){.list-row>.checkbox-target,.item-open{min-height:38px}.item-open{padding-block:2px}}
+.item-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.item-actions .button{min-height:40px;padding:6px 14px;font-size:14px;text-decoration:none}
+.item-actions .danger{margin-left:auto;color:var(--danger)}
+.item-picture{width:30px;height:30px;flex:none;object-fit:contain}
 .item-picture.photo{border-radius:10px;object-fit:cover}
 .list-row.done .item-picture{opacity:.45}
 .item-photo{display:flex;align-items:center;gap:16px;margin:4px 0 12px}

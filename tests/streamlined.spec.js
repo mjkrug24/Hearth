@@ -40,7 +40,7 @@ test('Sections remember dates, filters, scroll and drafts; reload starts Meals o
 });
 
 test('Recipe intents reveal only the task fields and expand invalid macros',async({page})=>{
- const recipe={...recipes[2],id:crypto.randomUUID(),kind:'recipes',name:'Macros to enter',custom:true,macros:null};
+ const recipe={...recipes[2],id:crypto.randomUUID(),kind:'recipes',name:'Macros to enter',custom:true,macros:null,portions:[{name:'Mystery powder',amount:1,unit:'cup'}]};
  await setup(page,{recipes:[recipe]});await go(page,'meals');await page.click('#mealTab-recipes');
  await page.locator('#recipeList [data-recipe="'+recipe.id+'"]').click();
  await expect(page.locator('#recipeDate')).toBeVisible();await expect(page.locator('#recipeLogFields')).toBeHidden();await expect(page.locator('#startCooking')).toBeHidden();

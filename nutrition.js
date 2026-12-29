@@ -1,4 +1,5 @@
 import {isDateKey} from './calendar-model.js';
+import {basicNutrition} from './food-nutrition.js';
 export const macroNames=['protein','carbs','fat'];
 export const emptyMacros=()=>({protein:0,carbs:0,fat:0});
 const massUnits=new Map([['g',1],['kg',1000],['oz',28.349523125],['lb',453.59237]]);
@@ -86,22 +87,28 @@ function nutritionFactor(portion,basis){
 
 const calculatedCalories=macros=>macros.protein*4+macros.carbs*4+macros.fat*9;
 
-// A recipe total is reliable only when every quantity has a compatible nutrition basis.
+// A recipe total is reliable only when every quantity has a compatible nutrition basis: the ingredient's own label,
+// or the built-in values for a basic food.
 export function recipeIngredientNutrition(portions,servings){
- const values={...emptyMacros(),calories:0},issues=[];
+ const values={...emptyMacros(),calories:0},issues=[],missing=[];
  let documentedCalories=0;
  for(const portion of portions){
-  const basis=normalizeIngredientNutrition(portion.nutrition);
-  if(!basis){issues.push(`${portion.name}: enter ingredient nutrition.`);continue;}
+  const basis=normalizeIngredientNutrition(portion.nutrition)||basicNutrition(portion.name,portion.unit);
+  if(!basis){missing.push(portion.name);issues.push(`${portion.name}: enter ingredient nutrition.`);continue;}
   const factor=nutritionFactor(portion,basis);
-  if(factor==null){issues.push(`${portion.name}: ${portion.unit} and ${basis.unit} need matching units or a measured conversion.`);continue;}
+  if(factor==null){missing.push(portion.name);issues.push(`${portion.name}: ${portion.unit} and ${basis.unit} need matching units or a measured conversion.`);continue;}
   for(const name of macroNames)values[name]+=basis.macros[name]*factor;
   values.calories+=(basis.macros.calories??calculatedCalories(basis.macros))*factor;
   if(basis.macros.calories!=null)documentedCalories++;
  }
  const count=Number(servings);
- if(!portions.length||issues.length||!Number.isFinite(count)||count<1)return {macros:null,issues};
+ if(!portions.length||!Number.isFinite(count)||count<1)return {macros:null,issues};
  const perServing=Object.fromEntries(Object.entries(values).map(([name,amount])=>[name,amount/count]));
+ if(issues.length){
+  // Most ingredients known: offer their total as an estimate that names what it leaves out.
+  if(missing.length*2>portions.length)return {macros:null,issues};
+  try{return {macros:null,issues,estimate:{macros:normalizeMacros(perServing),missing}};}catch{return {macros:null,issues};}
+ }
  try{
   return {macros:normalizeMacros(perServing),issues,...(documentedCalories===portions.length?{}:{calorieSource:documentedCalories?'mixed':'calculated'})};
  }catch{
@@ -118,6 +125,7 @@ export function nutritionProvenance(record){
 
 export function nutritionDescription(record){
  if(!record?.macros)return record?.macroSource==='review'?'Ingredient nutrition needs review':'Nutrition not entered';
+ if(record.macroMissing?.length)return 'Estimate without '+record.macroMissing.join(', ');
  const source=macroSources.get(record.macroSource)||'Nutrition source unspecified';
  if(record.calorieSource==='mixed')return `${source} · Some calories estimated`;
  if(record.calorieSource==='calculated'||record.macros.calories==null)return `${source} · Calories estimated from macros`;

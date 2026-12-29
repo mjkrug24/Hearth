@@ -52,8 +52,8 @@ test('Shopping refresh keeps Purchased open and preserves focus while updating s
   return route.fulfill({json:{household:{id:'shared-home',name:'Home',owner:'owner'},members:[{id:'owner',email:'owner@example.com'}],items,events:[],settings:{}}});
  });
  await setup(page);await expect(page.locator('#homeStatus')).toHaveText('Household synced');await go(page,'shopping');
- const purchased=page.locator('#groceryList .purchased'),edit=purchased.getByRole('button',{name:'Edit Lemons'});
- await purchased.locator('summary').first().click();await purchased.getByLabel('More actions for Lemons').click();await edit.focus();
+ const purchased=page.locator('#groceryList .purchased'),edit=purchased.locator('.item-open',{hasText:'Lemons'});
+ await purchased.locator('summary').first().click();await edit.focus();
  const workspace=page.locator('#homeWorkspace'),scroll=await workspace.evaluate(el=>el.scrollTop);
  expect(scroll).toBeGreaterThan(0);
  const control=await edit.elementHandle();
@@ -63,7 +63,7 @@ test('Shopping refresh keeps Purchased open and preserves focus while updating s
 
  items=items.map(row=>row.id===picked.id?{...row,amount:4}:row);
  await page.clock.fastForward(16000);
- await expect(purchased).toContainText('4 each');
+ await expect(purchased.locator('.item-amount')).toHaveText('4');
  await expect(purchased).toHaveAttribute('open','');
  await expect(edit).toBeFocused();
  expect(await workspace.evaluate(el=>el.scrollTop)).toBe(scroll);
@@ -87,21 +87,20 @@ test('Used up zeroes a pantry item, puts it on the shopping list once, and can b
  await go(page,'shopping');await showList(page,'pantry');
  await expect(page.locator('#pantryCount, .pantry-count').first()).toContainText('2 pantry items');
  const row=name=>page.locator('#pantryList .list-row',{hasText:name});
- await row('Spinach').locator('summary').click();
- await page.getByRole('button',{name:'Used up Spinach'}).click();
+ await row('Spinach').locator('.item-open').click();
+ await page.locator('#itemActions [data-used-up]').click();
  await expect(page.locator('#toast')).toHaveText('Spinach is used up and on your shopping list.');
- await expect(row('Spinach').locator('small').first()).toHaveText('Used up');
- await expect(row('Spinach').getByRole('button',{name:'Used up Spinach',includeHidden:true})).toHaveCount(0);
+ await expect(row('Spinach').locator('.item-amount')).toHaveText('Used up');
  // Rice is already on the list, so it isn't added twice.
- await row('Rice').locator('summary').click();
- await page.getByRole('button',{name:'Used up Rice'}).click();
+ await row('Rice').locator('.item-open').click();
+ await page.locator('#itemActions [data-used-up]').click();
  await expect(page.locator('#toast')).toHaveText("Rice is used up. It's already on your shopping list.");
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-home')));
  expect(saved.groceries.map(g=>[g.name,g.amount,g.unit,g.aisle])).toEqual([['rice',1,'each',undefined],['Spinach',1,'bag','Produce']]);
  expect(saved.pantry.find(p=>p.name==='Spinach')).toMatchObject({amount:0,expires:''});
  // Undo in Recent food changes reverses the latest one.
  await page.click('#foodActivityHeading');await page.click('#foodActivityUndo');
- await expect(row('Rice').locator('small').first()).toHaveText('2 each');
+ await expect(row('Rice').locator('.item-amount')).toHaveText('2');
 });
 
 test('Find meals to use these lists recipes that say which expiring item they use',async({page})=>{

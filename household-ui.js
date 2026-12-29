@@ -13,7 +13,8 @@ import {installColumnChartTips} from './column-chart.js';
 import {normalizeBodyWeights,recordWeight,weightTrendHTML,installWeightTrend} from './body-weight.js';
 import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings,freezeDays,portionPlan} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
-import {ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
+import {basicFoodNames,basicFoodUnits,basicNutrition} from './food-nutrition.js';
+import {recipeIngredientNutrition,ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
 import {stableUUID,normalizedFood} from './planning.js';
 import {itemPicture,photosByFood} from './food-pictures.js';
 import {amountWithUnit,kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity,wholeToBuy,listName,ingredientLine} from './household-model.js';
@@ -230,10 +231,42 @@ export function installHousehold(ctx){
   if(rotation.dataset.members!==list){rotationFields('createRotation',$$('#createRotation input:checked').map(input=>input.value));rotation.dataset.members=list;}
  }
  let editingTask=false;
- function prepareItem(item){if(item.unit&&!Array.from($('#itemUnit').options).some(o=>o.value===item.unit))$('#itemUnit').insertAdjacentHTML('beforeend',options([item.unit],item.unit));$('#itemUnit').value=item.unit||'each';$('#itemExpires').value=item.expires||'';$('#itemAisle').value=item.aisle||aisleFor(item.name,item.unit);$('#itemAisle').closest('label').classList.toggle('hidden',item.kind!=='groceries');if(item.kind==='tasks')$('#itemAssignee').innerHTML=ownerOptions(taskColumn(item,taskPeople()).id);editingTask=item.kind==='tasks';rotationFields('editRotation',item.rotation||[]);shoppingUI.prepareEdit(item);checklists.prepareEdit(item);}
+ // An action finishes with the item, so its editor closes and hands over.
+ $('#itemActions').addEventListener('click',event=>{if(event.target.closest('button,a'))$('#itemDialog').close();});
+ function prepareItem(item){$('#itemActions').innerHTML=itemActions(item);if(item.unit&&!Array.from($('#itemUnit').options).some(o=>o.value===item.unit))$('#itemUnit').insertAdjacentHTML('beforeend',options([item.unit],item.unit));$('#itemUnit').value=item.unit||'each';$('#itemExpires').value=item.expires||'';$('#itemAisle').value=item.aisle||aisleFor(item.name,item.unit);$('#itemAisle').closest('label').classList.toggle('hidden',item.kind!=='groceries');if(item.kind==='tasks')$('#itemAssignee').innerHTML=ownerOptions(taskColumn(item,taskPeople()).id);editingTask=item.kind==='tasks';rotationFields('editRotation',item.rotation||[]);shoppingUI.prepareEdit(item);checklists.prepareEdit(item);}
  function itemFields(){return {expires:$('#itemExpires').value,aisle:$('#itemAisle').value,rotation:$$('#editRotation input:checked').map(e=>e.value),...(editingTask?taskOwner($('#itemAssignee').value):{}),...shoppingUI.editFields(),...checklists.editFields()};}
  let itemPhotos=new Map();
- function row(item,kind,note=''){const menu=kind==='tasks'||kind==='groceries'||kind==='pantry',buyAgain=kind==='pantry'&&!(Number(item.amount)>0)&&!homeItems('groceries').some(g=>!g.done&&normalizedFood(g.name)===normalizedFood(item.name))?button('Buy again',`data-buy-again="${esc(item.id)}" aria-label="Buy again: ${esc(item.name)}"`,'text-button pantry-log'):'',logPantry=kind==='pantry'&&canLogPantry(item)?button('Log eaten','data-log-pantry="'+esc(item.id)+'" aria-label="Log eaten '+esc(item.name)+'"','text-button pantry-log'):'';return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:''}${kind==='tasks'?'':itemPicture(item,itemPhotos)}<span class="item-copy"><strong>${esc(kind==="tasks"?item.name:listName(item.name))}</strong>${item.pending?'<span class="pending-label">Waiting to sync</span>':''}<small>${esc([friendlyDay(item.due,today()),item.amount!=null&&(kind!=='groceries'||Number(item.amount)>0)?(kind==='pantry'&&!(Number(item.amount)>0)?'Used up':amountWithUnit(item.amount,item.unit))+(kind==='groceries'&&!item.done&&wholeToBuy(item.amount,item.unit)?' · buy '+wholeToBuy(item.amount,item.unit):''):'',item.quantity,item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+friendlyDay(item.expires,today()).replace(/^(Today|Tomorrow|Yesterday)$/,d=>d.toLowerCase()):'',item.skipped?'Skipped':''].filter(Boolean).join(' · '))}</small>${note?'<small class="grocery-source">'+esc(note)+'</small>':''}</span>${buyAgain}${logPantry}${menu?'<details class="meal-menu task-menu"><summary data-'+(kind==='tasks'?'task':kind==='groceries'?'grocery':'pantry')+'-menu="'+esc(item.id)+'" aria-label="More actions for '+esc(item.name)+'">'+icon('menu')+'</summary>':''}<div class="row-actions">${kind==='tasks'&&!item.done?button('Postpone',`data-postpone="${item.id}"`,'text-button')+taskPeople().filter(column=>column.id!==taskColumn(item,taskPeople()).id).map(column=>button(column.id?'Give to '+esc(column.label):'Make it household',`data-give-task="${esc(item.id)}" data-owner="${esc(column.id)}"`,'text-button')).join('')+(item.repeat&&item.repeat!=='none'?button('Skip',`data-skip="${item.id}"`,'text-button'):''):''}${kind==='groceries'?button('Move to pantry',`data-stock="${item.id}" aria-label="Move ${esc(item.name)} to pantry"`,'text-button'):''}${kind==='groceries'&&!item.done?`<a href="https://www.walmart.com/search?q=${encodeURIComponent(item.name)}" target="_blank" rel="noopener" class="text-button walmart-link">Find at Walmart</a>`:''}${kind==='pantry'?button('Add to shopping list',`data-buy-again="${item.id}" aria-label="Add to shopping list: ${esc(item.name)}"`,'text-button'):''}${kind==='pantry'&&Number(item.amount)>0?button('Used up',`data-used-up="${item.id}" aria-label="Used up ${esc(item.name)}"`,'text-button'):''}${button(menu?'Edit':icon('edit'),`data-edit-item="${item.id}" data-kind="${kind}" aria-label="Edit ${esc(item.name)}"`,menu?'text-button':'icon')}${button(menu?'Delete':icon('close'),`data-delete-item="${item.id}" data-kind="${kind}" aria-label="Delete ${esc(item.name)}"`,menu?'text-button':'icon')}</div>${menu?'</details>':''}${kind==='tasks'?checklists.renderRow(item):''}</div>`;}
+ const shortDay=day=>{const text=friendlyDay(day,today()).replace(/^(Today|Tomorrow|Yesterday)$/,d=>d.toLowerCase());return Math.abs(parseDay(day)-parseDay(today()))<300*864e5?text.replace(/^\p{L}+, /u,'').replace(/, \d{4}$/,''):text;};
+ // One line per item: tapping it opens the item, where every action lives (itemActions).
+ function row(item,kind,note=''){
+  const amount=kind!=='tasks'&&item.amount!=null&&(kind==='pantry'||Number(item.amount)>0)?(kind==='pantry'&&!(Number(item.amount)>0)?'Used up':amountWithUnit(item.amount,item.unit).replace(/ each$/,'')):'';
+  const whole=kind==='groceries'&&!item.done&&wholeToBuy(item.amount,item.unit);
+  const details=[kind==='tasks'?friendlyDay(item.due,today()):'',whole?'Buy '+whole:'',item.quantity,item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+shortDay(item.expires):'',item.skipped?'Skipped':'',note].filter(Boolean).join(' · ');
+  const buyAgain=kind==='pantry'&&!(Number(item.amount)>0)&&!isListed(item)?button('Buy again',`data-buy-again="${esc(item.id)}" aria-label="Buy again: ${esc(item.name)}"`,'text-button buy-again'):'';
+  return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:''}<button type="button" class="item-open" data-edit-item="${esc(item.id)}" data-kind="${kind}" title="Open ${esc(item.name)}">${kind==='tasks'?'':itemPicture(item,itemPhotos)}<span class="item-copy"><strong>${esc(kind==='tasks'?item.name:listName(item.name))}</strong>${item.pending?' <span class="pending-label">Waiting to sync</span>':''}${details?` <small>${esc(details)}</small>`:''}</span>${amount?` <span class="item-amount">${esc(amount)}</span>`:''}</button>${buyAgain}${kind==='tasks'?checklists.renderRow(item):''}</div>`;
+ }
+ const isListed=item=>homeItems('groceries').some(row=>!row.done&&normalizedFood(row.name)===normalizedFood(item.name));
+ // What can be done with an item, shown at the top of its editor. Each button keeps the data attribute its handler looks for.
+ function itemActions(item){
+  const id=esc(item.id),act=(label,attribute,style='button')=>button(label,`${attribute}="${id}"`,style),actions=[];
+  if(item.kind==='tasks'&&!item.done){
+   actions.push(act('Postpone','data-postpone'));
+   if(item.repeat&&item.repeat!=='none')actions.push(act('Skip','data-skip'));
+   const people=taskPeople(),own=taskColumn(item,people);
+   for(const column of people)if(column.id!==own.id)actions.push(button(column.id?'Give to '+esc(column.label):'Make it household',`data-give-task="${id}" data-owner="${esc(column.id)}"`,'button'));
+  }
+  if(item.kind==='groceries'){
+   actions.push(act('Move to pantry','data-stock'));
+   if(!item.done)actions.push(`<a href="https://www.walmart.com/search?q=${encodeURIComponent(item.name)}" target="_blank" rel="noopener" class="button">Find at Walmart</a>`);
+  }
+  if(item.kind==='pantry'){
+   if(canLogPantry(item))actions.push(act('Log eaten','data-log-pantry'));
+   if(!isListed(item))actions.push(act('Add to shopping list','data-buy-again'));
+   if(Number(item.amount)>0)actions.push(act('Used up','data-used-up'));
+  }
+  actions.push(button('Delete',`data-delete-item="${id}" data-kind="${item.kind}"`,'button danger'));
+  return actions.join('');
+ }
  function renderTasks(){
   const filter=$('#taskFilter').value,all=homeItems('tasks'),columns=taskPeople(),me=columns[0];
   const tasks=all.filter(t=>filter==='all'||(filter==='done'?t.done:!t.done));
@@ -699,14 +732,14 @@ export function installHousehold(ctx){
  weekGrid.addEventListener('drop',async event=>{const day=event.target.closest('[data-day]'),id=draggedMeal;if(!id||!day)return;event.preventDefault();clearDrop();draggedMeal='';
   const meal=homeItems('meals').find(item=>item.id===id);if(!meal||meal.due===day.dataset.day)return;
   await moveMealTo(meal,day.dataset.day);});
- $('#pantryList').addEventListener('click',async event=>{
+ document.addEventListener('click',async event=>{
   // Used up: the item stays in the pantry at zero (keeping its nutrition) and goes back on the
   // shopping list unless it is already there. Both changes are one entry in Recent food changes.
   // Buy again only adds it to the list.
   const usedUp=event.target.closest('[data-used-up]'),buyAgain=event.target.closest('[data-buy-again]');
   if(usedUp||buyAgain){
    const id=usedUp?.dataset.usedUp||buyAgain.dataset.buyAgain,item=homeItems('pantry').find(row=>row.id===id);if(!item)return;
-   const name=listName(item.name),listed=homeItems('groceries').some(row=>!row.done&&normalizedFood(row.name)===normalizedFood(item.name));
+   const name=listName(item.name),listed=isListed(item);
    const changes=usedUp?[{item:{...item,amount:0,expires:''}}]:[];
    if(!listed)changes.push({item:{id:crypto.randomUUID(),kind:'groceries',name:item.name,amount:1,unit:item.unit||'each',done:false,aisle:aisleFor(item.name,item.unit)}});
    if(!changes.length)return toast(`${name} is already on your shopping list.`);
@@ -745,7 +778,8 @@ export function installHousehold(ctx){
  $('#macroManualForm').onsubmit=event=>{
   event.preventDefault();$('#macroManualError').textContent='';
   try{
-   const name=$('#macroManualName').value.trim();if(!name)throw Error('Name the food or meal.');
+   const food=$('#macroManualName').value.trim();if(!food)throw Error('Name the food or meal.');
+   const size=$('#macroPortion').dataset.food?` (${quantity($('#macroPortionAmount').value)} ${$('#macroPortionUnit').value})`:'',name=food.slice(0,100-size.length)+size;
    const macros=normalizeMacros({...Object.fromEntries(macroNames.map(part=>[part,$('#macroManual'+part[0].toUpperCase()+part.slice(1)).value])),calories:$('#macroManualCalories').value});
    const entry={id:crypto.randomUUID(),date:macroDate(),name,servings:1,perServing:macros,macros,macroSource:$('#macroManualSource').value,createdAt:new Date().toISOString()};
    saveMacro('logs',[...macroLogs(),entry]);event.target.reset();$('#macroManualHint').textContent='';toast('Added to food log.',undoLog(entry));
@@ -762,8 +796,39 @@ export function installHousehold(ctx){
    if(entry.name&&!latest.has(entry.name.trim().toLowerCase()))latest.set(entry.name.trim().toLowerCase(),entry);
   return latest;
  };
- manualName.addEventListener('focus',()=>{$('#macroManualRecent').innerHTML=[...pastFoods().values()].slice(0,30).map(entry=>'<option value="'+esc(entry.name)+'"></option>').join('');});
+ // A basic food (chicken breast, tomatoes) asks how much and works out its own calories and macros.
+ manualName.closest('label').insertAdjacentHTML('afterend','<div id="macroPortion" class="macro-portion hidden"><label>Amount<input id="macroPortionAmount" type="number" min="0.01" max="100000" step="any" value="1"></label><label>Unit<select id="macroPortionUnit"></select></label></div>');
+ const portionRow=$('#macroPortion'),macroField=part=>$('#macroManual'+part[0].toUpperCase()+part.slice(1));
+ function fillPortion(){
+  const amount=$('#macroPortionAmount').valueAsNumber,unit=$('#macroPortionUnit').value,{macros}=recipeIngredientNutrition([{name:manualName.value,amount,unit}],1);
+  for(const part of [...macroNames,'calories'])macroField(part).value=macros?.[part]??'';
+  $('#macroManualHint').textContent=macros?basicNutrition(manualName.value,unit).reference:'';
+ }
+ function hidePortion(){portionRow.classList.add('hidden');delete portionRow.dataset.food;}
+ function offerPortion(){
+  const units=basicFoodUnits(manualName.value),food=units.length?basicNutrition(manualName.value,'g').reference:'';
+  if(!food){
+   // The name changed to something else, so the last food's numbers no longer apply.
+   if(portionRow.dataset.food)for(const part of [...macroNames,'calories'])macroField(part).value='';
+   return hidePortion();
+  }
+  if(portionRow.dataset.food===food)return;
+  if(!portionRow.dataset.food&&macroNames.some(part=>macroField(part).value!==''))return;
+  $('#macroPortionUnit').innerHTML=options(units,units[0]);$('#macroPortionAmount').value=['g'].includes(units[0])?100:units[0]==='oz'?4:1;
+  portionRow.dataset.food=food;portionRow.classList.remove('hidden');$('#macroManualSource').value='reference';fillPortion();
+ }
+ portionRow.addEventListener('input',fillPortion);
+ // Typing a number replaces the built-in values, so the amount and the USDA note no longer describe them.
+ for(const part of [...macroNames,'calories'])macroField(part).addEventListener('input',()=>{
+  if(!portionRow.dataset.food)return;
+  hidePortion();$('#macroManualHint').textContent='';
+  const source=$('#macroManualSource');source.value=([...source.options].find(option=>option.defaultSelected)||source.options[0]).value;
+  if(part!=='calories')macroField('calories').value='';
+ });
+ $('#macroManualForm').addEventListener('reset',hidePortion);
+ manualName.addEventListener('focus',()=>{const past=[...pastFoods().values()].slice(0,30).map(entry=>entry.name);$('#macroManualRecent').innerHTML=[...new Set([...past,...basicFoodNames()])].map(name=>'<option value="'+esc(name)+'"></option>').join('');});
  manualName.addEventListener('input',()=>{
+  if(!pastFoods().has(manualName.value.trim().toLowerCase()))return offerPortion();
   const entry=pastFoods().get(manualName.value.trim().toLowerCase());
   $('#macroManualHint').textContent='';
   if(!entry)return;

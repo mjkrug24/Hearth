@@ -35,7 +35,7 @@ test('Review a three-day draft, then safely remove grocery surplus when a meal i
  expect(planned.meals.map(row=>row.due).sort()).toEqual([today,tomorrow]);
  expect(planned.groceries.find(row=>row.id===manual.id).planAmount).toBeGreaterThan(0);
  await openList(page,'shopping');
- await expect(page.locator('.grocery-source').first()).toContainText(recipe.name);
+ await expect(page.locator('#activeGroceries .item-copy small').first()).toContainText(recipe.name);
  await page.locator('[data-app=meals]').click();
  await page.locator('#macroDate').fill(tomorrow);
  await page.locator('#todayMealList .meal-menu summary').click();

@@ -105,5 +105,5 @@ test('Putting away a half-used whole item stocks the whole item and names the bu
  await page.locator('#confirmPreview').click();
  await expect(dialog).toBeHidden();
  await showList(page,'pantry');
- await expect(page.locator('#pantryList .list-row',{hasText:'Onion'}).locator('small').first()).toContainText('1 each');
+ await expect(page.locator('#pantryList .list-row',{hasText:'Onion'}).locator('.item-amount')).toHaveText('1');
 });

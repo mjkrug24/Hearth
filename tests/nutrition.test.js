@@ -80,10 +80,10 @@ test('ingredient nutrition scales across compatible dimensions and uses document
 
 test('incomplete and incompatible ingredient nutrition cannot produce a partial recipe total',()=>{
  const dry=ingredient('flour',2,'cup',100,'g',{protein:10,carbs:76,fat:1,calories:364});
- const water={name:'water',amount:1,unit:'cup'};
+ const water={name:'mystery powder',amount:1,unit:'cup'};
  const recipe={name:'Dough',servings:4,portions:[dry,water],steps:['Mix.']};
  assert.deepEqual(recipeIngredientNutrition(recipe.portions,4),{macros:null,issues:[
-  'flour: cup and g need matching units or a measured conversion.','water: enter ingredient nutrition.'
+  'flour: cup and g need matching units or a measured conversion.','mystery powder: enter ingredient nutrition.'
  ]});
  const review=normalizeCustomRecipe(recipe);
  assert.equal(review.macros,null);

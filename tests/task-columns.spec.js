@@ -18,9 +18,9 @@ test('Add a person, give them tasks, and see each person’s tasks beside the ho
  await expect(page.locator('#taskForm [name=name]')).toBeFocused();
  await page.keyboard.type('Book the vet');await page.locator('#taskForm .primary').click();
  await expect(column('Emilee')).toContainText('Book the vet');
- await page.locator('[data-task-menu=t2]').click();await page.getByRole('button',{name:'Give to Emilee'}).click();
+ await column('Household').locator('[data-edit-item=t2]').click();await page.getByRole('button',{name:'Give to Emilee'}).click();
  await expect(column('Emilee')).toContainText('Clean gutters');await expect(column('Household')).toContainText('Nothing to do.');
- await page.locator('[data-task-menu=t2]').click();await column('Emilee').locator('[data-edit-item=t2]').click();
+ await column('Emilee').locator('[data-edit-item=t2]').click();
  await expect(page.locator('#itemAssignee option:checked')).toHaveText('Emilee');
  await page.selectOption('#itemAssignee',{label:'Me'});await page.getByRole('button',{name:'Save changes'}).click();
  await expect(column('Me')).toContainText('Clean gutters');

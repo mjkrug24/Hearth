@@ -8,7 +8,7 @@ import {kinds,applyChanges,foodKey} from './household-model.js';
 import {buildBackup,backupFileName,downloadJSON,readBackup,restorePlan,restoreSummary} from './backup.js';
 import {createMonthView} from './calendar-month.js';
 import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey,shiftEnd,dateRange} from './calendar-model.js';
-import {recipes} from './recipes.js';
+import {recipes,withNutrition} from './recipes.js';
 import {Outbox} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
 import {pb as pocketbase} from './pocketbase.js';
@@ -44,7 +44,7 @@ function applyLocalColor(){const saved=read(calColorKey,{});const pi=saved['loca
 applyLocalColor();
 const settings=read('hearth-settings',{theme:read('hearth-dark-mode',false)?'dark':'system',view:'month'});
 const state={date:new Date(),mini:new Date(new Date().getFullYear(),new Date().getMonth(),1),view:settings.view||'month',app:settings.destination||'home',connected:false,configured:false,loading:false,mutating:false,events:[],calendars:[localCalendar],hidden:read('hearth-hidden-calendars',[]),editing:null,home:read('hearth-home',{tasks:[],groceries:[],pantry:[],meals:[]}),shared:false,homeReady:false,homeAccount:'device',account:'device',members:[],partner:null,verified:false,lastCalendarSync:null,lastHomeSync:null,lastError:'',mealWeek:addDays(new Date(),-((new Date().getDay()+6)%7))};
-const allRecipes=()=>[...recipes,...homeItems('recipes')];
+const allRecipes=()=>[...recipes,...homeItems('recipes').map(withNutrition)];
 const outbox=new Outbox();
 // Old synced data is never reused across Google accounts or uploaded on connection.
 state.localEvents=read('hearth-events',[]).filter(e=>!e.googleEventId).map(e=>normalizeEvent({...e,calendar:'local',googleCalendarId:null}));

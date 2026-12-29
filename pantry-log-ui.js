@@ -1,10 +1,11 @@
 import {dateKey,isDateKey} from './calendar-model.js';
 import {itemSignature,quantity} from './household-model.js';
 import {ingredientMeasure,macroCalories,normalizeMacros} from './nutrition.js';
+import {basicNutrition} from './food-nutrition.js';
 import {pantryNutritionForUnit} from './pantry-model.js';
 
 function nutritionBasis(item){
- const unit=item.unit||'each',nutrition=pantryNutritionForUnit(item,unit);
+ const unit=item.unit||'each',nutrition=item.nutrition?pantryNutritionForUnit(item,unit):basicNutrition(item.name,unit);
  if(!nutrition)return null;
  const label=ingredientMeasure(nutrition.unit),stock=ingredientMeasure(unit);
  return label.unit===stock.unit?{nutrition,unit,amount:nutrition.amount*label.factor/stock.factor}:null;

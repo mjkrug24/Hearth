@@ -14,12 +14,12 @@ test('Log a pantry portion with calories and optionally deduct household stock',
  await page.goto('/');
  await openList(page,'shopping');
  await showList(page,'pantry');
- const log=page.getByRole('button',{name:'Log eaten Greek yogurt'}),dialog=page.locator('#pantryLogDialog');
+ const log=page.locator('#pantryList .item-open'),openLog=async()=>{await log.click();await page.locator('#itemActions [data-log-pantry]').click();},dialog=page.locator('#pantryLogDialog');
  const amount=dialog.locator('#pantryLogAmount'),deduct=dialog.getByLabel('Deduct from pantry');
  const submit=dialog.getByRole('button',{name:'Log eaten',exact:true});
  const read=key=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
 
- await log.click();
+ await openLog();
  await expect(amount).toBeFocused();
  await expect(amount).toHaveValue('100');
  await expect(dialog.getByLabel('Date eaten')).toHaveValue('2026-12-14');
@@ -31,7 +31,7 @@ test('Log a pantry portion with calories and optionally deduct household stock',
  await expect(log).toBeFocused();
  expect((await read('hearth-home')).pantry[0].amount).toBe(400);
 
- await log.click();
+ await openLog();
  await deduct.check();
  await amount.fill('500');
  await submit.click();
@@ -93,8 +93,9 @@ test('Logging a food you logged before fills in its nutrition, only in empty fie
  await page.locator('#macroLogShortcut').click();
  const name=page.locator('#macroManualName');
  await expect(name).toBeFocused();
- await expect(page.locator('#macroManualRecent option')).toHaveCount(1);
- await expect(page.locator('#macroManualRecent option')).toHaveAttribute('value','Protein bar');
+ // Foods logged before come first, then the basic foods with built-in nutrition.
+ await expect(page.locator('#macroManualRecent option[value="Protein bar"]')).toHaveCount(1);
+ await expect(page.locator('#macroManualRecent option').first()).toHaveAttribute('value','Protein bar');
  await page.fill('#macroManualFat','10');
  await name.fill('protein bar');
  // The latest log fills what is empty; the fat typed first is kept.

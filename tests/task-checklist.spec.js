@@ -26,7 +26,6 @@ test('A recurring chore keeps checked steps through edits and opens the next rou
  await expect(checklist.locator('summary')).toContainText('1 of 2');
  await expect(checklist.getByLabel('Wipe counters')).toBeChecked();
 
- await page.locator('#taskList [data-task-menu]').click();
  await page.locator('#taskList [data-edit-item]').click();
  const editor=page.locator('#itemDialog');
  await editor.locator('.task-checklist-editor summary').click();

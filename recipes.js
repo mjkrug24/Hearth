@@ -43,6 +43,15 @@ export function recipeImage(value){
  if(image.startsWith('data:'))return image.length<=200000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(image)?image:'';
  return image.slice(0,2000);
 }
+// Recipes saved before basic foods had built-in values get their totals when they are read.
+export function withNutrition(recipe){
+ if(!recipe||recipe.macros||!Array.isArray(recipe.portions))return recipe;
+ try{
+  const {macros,calorieSource,estimate}=recipeIngredientNutrition(recipe.portions,recipe.servings);
+  if(macros)return {...recipe,macros,macroSource:'ingredients',...(calorieSource?{calorieSource}:{})};
+  return estimate?{...recipe,macros:estimate.macros,macroSource:'estimate',macroMissing:estimate.missing}:recipe;
+ }catch{return recipe;}
+}
 export function normalizeCustomRecipe(recipe){
  if(!recipe||typeof recipe!=='object')throw new Error('Invalid recipe data.');
  const name=String(recipe.name||'').trim();
@@ -69,10 +78,10 @@ export function normalizeCustomRecipe(recipe){
  let macros=entered,macroSource=null,calorieSource;
  if(entered){
   macroSource=nutritionProvenance(recipe).macroSource||'entered';
- }else if(portions.some(portion=>portion.nutrition)){
+ }else{
   const calculated=recipeIngredientNutrition(portions,servings);
   macros=calculated.macros;
-  macroSource=macros?'ingredients':'review';
+  macroSource=macros?'ingredients':portions.some(portion=>portion.nutrition)?'review':null;
   calorieSource=calculated.calorieSource;
  }
  return {

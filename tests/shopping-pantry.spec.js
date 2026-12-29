@@ -24,14 +24,17 @@ test('Wide screens show what to buy beside the pantry; narrower ones switch with
 
 test('Buy again puts a used-up item on the list once',async({page})=>{
  await setup(page);
- await expect(page.locator('#pantryList .pantry-log')).toHaveCount(1);
+ await expect(page.locator('#pantryList .buy-again')).toHaveCount(1);
  await page.getByRole('button',{name:'Buy again: Butter'}).click();
  await expect(page.locator('#activeGroceries')).toContainText('Butter');
  await expect(page.getByRole('button',{name:'Buy again: Butter'})).toHaveCount(0);
- await page.locator('[data-pantry-menu=p1]').click();
- await page.getByRole('button',{name:'Add to shopping list: Milk'}).click();
- await expect(page.locator('#toast')).toContainText('Milk is already on your shopping list.');
- expect((await saved(page)).groceries.map(item=>item.name).sort()).toEqual(['Butter','Milk']);
+ // Milk is already listed, so its editor doesn't offer it; rice isn't.
+ await page.locator('#pantryList [data-edit-item=p1]').click();
+ await expect(page.locator('#itemActions')).toContainText('Used up');await expect(page.locator('#itemActions')).not.toContainText('Add to shopping list');
+ await page.keyboard.press('Escape');await page.locator('#pantryList [data-edit-item=p3]').click();
+ await page.getByRole('button',{name:'Add to shopping list'}).click();await expect(page.locator('#itemDialog')).toBeHidden();
+ await expect(page.locator('#activeGroceries')).toContainText('Rice');
+ expect((await saved(page)).groceries.map(item=>item.name).sort()).toEqual(['Butter','Milk','Rice']);
 });
 
 test('Items show a matching picture, and your own photo replaces it in both lists',async({page})=>{
@@ -39,7 +42,7 @@ test('Items show a matching picture, and your own photo replaces it in both list
  const list=page.locator('#activeGroceries .item-picture'),pantry=page.locator('#pantryList .list-row',{hasText:'Milk'}).locator('.item-picture');
  await expect(list).toHaveAttribute('src','/images/food/milk.webp');
  expect(await list.evaluate(async image=>{await image.decode();return image.naturalWidth;})).toBeGreaterThan(0);
- const edit=async()=>{await page.locator('[data-pantry-menu=p1]').click();await page.getByRole('button',{name:'Edit Milk'}).last().click();};
+ const edit=()=>page.locator('#pantryList [data-edit-item=p1]').click();
  await edit();
  await page.fill('#itemName','Oat cookies');await expect(page.locator('#itemPhotoPreview img')).toHaveAttribute('src','/images/food/cookie.webp');await page.fill('#itemName','Milk');
  await page.setInputFiles('#itemPhotoFile',{name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('x')});

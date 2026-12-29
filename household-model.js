@@ -1,6 +1,7 @@
 import {dateKey,parseDay,addDays,isDateKey} from './calendar-model.js';
 import {normalizedFood,nextDue,stableUUID} from './planning.js';
 import {foodMeasure,ingredientUnits,singularWord} from './nutrition.js';
+import {withNutrition} from './recipes.js';
 import {taskChecklist} from './task-checklist.js';
 
 export const kinds=['tasks','groceries','pantry','meals','recipes'];
@@ -165,7 +166,7 @@ function remainingAfterStock(lots,required,date){
  return remaining;
 }
 export function recipeFor(meal,recipes){
- if(meal.recipeSnapshot)return meal.recipeSnapshot;
+ if(meal.recipeSnapshot)return withNutrition(meal.recipeSnapshot);
  const exact=recipes.find(r=>r.id===meal.recipeId);if(exact)return exact;
  const legacy=recipes[Number(meal.recipeId)];
  if(legacy&&(!meal.name||legacy.name===meal.name))return legacy;

@@ -8,7 +8,7 @@ test('Foods get the picture people expect, including names that contain another 
   'Apple juice':'juice','Apple cider vinegar':'jar',Apples:'apple',Pineapple:'pineapple','Sweet potatoes':'sweet-potato','Russet potatoes':'potato','Potato chips':'fries','Black pepper':'salt','Red bell pepper':'bell-pepper',
   'Coconut milk':'coconut','Almond milk':'milk','Chocolate milk':'milk','Cream cheese':'cheese','Ice cream':'ice-cream','Chicken broth':'soup','Boneless chicken breast':'chicken','Ground beef':'steak','Hot dog buns':'hot-dog',
   'Hamburger buns':'hamburger','Corn tortillas':'flatbread',Cornstarch:'wheat','Olive oil':'olive','Vegetable oil':'oil','Rice noodles':'ramen','Brown rice':'rice','Green beans':'peas','Dish soap':'soap','Paper towels':'toilet-paper',
-  'Dog food':'dog','Ginger ale':'soda',Grapefruit:'orange','Jalapeños':'hot-pepper','Garlic powder':'garlic','Greek yogurt':'bowl','Turkey bacon':'bacon'};
+  'Dog food':'dog','Ginger ale':'soda',Grapefruit:'orange','Jalapeños':'hot-pepper','Garlic powder':'garlic','Greek yogurt':'bowl','Turkey bacon':'bacon','American slices':'cheese','Mountain trail mix':'nuts',Eggnog:'milk','Granola bars':'chocolate',Bowties:'pasta','Angel hair noodles':'pasta','Caesar salad kit':'salad'};
  for(const [name,picture] of Object.entries(expected))assert.equal(pictureName(name),picture,name);
 });
 test('Unknown items use their aisle, then a shopping bag, and every picture exists',()=>{
