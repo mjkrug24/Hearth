@@ -235,11 +235,11 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 .item-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .item-actions .button{min-height:40px;padding:6px 14px;font-size:14px;text-decoration:none}
 .item-actions .danger{margin-left:auto;color:var(--danger)}
-.item-picture{width:30px;height:30px;flex:none;object-fit:contain}
+.item-picture{width:34px;height:34px;flex:none;border-radius:8px;background:#fff;object-fit:contain}
 .item-picture.photo{border-radius:10px;object-fit:cover}
 .list-row.done .item-picture{opacity:.45}
 .item-photo{display:flex;align-items:center;gap:16px;margin:4px 0 12px}
-.item-photo .item-picture{display:block;width:88px;height:88px}
+.item-photo .item-picture{display:block;width:88px;height:88px;border-radius:16px}
 .item-photo .item-picture.photo{border-radius:16px}
 .item-photo p{margin:4px 0 0;font-size:13px}
 .item-photo p:empty{display:none}

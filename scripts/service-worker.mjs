@@ -6,7 +6,9 @@ import {publicFiles,isPublicImage} from './public-assets.mjs';
 
 export function shellAssets(root){
  const images=readdirSync(join(root,'images'),{recursive:true})
-  .map(file=>'images/'+file.replaceAll('\\','/')).filter(isPublicImage).sort();
+  .map(file=>'images/'+file.replaceAll('\\','/')).filter(isPublicImage)
+  // Item pictures are saved as they are first seen; there are far too many to download up front.
+  .filter(file=>!file.startsWith('images/items/')).sort();
  return [...publicFiles.filter(file=>file!=='sw.js'),...images];
 }
 

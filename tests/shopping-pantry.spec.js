@@ -40,11 +40,11 @@ test('Buy again puts a used-up item on the list once',async({page})=>{
 test('Items show a matching picture, and your own photo replaces it in both lists',async({page})=>{
  await setup(page);
  const list=page.locator('#activeGroceries .item-picture'),pantry=page.locator('#pantryList .list-row',{hasText:'Milk'}).locator('.item-picture');
- await expect(list).toHaveAttribute('src','/images/food/milk.webp');
+ await expect(list).toHaveAttribute('src','/images/items/milk.webp');
  expect(await list.evaluate(async image=>{await image.decode();return image.naturalWidth;})).toBeGreaterThan(0);
  const edit=()=>page.locator('#pantryList [data-edit-item=p1]').click();
  await edit();
- await page.fill('#itemName','Oat cookies');await expect(page.locator('#itemPhotoPreview img')).toHaveAttribute('src','/images/food/cookie.webp');await page.fill('#itemName','Milk');
+ await page.fill('#itemName','Oat cookies');await expect(page.locator('#itemPhotoPreview img')).toHaveAttribute('src','/images/items/lebkuchen.webp');await page.fill('#itemName','Milk');
  await page.setInputFiles('#itemPhotoFile',{name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('x')});
  await expect(page.locator('#itemPhotoStatus')).toContainText('not a picture');
  await page.setInputFiles('#itemPhotoFile',{name:'milk.png',mimeType:'image/png',buffer:png});
@@ -54,5 +54,5 @@ test('Items show a matching picture, and your own photo replaces it in both list
  await expect(pantry).toHaveAttribute('src',/^data:image\/jpeg/);await expect(list).toHaveAttribute('src',/^data:image\/jpeg/);
  await page.reload();await expect(pantry).toHaveAttribute('src',/^data:image\/jpeg/);
  await edit();await page.click('#itemPhotoClear');await page.getByRole('button',{name:'Save changes'}).click();
- await expect(pantry).toHaveAttribute('src','/images/food/milk.webp');
+ await expect(pantry).toHaveAttribute('src','/images/items/milk.webp');
 });

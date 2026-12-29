@@ -10,7 +10,7 @@ Requires Node 22+.
 2. Run `npm install`, then `npm start`.
 3. Open http://localhost:3000.
 
-The local server and Vercel use the same API handlers. Public files are explicitly allowlisted locally; secrets and server source cannot be downloaded. The service worker caches the app shell, built-in recipe images, and recipe-picture controls. Open Hearth online after an update to refresh this cache; remote picture search and video links require a connection.
+The local server and Vercel use the same API handlers. Public files are explicitly allowlisted locally; secrets and server source cannot be downloaded. The service worker caches the app shell, built-in recipe images, and recipe-picture controls. Shopping and pantry item pictures (`images/items`, from the CC0 Ingredient Atlas) are saved the first time each is shown; `food-pictures.js` picks one from the item's name. Open Hearth online after an update to refresh this cache; remote picture search and video links require a connection.
 
 Tests:
 

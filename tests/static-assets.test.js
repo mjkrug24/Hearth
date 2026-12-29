@@ -28,6 +28,7 @@ test('the service worker caches every shell asset under a content-based version'
  const source=serviceWorkerSource(root);
  const assets=JSON.parse(source.match(/^const ASSETS=(.*);$/m)[1]);
  assert.deepEqual(assets,['/',...shellAssets(root).map(file=>'/'+file)]);
+ assert.ok(!assets.some(file=>file.startsWith('/images/items/')),'item pictures are saved when first seen, not up front');
  assert.ok(assets.includes('/today-board.js')&&assets.includes('/images/recipes/vegetable-omelet.jpg'));
  assert.ok(!assets.includes('/sw.js'));
  assert.match(source,/^const CACHE='hearth-shell-[0-9a-f]{12}';$/m);
