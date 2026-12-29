@@ -1,5 +1,5 @@
 // Today page: one timeline of events and meals, a to-do list, and summary cards.
-import {escapeHTML as esc,occursOn,friendlyDay} from './calendar-model.js';
+import {escapeHTML as esc,occursOn,friendlyDay,parseDay,addDays,dateKey} from './calendar-model.js';
 import {macroNames,macroCalories,dayCalories,dayMacros} from './nutrition.js';
 import {recipeFor,useSoon,quantity} from './household-model.js';
 import {dayNutrition} from './meal-week.js';
@@ -18,6 +18,24 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
   const planned=upcoming.counted?`<p class="summary-planned">${upcoming.calories.toLocaleString()}${upcoming.counted<upcoming.total?'+':''} kcal still planned${goal?` · ${Math.max(0,goal-calories-upcoming.calories).toLocaleString()} left`:''}</p>`:'';
   const macroSummary=macroNames.map(name=>`${quantity(totals[name])} g ${name}`).join(' · ');
   return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${energy}${planned}<p class="muted">${macroSummary}</p>${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>`;
+ }
+ // The seven days after today, for wide screens; smaller ones keep the Coming up card instead.
+ function weekAhead(day){
+  const events=displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')),recipes=allRecipes();
+  const columns=Array.from({length:7},(_,i)=>{
+   const date=addDays(parseDay(day),i+1),key=dateKey(date),label=date.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}),weekday=date.toLocaleDateString(undefined,{weekday:'short'});
+   const meals=homeItems('meals').filter(meal=>meal.due===key).sort((a,b)=>(slotMinutes[mealSlot(a)]??0)-(slotMinutes[mealSlot(b)]??0));
+   const plans=[
+    ...events.filter(e=>occursOn(e,key)).sort((a,b)=>eventMinutes(a)-eventMinutes(b)).map(event=>chip(event,key)),
+    ...homeItems('tasks').filter(task=>!task.done&&task.due===key).map(task=>button(esc(task.name),'data-go="tasks"','week-task'))
+   ];
+   const shown=plans.length>4?plans.slice(0,3):plans;
+   const mealRows=meals.map(meal=>{const recipe=recipeFor(meal,recipes);return button(`${recipe?.image?`<img src="${esc(recipe.image)}" alt="">`:''}<span>${esc(meal.name)}</span>`,`data-start-meal="${esc(meal.id)}" aria-label="${esc(slotLabel(meal))}: ${esc(meal.name)}"`,'week-meal');}).join('');
+   return `<li class="week-day">${button(`<span>${esc(weekday)}</span> <strong>${date.getDate()}</strong>`,`data-go="calendar" data-day="${key}" aria-label="${esc(weekday)} ${date.getDate()}, open in the calendar"`,'week-date')}
+    ${shown.join('')}${plans.length>shown.length?button(`+${plans.length-shown.length} more`,`data-go="calendar" data-day="${key}"`,'week-more'):''}
+    ${mealRows||button(icon('plus')+' Plan a meal',`data-plan-day="${key}" aria-label="Plan a meal for ${esc(label)}"`,'week-plan-meal')}</li>`;
+  }).join('');
+  return `<section class="today-section today-week" aria-labelledby="todayWeekHeading"><h2 id="todayWeekHeading">The week ahead</h2><ol class="week-ahead">${columns}</ol></section>`;
  }
  function dashboard(){
   const dashboard=$('#dashboard');
@@ -56,7 +74,8 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
     <article class="summary-card today-shopping"><h2>Shopping</h2><p class="summary-figure">${groceries} <small>${groceries===1?'item':'items'} to buy</small></p>
      ${expiring?`<p class="muted">${expiring} pantry ${expiring===1?'item':'items'} to use soon</p>`:''}${button('Open shopping list '+icon('next'),'data-go="shopping" data-go-section="list"','text-button')}</article>
     <article class="summary-card home-cooking"><h2>Coming up</h2>${cooking}${button((cookingMore>0?cookingMore+' more · ':'')+'Week plan '+icon('next'),'data-go="meals" data-go-section="week" hidden','text-button home-week-link')}</article>
-   </div>`,$('[data-app=home]'));
+   </div>
+   ${weekAhead(day)}`,$('[data-app=home]'));
  }
  return {render:dashboard};
 }

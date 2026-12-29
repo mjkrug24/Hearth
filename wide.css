@@ -13,11 +13,9 @@
 /* Full-width layout: home .
    Today page on wide screens:
    901-1099px   two columns as before (plan and to-do | summaries stacked).
-   1100-1679px  plan and to-do side by side, then the three summaries as a row of stat tiles.
-                Both rows share one rhythm: the gap between plan and to-do lines up with the middle tile gap.
-   1680px+      one row: plan | to-do | the summaries stacked in a column. Everything is top-aligned;
-                only plan and to-do share a bottom edge, and tiles never grow past their content.
-   today-board.js renders one piece that only these screens show (hidden attribute elsewhere):
+   1100px+      plan | to-do | nutrition and shopping stacked, then the week ahead across the full width.
+                The week shows upcoming meals, so the Coming up card steps aside.
+   today-board.js renders one piece that only the 901-1099px layout shows (hidden attribute elsewhere):
    the Coming up "Week plan" link. */
 @media(min-width:901px){
  /* Heading row: the storage note sits on the date's line and ends at the cards' right edge. */
@@ -42,9 +40,30 @@
 }
 
 @media(min-width:1100px){
- #dashboard.today-board{grid-template-columns:minmax(0,1fr);align-items:start}
- #dashboard .today-main{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
- #dashboard .today-side{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+ #dashboard.today-board{grid-template-columns:minmax(0,2.5fr) minmax(0,1fr);align-items:stretch}
+ #dashboard .today-main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch}
+ #dashboard .today-side{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+ #dashboard .today-side>.home-cooking{display:none}
+ /* The week ahead: seven even columns, each a day's plans with its meal. */
+ #dashboard .today-week{grid-column:1/-1}
+ .week-ahead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));list-style:none;margin:0;padding:0}
+ .week-day{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:150px;padding:0 12px;border-left:1px solid var(--line)}
+ .week-day:first-child{padding-left:0;border-left:0}
+ .week-day:last-child{padding-right:0}
+ .week-day button{width:100%;min-width:0;min-height:32px;text-align:left;font-size:14px;line-height:1.3;cursor:pointer}
+ .week-day :is(.week-date,.week-more,.week-task,.week-plan-meal){border:0;background:none;padding:4px 0;color:var(--muted)}
+ .week-day .week-date{display:flex;align-items:baseline;gap:7px;margin-bottom:2px;font-size:14px}
+ .week-date strong{font-size:20px;font-weight:600;color:var(--text)}
+ .week-day .event-chip{padding:6px 9px;border-radius:9px;white-space:normal;overflow-wrap:anywhere}
+ .week-day .event-chip .chip-time{display:block;font-size:12px;color:var(--muted)}
+ .week-day .week-task{color:var(--text);padding-left:18px;position:relative;overflow-wrap:anywhere}
+ .week-task:before{content:'';position:absolute;left:1px;top:50%;width:10px;height:10px;margin-top:-5px;border:1.5px solid var(--muted);border-radius:3px}
+ .week-day .week-meal{display:flex;align-items:center;gap:9px;border:0;border-radius:10px;background:var(--page);padding:6px;color:var(--text);font-weight:600}
+ .week-meal img{width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0}
+ .week-meal span{min-width:0;overflow-wrap:anywhere}
+ .week-day .week-plan-meal{display:flex;align-items:center;gap:5px;font-size:13px}
+ .week-plan-meal svg{width:15px;height:15px}
+ .week-day :is(.week-date,.week-more,.week-task,.week-plan-meal):hover{color:var(--brand)}
  /* Cards in a row share edges; their links settle on one line at the bottom. */
  #dashboard .today-section,#dashboard .summary-card{display:flex;flex-direction:column;min-width:0}
  #dashboard .today-section>.today-actions{margin-top:auto;padding-top:14px}
@@ -63,10 +82,7 @@
  }
 }
 
-@media(min-width:1680px){
- #dashboard.today-board{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
- #dashboard .today-side{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-content:start}
-}
+@media(min-width:1100px) and (pointer:coarse){.week-day button{min-height:44px}}
 
 /* Full-width layout: meals .
    Meals spreads into a board on wide windows: the section tabs join the page title,
