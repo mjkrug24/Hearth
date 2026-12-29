@@ -1124,7 +1124,7 @@ let householdUI=installHousehold({
  myName:()=>{const profile=pb.user()?.user_metadata;return String(profile?.given_name||profile?.full_name||profile?.name||'').trim().split(/\s+/)[0];}
 });
 await householdUI.migrateLocal();
-installQuickAdd({homeChange,homeItems,openEvent,toast,saveGroceries:householdUI.saveGroceries,getShoppingScope:householdUI.getShoppingScope,getActions:householdUI.quickAddActions,getScope:()=>state.homeAccount});
+installQuickAdd({homeChange,homeItems,openEvent,toast,saveGroceries:householdUI.saveGroceries,getShoppingScope:householdUI.getShoppingScope,getActions:householdUI.quickAddActions,scanFood:householdUI.scanFood,getScope:()=>state.homeAccount});
 householdUI.navigate(state.app,false);theme();render();renderHome();
 // Installed-app shortcuts open one place by hash; the hash is cleared so a reload returns to the remembered page.
 function openShortcut(){const link=shortcutLinks[location.hash];if(!link)return;history.replaceState(null,'',location.pathname+location.search);householdUI.openPlace(link.go,link.section);}

@@ -52,9 +52,10 @@ export function parseQuickAdd(text,type,now=new Date()){
  return {name:name.replace(/\s+/g,' ').trim(),due,time};
 }
 
-export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,toast,getActions=()=>[],getScope=()=>null,getShoppingScope=getScope}){
+export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,toast,scanFood,getActions=()=>[],getScope=()=>null,getShoppingScope=getScope}){
  document.body.insertAdjacentHTML('beforeend',`<dialog id="quickDialog" aria-labelledby="quickTitle">
   <div class="dialog-heading"><h2 id="quickTitle">Quick Add</h2><button type="button" class="icon" data-close aria-label="Close Quick Add">&times;</button></div>
+  <button type="button" class="button quick-scan" id="quickScan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.5 9v6M16 9v6"/></svg>Scan food you ate</button>
   <form id="quickForm">
    <label>Add or find<select id="quickType"><option value="groceries">Shopping</option><option value="tasks">Tasks</option><option value="event">Calendar</option><option value="recipe">Recipe</option><option value="food">Recent food</option></select></label>
    <label>What do you need?<input id="quickText" maxlength="500" placeholder="Milk, 2 cartons" list="quickRecent" required></label>
@@ -255,6 +256,10 @@ export function installQuickAdd({homeChange,saveGroceries,homeItems,openEvent,to
   resetView();
  });
  text.oninput=resetView;
+ $('#quickScan').onclick=()=>{
+  if(!scopeIsCurrent())return;
+  dialog.close();trigger.focus();scanFood();
+ };
  type.onchange=()=>{$('#quickAdded').textContent='';resetView();};
  $('#quickSwitch').onclick=()=>{type.value=$('#quickSwitch').dataset.type;type.onchange();text.focus();};
  resultList.onclick=event=>{

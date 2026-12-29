@@ -4,6 +4,8 @@ import {dateKey,isDateKey,parseDay,addDays,escapeHTML as esc,friendlyDay,dateRan
 import {recipes,hasIngredient,recipeSourceUrl} from './recipes.js';
 import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
+import {installScanFoodLog,rememberScanned} from './scan-food-log.js';
+import {rememberedProduct} from './remembered-products.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {cleanPeople,taskColumn,taskColumns,taskOwner} from './task-people.js';
 import {installMealTools} from './meal-tools-ui.js';
@@ -700,7 +702,7 @@ export function installHousehold(ctx){
  }
  const saveGroceries=changes=>batch('Update shopping list',changes);
  const shoppingUI=installShopping({homeItems,homeChange,allRecipes,showPreview,renderRow:row,renderRegion,button,icon,toast,getScope:activityKey,saveGroceries,onOrderSaved:orderSaved,
-  readProducts:()=>read('hearth-remembered-products-'+state.homeAccount,[]),
+  readProducts:()=>savedProducts(),
   saveProducts:products=>savePantryPreference('remembered-products','rememberedProducts',products),
   readRules:()=>read('hearth-staple-rules-'+state.homeAccount,[]),
   saveRules:rules=>savePantryPreference('staple-rules','stapleRules',rules)});
@@ -708,6 +710,11 @@ export function installHousehold(ctx){
  const pantryLog=installPantryLog({homeItems,scope:activityKey,saveStock:saveFoodChange,toast,saveLog(entry){
   $('#macroDate').value=entry.date;saveMacro('logs',[...macroLogs(),entry]);
  }});
+ const savedProducts=()=>read('hearth-remembered-products-'+state.homeAccount,[]);
+ const scanFood=installScanFoodLog({scope:activityKey,findProduct:code=>rememberedProduct(code,savedProducts()),
+  saveProduct:(code,product)=>savePantryPreference('remembered-products','rememberedProducts',rememberScanned(savedProducts(),code,product)),
+  saveLog(entry){$('#macroDate').value=entry.date;saveMacro('logs',[...macroLogs(),entry]);},
+  toast:entry=>toast(`Logged ${entry.name}.`,undoLog(entry))});
  installColumnChartTips($('#macroWeek'));
  $('#printMealWeek').onclick=()=>print();
  installWeightTrend($('#bodyWeightTrend'));
@@ -1028,5 +1035,5 @@ export function installHousehold(ctx){
   }}));
   return [...recipes,...foods];
  }
- return {savePeople,navigate,render,renderMacros,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,saveGroceries,getShoppingScope:activityKey,openPlace,restoreItems:changes=>batch('Restore from backup',changes)};
+ return {savePeople,navigate,render,renderMacros,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,scanFood:scanFood.open,saveGroceries,getShoppingScope:activityKey,openPlace,restoreItems:changes=>batch('Restore from backup',changes)};
 }

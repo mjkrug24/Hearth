@@ -38,6 +38,8 @@ for(const theme of ['light','dark'])test(`main screens and dialogs pass accessib
  for(const view of ['today','week','recipes']){await openApp(page,'meals');await page.locator(`[data-meal-view=${view}]`).click();problems.push(...await audit(page,'Meals '+view));}
  await openList(page,'shopping');for(const list of ['shopping','pantry']){const tab=page.locator(`[data-list-tab=${list}], #listTab-${list}`).first();if(await tab.count())await tab.click();problems.push(...await audit(page,'Shopping '+list));}
  await page.locator('#quickAddBtn').click();problems.push(...await audit(page,'Quick add','dialog[open]'));await page.keyboard.press('Escape');
+ await page.locator('#quickAddBtn').click();await page.locator('#quickScan').click();await page.locator('#scanCode').fill('036000291452');await page.locator('#scanCodeForm button').click();
+ await expect(page.locator('#scanFoodForm')).toBeVisible();problems.push(...await audit(page,'Scan food','dialog[open]'));await page.keyboard.press('Escape');
  await page.locator('#settingsBtn').click();problems.push(...await audit(page,'Settings','dialog[open]'));await page.keyboard.press('Escape');
  await page.locator('#mediaBtn, [data-app=media]').first().click();problems.push(...await audit(page,'Media'));
  expect(problems,problems.join('\n\n')).toEqual([]);

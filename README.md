@@ -125,6 +125,8 @@ Custom recipes can calculate nutrition per serving from ingredient quantities an
 
 Use **Nutrition label** when putting away purchases or adding or editing a pantry item. **Use camera** reads a barcode or an English Nutrition Facts label. If the live scan stalls, frame the label and tap **Capture label** inside the camera view. **Upload label photo** reads a saved image. Hearth reads label images on your device and lets you review the values before saving. Barcode lookup sends the code to Open Food Facts when Hearth has no saved package match. [Open Food Facts](https://world.openfoodfacts.org/)
 
+To log something you just ate, tap **+ Add → Scan food you ate**. The camera opens straight away (or type the number under the barcode); check the amount in servings, slices or weight, then tap **Log eaten** or **Log and scan another**. If the product isn't found, fill in its label once and Hearth remembers it for your next scan. This adds to your own food log and doesn't change the pantry.
+
 After a barcode scan, leave **Remember this package** checked to save its nutrition, pantry unit, and amount per package to your account. Future scans reuse those details. Review the quantity and enter the expiration date for each new purchase. Pantry items with complete nutrition offer **Log eaten** for private calorie and macro tracking. Check **Deduct from pantry** if you also want to update household stock.
 
 In **Shopping → Pantry**, open **Pantry staples** to set the minimum amount you want to keep on hand. **Review staple restocks** accounts for stock and groceries already listed, including purchased items. Confirm the amounts to add to the household shopping list.

@@ -513,6 +513,16 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 
 /* Quick Add: Add, Review details and Paste list share a row; the last item added shows beneath. */
 #quickForm>#quickAddNow{margin-right:6px}
+/* Quick Add's barcode scanner */
+.quick-scan{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0 0 16px}
+.quick-scan svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#scanFoodDialog input,#scanFoodDialog select{width:100%;min-width:0}
+#scanFoodDialog .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#scanCodeForm{display:flex;align-items:end;gap:8px;margin-top:16px}
+#scanCodeForm label{flex:1;margin:0}
+#scanFoodForm{margin-top:16px}
+#scanFoodTotal{margin:4px 0 12px}
+#scanFoodFacts{margin:0 0 14px}
 .quick-added{margin:12px 0 0;font-size:13px;color:var(--brand);font-weight:600}
 .quick-added:empty{display:none}
 

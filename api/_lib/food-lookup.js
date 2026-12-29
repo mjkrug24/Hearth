@@ -43,7 +43,7 @@ export function nutritionForProduct(product,code){
  const warnings=[];
  if(!nutrition)warnings.push('This product has no usable nutrition values. Enter them from the package.');
  else if(coverage(nutrition.macros)<4)warnings.push('The database has only some nutrition values for this product.');
- return {name,nutrition,servingConversion:serving?.servingConversion??null,
+ return {name,nutrition,...(serving?{serving:{amount:serving.amount,unit:serving.unit}}:{}),servingConversion:serving?.servingConversion??null,
   ...(Number.isSafeInteger(packageSlices)&&packageSlices>0&&packageSlices<=100000?{packageQuantity:{amount:packageSlices,unit:'slice'}}:{}),warnings};
 }
 

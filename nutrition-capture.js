@@ -140,9 +140,24 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
    const result=await task(request.signal,current);
    if(!result||!current())return;
    onResult(result);
-   output.textContent=[result.name||'',result.nutrition?'Review the values below.':'',...(result.warnings||[])].filter(Boolean).join(' ');
+   output.textContent=[result.name?result.name.replace(/[.!]?$/,'.'):'',result.nutrition?'Review the values below.':'',...(result.warnings||[])].filter(Boolean).join(' ');
   }catch(error){if(current())output.textContent=error.message||'Could not read nutrition. Enter the values below.';}
   finally{if(active===request)active=null;}
+ }
+
+ function productFor(code,signal){
+  const remembered=findProduct(code);
+  if(remembered)return {...remembered,barcode:code,warnings:['Details from your saved package.']};
+  output.textContent='Barcode read. Looking up the product…';
+  return lookupBarcode(code,signal);
+ }
+
+ // For a barcode typed by hand.
+ function lookup(value){
+  const code=String(value).replace(/[\s-]/g,'');
+  stopActiveCamera?.();
+  if(!/^(?:\d{8}|\d{12,14})$/.test(code)){output.textContent='Enter all the digits printed below the barcode.';return;}
+  run('Looking up the product…',signal=>productFor(code,signal));
  }
 
  async function scanCamera(signal,current){
@@ -201,11 +216,7 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
   run('Opening the camera…',async(signal,current)=>{
    const match=await scanCamera(signal,current);
    if(!match||!current())return;
-   if(match.label)return match.label;
-   const remembered=findProduct(match.code);
-   if(remembered)return {...remembered,barcode:match.code,warnings:['Details from your saved package.']};
-   output.textContent='Barcode read. Looking up the product…';
-   return lookupBarcode(match.code,signal);
+   return match.label||productFor(match.code,signal);
   });
  };
  captureButton.onclick=()=>{
@@ -224,5 +235,5 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
    });
   };
  }
- return {reset,stop:()=>abort(true)};
+ return {reset,stop:()=>abort(true),lookup,scan:()=>camera.click()};
 }
