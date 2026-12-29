@@ -42,7 +42,8 @@ export function createMonthView({state,$,events,chip,taskChips,tasks,esc,renderM
   if(anchor){const top=cellTop(anchor.key);if(top!==null)content.scrollTop+=top-anchor.top;}
   else if(monthScrollPending){monthScrollPending=false;const top=cellTop(monthFocus+'-01');if(top!==null)content.scrollTop+=top-header;}
  }
- // The week row a little below the header decides which month is in focus.
+ // The week row a little below the header decides which month is in focus. Its Saturday names the month, so the week
+ // holding the 1st, where a month opens, counts as that month even when it starts on a Friday or Saturday.
  function monthAnchor(){const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid)return null;const header=content.querySelector('.weekdays')?.offsetHeight||32,row=+grid.dataset.row||100,index=Math.max(0,Math.floor((content.scrollTop+row*.5)/row)),key=dateKey(addDays(parseDay(grid.dataset.start),index*7));const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?{key,top:cell.getBoundingClientRect().top-content.getBoundingClientRect().top,header,row,index}:null;}
  function onMonthScroll(){
   if(state.view!=='month'||state.app!=='calendar'||!monthWin)return;
@@ -51,8 +52,8 @@ export function createMonthView({state,$,events,chip,taskChips,tasks,esc,renderM
   if(content.scrollTop<row*2){monthWin={start:addMonths(monthWin.start,-MONTH_STEP),months:Math.min(MONTH_MAX,monthWin.months+MONTH_STEP)};grew=true;}
   else if(content.scrollTop+content.clientHeight>content.scrollHeight-row*2){const months=monthWin.months+MONTH_STEP,drop=Math.max(0,months-MONTH_MAX);monthWin={start:addMonths(monthWin.start,drop),months:months-drop};grew=true;}
   const anchor=monthAnchor();if(!anchor)return;
-  const middle=addDays(parseDay(anchor.key),3),focus=monthKey(middle);
-  if(focus!==monthFocus){monthFocus=focus;if(monthKey(state.date)!==focus){const now=new Date();state.date=monthKey(now)===focus?new Date(now.getFullYear(),now.getMonth(),now.getDate()):addMonths(middle,0);}state.mini=addMonths(middle,0);$('#periodTitle').textContent=monthTitle(state.date);renderMini();for(const cell of grid.querySelectorAll('.day-cell'))cell.querySelector('.day-num')?.classList.toggle('dim',cell.dataset.month!==focus);}
+  const last=addDays(parseDay(anchor.key),6),focus=monthKey(last);
+  if(focus!==monthFocus){monthFocus=focus;if(monthKey(state.date)!==focus){const now=new Date();state.date=monthKey(now)===focus?new Date(now.getFullYear(),now.getMonth(),now.getDate()):addMonths(last,0);}state.mini=addMonths(last,0);$('#periodTitle').textContent=monthTitle(state.date);renderMini();for(const cell of grid.querySelectorAll('.day-cell'))cell.querySelector('.day-num')?.classList.toggle('dim',cell.dataset.month!==focus);}
   if(grew){updateCalendarRegion(content,renderMonth(),{fallback:$('#viewSelect')});layoutMonth(anchor);decorateTimedEvents();clearTimeout(monthSyncTimer);monthSyncTimer=setTimeout(sync,400);}
  }
  let monthScrollFrame=0;
