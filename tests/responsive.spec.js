@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openApp,openList} from './navigation.js';
+import {openApp,openList,showList} from './navigation.js';
 
 // No main screen may scroll sideways, from small phones to the start of the wide layout. The check
 // names whatever sticks out past the right edge, outside any element that scrolls on its own.
@@ -39,7 +39,7 @@ for(const width of [320,360,700,900])test(`main screens fit ${width}px without s
  await openList(page,'tasks');await check('Tasks');
  for(const view of ['today','week','recipes']){await openApp(page,'meals');await page.locator(`[data-meal-view=${view}]`).click();await check('Meals '+view);}
  await openList(page,'shopping');
- for(const list of ['list','pantry']){await page.locator('#shoppingTab-'+list).click();await check('Shopping '+list);}
+ for(const list of ['list','pantry']){await showList(page,list);await check('Shopping '+list);}
  await page.locator('#mediaBtn, [data-app=media]').filter({visible:true}).first().click();await check('Media');
  expect(problems,problems.join('\n')).toEqual([]);
 });

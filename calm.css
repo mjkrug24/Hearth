@@ -53,7 +53,7 @@ main{height:calc(100dvh - 68px)}
 #homeWorkspace{padding:28px clamp(16px,4vw,48px) 56px}
 .home-heading{max-width:var(--content-width);margin:0 auto 22px;align-items:flex-end}
 .home-heading h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(30px,3.4vw,40px);font-weight:600;letter-spacing:-.8px;line-height:1.1;margin:0}
-.home-heading p,.workspace-subtitle{color:var(--muted);font-size:15px;margin:6px 0 0}
+.home-heading p{color:var(--muted);font-size:15px;margin:6px 0 0}
 .storage-badge{border:0;background:transparent;padding:0;font-size:13px;color:var(--muted);min-height:0;margin-left:auto}
 .storage-badge:before{width:6px;height:6px}
 .home-grid{max-width:var(--content-width);gap:18px}
@@ -170,32 +170,42 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
  body:has(#menuBtn:not(.menu-placeholder):not(.hidden)) .topbar .brand{font-size:0;gap:0}
 }
 
-/* Tasks sit beside the calendar: a side panel from 1200px, in place of the calendar grid below that. */
 .calendar-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;min-width:0}
-.tasks-toggle{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.tasks-toggle svg{width:18px;height:18px}
-.tasks-toggle[aria-pressed=true]{background:var(--brand-wash);color:var(--brand)}
-#calendarWorkspace>.calendar-tasks{border-radius:0;box-shadow:none;margin:0;padding:18px 20px 24px;overflow:auto;min-height:0;background:var(--card)}
-#calendarWorkspace>.calendar-tasks .card-heading h2{font-size:18px}
-.calendar-tasks #taskForm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
-.calendar-tasks #taskForm>input[name=name]{grid-column:1/-1;width:100%}
-.calendar-tasks #taskForm>input[name=due]{width:100%;min-width:0}
-.calendar-tasks #taskForm>:is(details,.error){grid-column:1/-1;margin:0}
-.calendar-tasks #taskForm .form-grid{grid-template-columns:minmax(0,1fr)}
-.calendar-tasks>label.muted{display:flex;align-items:center;gap:10px;margin:12px 0 4px}
-.calendar-tasks>label.muted select{flex:1;min-width:0}
-@media(max-width:1199px){
- #calendarWorkspace.tasks-open>:is(#calendarContent,#calendarFooter){display:none}
- #calendarWorkspace>.calendar-tasks{flex:1}
+/* Tasks: the add form and filter in one card, then a card per group. */
+#tasksPanel #taskForm{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;margin-bottom:0}
+#tasksPanel #taskForm>:is(details,.error){grid-column:1/-1;margin:0}
+#tasksPanel .task-filter>label{display:flex;align-items:center;gap:10px;margin:0}
+#tasksPanel .task-filter select{min-width:0;max-width:260px}
+.nav-item{position:relative}
+@media(max-width:600px){
+ #tasksPanel #taskForm{grid-template-columns:minmax(0,1fr) auto}
+ #tasksPanel #taskForm>input[name=name]{grid-column:1/-1}
 }
-@media(min-width:1200px){
- #calendarWorkspace.tasks-open{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,24vw,420px);grid-template-rows:auto auto minmax(0,1fr) auto}
- #calendarWorkspace.tasks-open>*{grid-column:1/-1}
- #calendarWorkspace.tasks-open>#calendarContent{grid-column:1;grid-row:3}
- #calendarWorkspace.tasks-open>.calendar-tasks{grid-column:2;grid-row:3/5;border-left:1px solid var(--line)}
- #calendarWorkspace.tasks-open>#calendarFooter{grid-column:1;grid-row:4}
-}
-@media(max-width:700px){.tasks-toggle .tasks-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.tasks-toggle{padding-inline:10px}}
+@media(max-width:900px){.nav-item .tasks-due{position:absolute;top:2px;left:calc(50% + 8px)}}
+
+/* Every page but Home is named by its highlighted tab, so it opens with its section tabs. The sync note shows
+   there only when something needs attention. The doubled id beats warm.css's centring rule, whose auto side
+   margins would shrink grid items to their content. */
+#homeWorkspace#homeWorkspace:not([data-screen=home]){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-content:start}
+#homeWorkspace#homeWorkspace:not([data-screen=home])>*{grid-column:1/-1;min-width:0;margin-inline:0;max-width:none}
+#homeWorkspace#homeWorkspace:not([data-screen=home])>.home-heading{display:contents}
+#homeWorkspace#homeWorkspace:not([data-screen=home])>.home-heading>.storage-badge{justify-self:end;min-height:32px;margin:0 0 8px;grid-column:1/-1}
+#homeWorkspace#homeWorkspace:not([data-screen=home])>.home-heading>.storage-badge.settled{display:none}
+.section-tabs button{white-space:nowrap}
+#tasksPanel>.card-heading{display:contents}
+.task-filter{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px}
+/* Below 1200px the tab above names the list, so its card doesn't repeat it. */
+@media(max-width:1199px){:is(#groceriesPanel,#pantryPanel)>.card-heading{justify-content:flex-end}:is(#groceriesPanel,#pantryPanel)>.card-heading h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+
+/* A picture leads every shopping and pantry item. */
+.item-picture{width:40px;height:40px;flex:none;object-fit:contain}
+.item-picture.photo{border-radius:10px;object-fit:cover}
+.list-row.done .item-picture{opacity:.45}
+.item-photo{display:flex;align-items:center;gap:16px;margin:4px 0 12px}
+.item-photo .item-picture{display:block;width:88px;height:88px}
+.item-photo .item-picture.photo{border-radius:16px}
+.item-photo p{margin:4px 0 0;font-size:13px}
+.item-photo p:empty{display:none}
 
 /* Month view scrolls endlessly: weekday names stay pinned while weeks run on continuously. */
 .month.month-infinite{display:block;height:auto;min-height:0;position:relative}
@@ -402,7 +412,7 @@ button,.button,a,input,select,textarea,summary,.nav-item,.cal-task,.event-chip,.
  #mealWeekGrid .meal-flow{display:inline}
  #mealWeekGrid .meal-flow .error{display:none!important}
  /* Shopping list: items to buy with an empty box to tick, grouped by aisle. */
- .shopping-tools,.purchased,#groceryEmpty,.pantry-log{display:none!important}
+ .shopping-tools,.purchased,#groceryEmpty,.pantry-log,.item-picture{display:none!important}
  #activeGroceries{columns:2;column-gap:12mm}
  #activeGroceries .list-group{break-inside:avoid-column}
  #activeGroceries .list-group h3{break-after:avoid;margin:0 0 1mm;font-size:10pt}
@@ -521,10 +531,6 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 /* Recipe ingredients on a phone: remove sits in the free corner of the amount and unit row,
    so each ingredient takes two lines and the name keeps the full width. */
 @media(max-width:480px){.ingredient-row{position:relative}.ingredient-row .remove-ing-btn{position:absolute;top:0;right:0;width:44px;height:44px}}
-/* Tasks on phones and tablets replace the calendar grid, so the calendar-only controls (dates,
-   view, search) step aside too; the Tasks button stays to switch back. */
-@media(max-width:1199px){#calendarWorkspace.tasks-open .toolbar>:is(#todayBtn,#prevBtn,#nextBtn,#periodTitle,.search,#viewSelect){display:none}}
-
 /* Shopping review: ingredients already covered fold into one section. */
 .preview-group{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 .preview-group>summary{display:list-item;padding:12px 0;cursor:pointer;color:var(--muted);font-weight:600}

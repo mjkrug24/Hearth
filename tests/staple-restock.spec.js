@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList} from './navigation.js';
+import {openList,showList} from './navigation.js';
 
 test('Review a staple restock without duplicating groceries and retain the staple on reload',async({page})=>{
  await page.addInitScript(({pantry,groceries})=>{
@@ -15,14 +15,14 @@ test('Review a staple restock without duplicating groceries and retain the stapl
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
  await openList(page,'shopping');
- await page.locator('#shoppingTab-pantry').click();
+ await showList(page,'pantry');
  await page.locator('#stapleSettings summary').click();
  await page.locator('#stapleName').fill('Milk');
  await page.locator('#stapleMinimum').fill('1000');
  await page.locator('#stapleUnit').selectOption('ml');
  await page.locator('#stapleSave').click();
  await expect(page.locator('#stapleList')).toContainText('400 ml on hand · Minimum 1000 ml · 400 listed');
- await page.locator('#shoppingTab-list').click();
+ await showList(page,'list');
  await page.locator('#reviewStaples').click();
  const amount=page.getByLabel('Milk quantity',{exact:true});
  await expect(amount).toHaveValue('200');
@@ -37,7 +37,7 @@ test('Review a staple restock without duplicating groceries and retain the stapl
  expect(shopping.filter(row=>!row.done)).toMatchObject([{name:'Milk',amount:.5,unit:'l'}]);
  expect(shopping.filter(row=>row.done)).toMatchObject([{name:'Milk',amount:100,unit:'ml'}]);
  await page.reload();
- await page.locator('#shoppingTab-pantry').click();
+ await showList(page,'pantry');
  if(!await page.locator('#stapleSettings').evaluate(section=>section.open))await page.locator('#stapleSettings summary').click();
  await expect(page.locator('#stapleList')).toContainText('Minimum 1000 ml');
  await page.getByRole('button',{name:'Edit staple Milk'}).click();

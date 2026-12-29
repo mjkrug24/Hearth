@@ -34,7 +34,7 @@ for(const theme of ['light','dark'])test(`main screens and dialogs pass accessib
  await page.selectOption('#viewSelect','week');problems.push(...await audit(page,'Calendar week'));
  await page.selectOption('#viewSelect','schedule');problems.push(...await audit(page,'Calendar schedule'));
  await openList(page,'tasks');problems.push(...await audit(page,'Tasks','#tasksPanel'));
- await page.locator('.calendar-create').first().click();await expect(page.locator('#eventDialog')).toBeVisible();problems.push(...await audit(page,'New event dialog','#eventDialog'));await page.keyboard.press('Escape');
+ await openApp(page,'calendar');await page.locator('.calendar-create').first().click();await expect(page.locator('#eventDialog')).toBeVisible();problems.push(...await audit(page,'New event dialog','#eventDialog'));await page.keyboard.press('Escape');
  for(const view of ['today','week','recipes']){await openApp(page,'meals');await page.locator(`[data-meal-view=${view}]`).click();problems.push(...await audit(page,'Meals '+view));}
  await openList(page,'shopping');for(const list of ['shopping','pantry']){const tab=page.locator(`[data-list-tab=${list}], #listTab-${list}`).first();if(await tab.count())await tab.click();problems.push(...await audit(page,'Shopping '+list));}
  await page.locator('#quickAddBtn').click();problems.push(...await audit(page,'Quick add','dialog[open]'));await page.keyboard.press('Escape');

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList} from './navigation.js';
+import {openList,showList} from './navigation.js';
 
 const milk={id:'shopping-milk',kind:'groceries',name:'Milk',amount:2,unit:'carton',quantity:'Organic',aisle:'Dairy & eggs',planAmount:1,done:false};
 const purchased={...milk,id:'purchased-milk',amount:1,done:true};
@@ -135,7 +135,7 @@ test('On phones the quantity fields appear once an item is started',async({page}
 
 test('On phones the pantry amount, unit and expiration appear once an item is started',async({page})=>{
  await setup(page,[]);
- await openList(page,'shopping');await page.locator('#shoppingTab-pantry').click();
+ await openList(page,'shopping');await showList(page,'pantry');
  const details=page.locator('#pantryForm').locator('[name=amount],[name=unit],[name=expires]');
  for(const field of await details.all())await expect(field).toBeHidden();
  await expect(page.locator('#pantryForm .pantry-nutrition')).toBeVisible();
@@ -145,7 +145,7 @@ test('On phones the pantry amount, unit and expiration appear once an item is st
 
 test('Pantry rows keep Edit and Delete in a menu, like groceries',async({page})=>{
  await setup(page,[]);
- await openList(page,'shopping');await page.locator('#shoppingTab-pantry').click();
+ await openList(page,'shopping');await showList(page,'pantry');
  await page.locator('#pantryForm [name=name]').fill('Olive oil');await page.locator('#pantryForm [name=amount]').fill('10');await page.locator('#pantryForm [name=name]').press('Enter');
  const row=page.locator('#pantryList .list-row').filter({hasText:'Olive oil'});
  await expect(row.getByRole('button',{name:'Edit Olive oil'})).toBeHidden();
@@ -289,7 +289,7 @@ test('Empty lists and an unplanned week hide actions that have nothing to act on
  await expect(page.locator('.shopping-tools')).toBeHidden();
  await page.fill('#groceryForm input[name=name]','Milk');await page.locator('#groceryForm').getByRole('button',{name:'Add',exact:true}).click();
  await expect(page.getByRole('button',{name:'Shop at Walmart'})).toBeVisible();
- await page.click('#shoppingTab-pantry');
+ await showList(page,'pantry');
  await expect(page.locator('#pantrySearch')).toBeHidden();
  await page.fill('#pantryForm input[name=name]','Rice');await page.locator('#pantryForm').getByRole('button',{name:'Add',exact:true}).click();
  await expect(page.locator('#pantrySearch')).toBeVisible();

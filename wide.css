@@ -89,16 +89,6 @@
    Today becomes meals + upcoming beside the macros card, Week gets roomy day columns
    with its actions in the card heading, and Recipes turns into a photo grid. */
 @media(min-width:901px){
- /* Page heading: title, section tabs and sync badge share one row. */
- #homeWorkspace[data-screen=meals]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:clamp(24px,2.4vw,40px);align-content:start}
- #homeWorkspace[data-screen=meals]>*{grid-column:1/-1;min-width:0}
- /* Beat warm.css's two-id centring rule: auto side margins would shrink grid items to their content. */
- #homeWorkspace[data-screen=meals]>:is(#mealTodayPanel,#mealWeekPanel,#foodActivity,.home-grid,.home-heading){margin-inline:0;max-width:none}
- #homeWorkspace[data-screen=meals]>.home-heading{display:contents}
- #homeWorkspace[data-screen=meals]>.home-heading>div{grid-column:1;grid-row:1;align-self:center;margin-bottom:28px}
- #homeWorkspace[data-screen=meals]>.home-heading>.storage-badge{grid-column:3;grid-row:1;align-self:center;margin:0 0 28px}
- #homeWorkspace[data-screen=meals]>#mealSections{grid-column:2;grid-row:1;align-self:center;justify-self:start;margin:0 0 28px}
-
  /* Today: one heading row holding the day picker and the planning buttons. */
  #homeWorkspace[data-screen=meals] .today-meal-heading{gap:12px 16px;margin:0}
  #homeWorkspace[data-screen=meals] .today-meal-heading h2{flex:0 0 auto;order:0}
@@ -218,97 +208,35 @@
  #homeWorkspace[data-screen=meals] #recipeList{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 }
 
-/* Full-width layout: lists .
-   Shopping and Pantry share one shape on wide screens:
-   - The section tabs move up onto the page heading row and start where the list column starts.
-   - A side panel (title, add form, list tools) sits on the left as one card; its card surface is the
-     panel's ::before, so the separate form pieces read as one card without extra markup.
-   - The list fills the rest of the width: grocery aisles become cards that add
-     columns as the window grows; pantry items flow into newspaper columns inside one card. */
+/* Full-width layout: tasks and shopping .
+   Tasks: groups sit side by side as cards under the add form.
+   Shopping: from 1200px what to buy and what is in the pantry are two cards beside each other, so checking
+   the shelf and writing the list happen in one place; below that the tabs switch between them. */
 @media(min-width:901px){
- #homeWorkspace[data-screen=shopping]{--lists-side:clamp(296px,calc(14vw + 128px),400px);--lists-pad:clamp(20px,1.4vw,26px)}
-
- /* Heading row: title over the side panel, tabs over the list column, sync note at the right. */
- #homeWorkspace[data-screen=shopping] .home-heading{display:flex;align-items:center;height:48px;margin:0 0 var(--gap)}
- #homeWorkspace>#listSections{margin:calc(-48px - var(--gap)) 0 var(--gap) calc(var(--lists-side) + var(--gap));height:48px;align-items:center;position:relative}
-
- /* Shared panel shape. Rows: the side panel's pieces, then a filler row that absorbs the list's height. */
- :is(#groceriesPanel,#pantryPanel):not(.hidden){display:grid;grid-template-columns:var(--lists-side) minmax(0,1fr);column-gap:var(--gap);align-items:start;background:transparent;box-shadow:none;border-radius:0;padding:0}
- :is(#groceriesPanel,#pantryPanel)::before{content:'';grid-column:1;align-self:stretch;background:var(--card);border-radius:var(--radius);box-shadow:var(--card-shadow)}
- :is(#groceriesPanel,#pantryPanel)>*{grid-column:1;min-width:0}
- :is(#groceriesPanel,#pantryPanel)>.card-heading{grid-row:1;margin:0;padding:calc(var(--lists-pad) - 4px) var(--lists-pad) 0;min-height:0}
- :is(#groceriesPanel,#pantryPanel)>.card-heading .text-button{padding-inline:0}
- :is(#groceriesPanel,#pantryPanel) .add-form{margin:14px 0 0;padding:0 var(--lists-pad)}
-
- /* Grocery aisles become cards. */
- #activeGroceries>.list-group{background:var(--card);border:0;border-radius:var(--radius);box-shadow:var(--card-shadow);padding:6px var(--lists-pad) 6px;min-width:0}
- #activeGroceries>.list-group>h3{margin:16px 0 4px}
- #activeGroceries>.list-group>.list-row:last-child{border-bottom:0}
- #groceryList .empty{background:var(--card);border:0;box-shadow:var(--card-shadow)}
-
-
- /* Shopping. */
- #groceriesPanel:not(.hidden){grid-template-rows:auto auto auto auto minmax(0,1fr)}
- #groceriesPanel::before{grid-row:1/5}
- #groceryForm{grid-row:2;gap:10px}
- #groceryForm .grocery-options{display:block}
- #groceryForm .grocery-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
- #groceryForm .grocery-fields .compact-field :is(input,select){width:100%}
- #groceryForm .grocery-notes{margin-top:8px}
- #grocerySuggestions{grid-row:3;margin:12px 0 0;padding:0 var(--lists-pad)}
- #groceriesPanel>.shopping-tools{grid-row:4;margin:16px var(--lists-pad) 0;padding:16px 0 var(--lists-pad);border-bottom:0;gap:10px 14px}
- /* Aisles stack into balanced columns (masonry) that add columns as the list column grows. When every aisle
-    fits side by side, they become one row of equal cards instead, so no column is left empty. */
- #groceryList{grid-column:2;grid-row:1/-1;container-type:inline-size}
- #activeGroceries{columns:300px;column-gap:var(--gap)}
- #activeGroceries>.list-group{break-inside:avoid;margin:0 0 var(--gap)}
- #activeGroceries>:not(.list-group){column-span:all}
- /* N aisles in one row: each takes an equal share; one or two keep a readable width. */
- #activeGroceries:not(:has(>.list-group:nth-child(2))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,640px);gap:var(--gap);align-items:start}
- @container (min-width:624px){#activeGroceries:not(:has(>.list-group:nth-child(3))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,640px);gap:var(--gap);align-items:start}}
- @container (min-width:948px){#activeGroceries:has(>.list-group:nth-child(3)):not(:has(>.list-group:nth-child(4))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:start}}
- @container (min-width:1272px){#activeGroceries:has(>.list-group:nth-child(4)):not(:has(>.list-group:nth-child(5))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:start}}
- @container (min-width:1596px){#activeGroceries:has(>.list-group:nth-child(5)):not(:has(>.list-group:nth-child(6))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:start}}
- @container (min-width:1920px){#activeGroceries:has(>.list-group:nth-child(6)):not(:has(>.list-group:nth-child(7))){display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:start}}
- #activeGroceries>.list-group:last-child{margin-bottom:0}
- #groceryList>.purchased{margin-top:var(--gap);background:var(--card);border-radius:var(--radius);box-shadow:var(--card-shadow);padding:6px var(--lists-pad)}
- #groceryList>.purchased>summary{padding:10px 0}
-
- /* Pantry: side panel (add card, use soon, staples); toolbar and item columns on the right. */
- #pantryPanel:not(.hidden){grid-template-rows:auto auto auto auto minmax(0,1fr)}
- #pantryPanel::before{grid-row:1/3}
- #pantryForm{grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;padding-bottom:var(--lists-pad)}
- #pantryForm>input[name=name]{grid-column:1/3;grid-row:1;width:100%}
- #pantryForm>button.primary{grid-column:3;grid-row:1}
- #pantryForm>input[name=amount]{grid-column:1;grid-row:2;width:100%;min-width:0}
- #pantryForm>select[name=unit]{grid-column:2/-1;grid-row:2;width:100%;min-width:0}
- #pantryForm>.compact-field{grid-column:1/-1;grid-row:3;display:grid;gap:5px}
+ #homeWorkspace[data-screen=tasks] #taskList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:var(--gap);align-items:start;margin-top:18px}
+ #homeWorkspace[data-screen=tasks] #taskList>.list-group{background:var(--page);border:0;border-radius:16px;padding:4px 18px 8px;min-width:0}
+ #homeWorkspace[data-screen=tasks] #taskList>.list-group>.list-row:last-child{border-bottom:0}
+ #homeWorkspace[data-screen=tasks] #taskList>.empty{grid-column:1/-1}
+ #groceryForm .grocery-options{flex-wrap:nowrap}
+ #pantryForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) auto;align-items:end;gap:10px}
+ #pantryForm>input[name=name]{grid-column:1/4;grid-row:1;width:100%}
+ #pantryForm>button.primary{grid-column:4;grid-row:1}
+ #pantryForm>:is(input[name=amount],select[name=unit]){width:100%;min-width:0}
+ #pantryForm>.compact-field{grid-column:3/-1}
  #pantryForm>.compact-field input{width:100%}
- #pantryForm>.pantry-nutrition{grid-column:1/-1;grid-row:4;margin:0;padding:6px 0 0}
- #pantryForm .pantry-nutrition .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- #useSoon{grid-row:3;margin:var(--gap) 0 0;border-radius:var(--radius);padding:18px var(--lists-pad)}
- #useSoon .text-button{padding-inline:0}
- #stapleSettings{grid-row:4;margin:var(--gap) 0 0;border:0;background:var(--card);border-radius:var(--radius);box-shadow:var(--card-shadow);padding:6px var(--lists-pad)}
- #stapleSettings>summary{padding:10px 0}
- #stapleSettings[open]{padding-bottom:var(--lists-pad)}
- #stapleSettings #stapleForm .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- #stapleSettings #stapleForm .form-grid>label:first-child{grid-column:1/-1}
- /* The toolbar spans every row so its height never stretches the side panel's title row; the list clears it. */
- #pantryPanel>.pantry-filters{grid-column:2;grid-row:1/-1;height:68px;align-content:end;grid-template-columns:minmax(0,440px) minmax(170px,240px);justify-content:start;padding-right:180px}
- #pantryPanel>#pantryCount{grid-column:2;grid-row:1/-1;justify-self:end;align-self:start;margin:0;line-height:44px;transform:translateY(24px)}
- /* Items become soft tiles in a grid inside one card; a short pantry stretches its few tiles across the row. */
- #pantryList{grid-column:2;grid-row:1/-1;margin-top:calc(68px + var(--gap));background:var(--card);border-radius:var(--radius);box-shadow:var(--card-shadow);padding:var(--lists-pad);display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
- #pantryList:has(>.list-row:nth-child(4)){grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
- #pantryList>.list-row{border:0;border-radius:14px;background:var(--page);padding:8px 8px 8px 14px;min-width:0}
- #pantryList>:not(.list-row){grid-column:1/-1}
- #pantryList>.empty{box-shadow:none}
-
- /* Recent food changes follows the side panel's width while it is closed. */
- #homeWorkspace[data-screen=shopping] #foodActivity:not([open]){width:var(--lists-side);margin:var(--gap) 0 0}
- #homeWorkspace[data-screen=shopping] #foodActivity{margin-top:var(--gap)}
+ #pantryForm>.pantry-nutrition{grid-column:1/-1;margin:0;padding:0}
 }
-@media(min-width:1280px){
- /* One or two groups keep a readable width instead of stretching across the window. */
+@media(min-width:1200px){
+ #homeWorkspace[data-screen=shopping]>#listSections{display:none}
+ #homeWorkspace[data-screen=shopping] .home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);align-items:start}
+}
+/* Room for two columns of items inside each card. */
+@media(min-width:1600px){
+ #activeGroceries{columns:2;column-gap:32px;margin-top:18px}
+ #activeGroceries>.list-group{break-inside:avoid;border-bottom:0}
+ #activeGroceries>.list-group:first-child>h3{margin-top:0}
+ #activeGroceries:not(:has(>.list-group:nth-child(2))){columns:1}
+ #pantryList:has(>.list-row:nth-child(2)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
 }
 
 /* Full-width layout: calendar-media .

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openApp,openList} from './navigation.js';
+import {openApp,openList,showList} from './navigation.js';
 
 const day='2026-09-15';
 // In the format of an order copied from its page on walmart.com.
@@ -59,7 +59,7 @@ async function setup(page,home){
 
 test('A pasted Walmart order fills the pantry and takes bought groceries off the list',async({page})=>{
  await setup(page,{groceries:[{id:'g-eggs',kind:'groceries',name:'Eggs',amount:12,unit:'each',done:false},{id:'g-bread',kind:'groceries',name:'Bread',amount:1,unit:'loaf',done:false}],pantry:[]});
- await openList(page,'shopping');await page.click('#shoppingTab-pantry');
+ await openList(page,'shopping');await showList(page,'pantry');
  await page.getByRole('button',{name:'Import Walmart order'}).click();
  const dialog=page.locator('#orderImportDialog');
  await expect(dialog).toBeVisible();
@@ -97,7 +97,7 @@ test('A pasted Walmart order fills the pantry and takes bought groceries off the
 
  await expect(page.locator('#pantryList .item-copy strong')).toHaveText(['Chicken breast','Spinach','Tomato','Eggs'],{useInnerText:true});
  await expect(page.locator('#pantryList')).not.toContainText('paper towels');
- await page.click('#shoppingTab-list');
+ await showList(page,'list');
  await expect(page.locator('#groceryList')).toContainText('Bread');
  await expect(page.locator('#groceryList')).not.toContainText('Eggs');
 });
@@ -105,7 +105,7 @@ test('A pasted Walmart order fills the pantry and takes bought groceries off the
 test('After an import, the message points to recipes the pantry can now make',async({page})=>{
  const stock=(name,amount,unit)=>({id:crypto.randomUUID(),kind:'pantry',name,amount,unit,expires:''});
  await setup(page,{groceries:[],pantry:[stock('black beans',1,'can'),stock('rice',2,'cup'),stock('tomato',1,'each')]});
- await openList(page,'shopping');await page.click('#shoppingTab-pantry');
+ await openList(page,'shopping');await showList(page,'pantry');
  await page.getByRole('button',{name:'Import Walmart order'}).click();
  await page.fill('#orderText','Fresh Hass Avocados, Each\nQty 2\n$1.96\nSubtotal\n$1.96');
  await page.locator('#orderImportDialog').getByRole('button',{name:'Review items'}).click();

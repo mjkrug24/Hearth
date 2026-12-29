@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {showList} from './navigation.js';
 import {recipes} from '../recipes.js';
 
 test('Print buttons print the week plan and the shopping list in a clean layout',async({page})=>{
@@ -25,7 +26,7 @@ test('Print buttons print the week plan and the shopping list in a clean layout'
  await page.emulateMedia({media:'screen'});
 
  await page.locator('[data-nav=lists]').click();
- await page.locator('#shoppingTab-list').click();
+ await showList(page,'list');
  await page.locator('#groceryMenu summary').click();
  await page.getByRole('button',{name:'Print the shopping list'}).click();
  expect(await page.evaluate(()=>window.printed)).toBe(2);

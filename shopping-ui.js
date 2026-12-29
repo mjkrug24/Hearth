@@ -1,6 +1,7 @@
 import {addDays,dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
 import {ingredientUnits} from './nutrition.js';
 import {shoppingListText,listName,aisleFor,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,typicalKeepDays,useSoon} from './household-model.js';
+import {itemPicture,photosByFood,shrinkPhoto} from './food-pictures.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
@@ -232,6 +233,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
     const existing=[...pantry.values()].find(item=>sameLot(item,row));
     const stock={...existing,id:existing?.id||crypto.randomUUID(),kind:'pantry',name:row.name,unit:row.unit,
      expires:row.expires||'',amount:quantity((Number(existing?.amount)||0)+row.amount),done:false,
+     ...(!existing?.picture&&purchase?.picture?{picture:purchase.picture}:{}),
      ...(row.nutrition?{nutrition:row.nutrition}:{}),...(row.servingConversion?{servingConversion:row.servingConversion}:{})};
     pantry.set(stock.id,stock);
     updated.set(stock.id,{item:stock});
@@ -418,12 +420,30 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   $('#pantrySearch').value='';
  }
 
+ // The item editor's picture: your own photo, or the automatic one for the name as it is typed.
+ let photoItem=null,photoToken=0;
+ function showPhoto(){
+  const item={...photoItem,name:$('#itemName').value||photoItem.name};
+  $('#itemPhotoPreview').innerHTML=itemPicture(item,photosByFood([...homeItems('pantry'),...homeItems('groceries')].filter(row=>row.id!==item.id)));
+  $('#itemPhotoClear').classList.toggle('hidden',!photoItem.picture);
+  $('#itemPhotoChoose').textContent=photoItem.picture?'Change photo':'Use my own photo';
+ }
+ $('#itemName').addEventListener('input',()=>{if(editDialog.open&&photoItem)showPhoto();});
+ $('#itemPhotoChoose').onclick=()=>$('#itemPhotoFile').click();
+ $('#itemPhotoClear').onclick=()=>{photoToken++;photoItem.picture='';$('#itemPhotoStatus').textContent='';showPhoto();$('#itemPhotoChoose').focus();};
+ $('#itemPhotoFile').onchange=async event=>{
+  const file=event.target.files?.[0],token=++photoToken;event.target.value='';if(!file)return;
+  try{const picture=await shrinkPhoto(file);if(token!==photoToken)return;photoItem.picture=picture;$('#itemPhotoStatus').textContent='Save changes to keep this photo.';showPhoto();}
+  catch(error){if(token===photoToken)$('#itemPhotoStatus').textContent=error.message;}
+ };
+
  function prepareEdit(item){
+  photoToken++;photoItem=['groceries','pantry'].includes(item.kind)?{...item}:null;$('#itemPhotoStatus').textContent='';if(photoItem)showPhoto();
   const pantry=item.kind==='pantry';
   itemEditor.root.classList.toggle('hidden',!pantry);
   itemEditor.reset(pantry?item:{});
  }
- const editFields=()=>itemEditor.root.classList.contains('hidden')?{}:itemEditor.read();
+ const editFields=()=>({...(photoItem?.picture!=null?{picture:photoItem.picture}:{}),...(itemEditor.root.classList.contains('hidden')?{}:itemEditor.read())});
  const rememberEdit=item=>remember([itemEditor.packageFor(item)]);
  return {render:renderShopping,resetForms,previewNeeds,transfer,prepareEdit,editFields,rememberEdit};
 }

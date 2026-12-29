@@ -64,7 +64,7 @@ test('A device last left on Workouts opens Home, and its saved workouts are kept
  await page.addInitScript(saved=>{localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-settings',JSON.stringify({destination:'workouts'}));localStorage.setItem('hearth-workouts-device',saved);},saved);
  await page.goto('/#workouts');
  await expect(page.locator('[data-app=home]').first()).toHaveAttribute('aria-current','page');
- await expect(page.locator('.app-tabs .nav-item')).toHaveText(['Home','Calendar','Meals','Shopping']);
+ await expect(page.locator('.app-tabs .nav-item')).toHaveText(['Home','Calendar','Tasks','Meals','Shopping']);
  await expect(page.getByText(/workout/i).filter({visible:true})).toHaveCount(0);
  expect(await page.evaluate(()=>localStorage.getItem('hearth-workouts-device'))).toBe(saved);
 });

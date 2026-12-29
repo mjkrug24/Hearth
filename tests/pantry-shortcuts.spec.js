@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
-import {openApp,openList} from './navigation.js';
+import {openApp,openList,showList} from './navigation.js';
 
 const day='2026-09-15';
 const item=(name,expires='',amount=1)=>({id:crypto.randomUUID(),kind:'pantry',name,expires,amount,unit:'each'});
@@ -13,8 +13,9 @@ async function setup(page,home={},logs=[]){
 }
 
 test('Pantry search and sorting retain filters and unfinished entries between tabs',async({page})=>{
+ await page.setViewportSize({width:1000,height:900});
  await setup(page,{pantry:[item('Rice'),item('Apples','2026-09-20'),item('Spinach','2026-09-16'),item('Beans','2026-09-14',0)]});
- await go(page,'shopping');await page.click('#shoppingTab-pantry');
+ await go(page,'shopping');await showList(page,'pantry');
  const names=page.locator('#pantryList .item-copy strong');
  await expect(names).toHaveText(['Spinach','Apples','Rice','Beans']);
  await page.selectOption('#pantrySort','name');await expect(names).toHaveText(['Apples','Beans','Rice','Spinach']);
@@ -31,7 +32,7 @@ test('Pantry background refresh preserves filters and drafts; signing out resets
  await page.addInitScript(()=>localStorage.setItem('hearth-pb-auth',JSON.stringify({token:'test-token',record:{id:'owner',email:'owner@example.com'}})));
  await page.route('**/api/realtime*',r=>r.abort());await page.route('**/api/hearth/settings',r=>r.fulfill({json:{}}));
  await page.route('**/api/hearth/snapshot',r=>{snapshots++;return r.fulfill({json:{household:{id:'shared-home',name:'Home',owner:'owner'},members:[{id:'owner',email:'owner@example.com'}],items,events:[],settings:{}}});});
- await setup(page);await expect(page.locator('#homeStatus')).toHaveText('Household synced');await go(page,'shopping');await page.click('#shoppingTab-pantry');
+ await setup(page);await expect(page.locator('#homeStatus')).toHaveText('Household synced');await go(page,'shopping');await showList(page,'pantry');
  await page.fill('#pantrySearch','zuc');await page.selectOption('#pantrySort','name');await page.getByLabel('Pantry ingredient',{exact:true}).fill('Unsaved pantry item');
  const before=snapshots;items=[...items,item('Zucchini','2026-09-16')];await page.clock.fastForward(16000);await expect.poll(()=>snapshots).toBeGreaterThan(before);await expect(page.locator('#pantryList .item-copy strong')).toHaveText(['Zucchini']);
  await expect(page.locator('#pantrySearch')).toHaveValue('zuc');await expect(page.locator('#pantrySort')).toHaveValue('name');await expect(page.getByLabel('Pantry ingredient',{exact:true})).toHaveValue('Unsaved pantry item');
@@ -83,7 +84,7 @@ test('Moving a meal a day later preserves cooking, shopping quantities and perso
 test('Used up zeroes a pantry item, puts it on the shopping list once, and can be undone',async({page})=>{
  const spinach={...item('Spinach','2026-09-16',1),unit:'bag'},rice=item('Rice','',2);
  await setup(page,{pantry:[spinach,rice],groceries:[{id:'listed-rice',kind:'groceries',name:'rice',amount:1,unit:'each',done:false}]});
- await go(page,'shopping');await page.click('#shoppingTab-pantry');
+ await go(page,'shopping');await showList(page,'pantry');
  await expect(page.locator('#pantryCount, .pantry-count').first()).toContainText('2 pantry items');
  const row=name=>page.locator('#pantryList .list-row',{hasText:name});
  await row('Spinach').locator('summary').click();
@@ -111,7 +112,7 @@ test('Find meals to use these lists recipes that say which expiring item they us
   {id:'m',kind:'pantry',name:'Milk',amount:1,unit:'cup',expires:'2026-09-14',done:false}]}));});
  await page.route('**/api/google/status',route=>route.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');
- await openList(page,'shopping');await page.click('#shoppingTab-pantry');
+ await openList(page,'shopping');await showList(page,'pantry');
  await page.getByRole('button',{name:'Find meals to use these'}).click();
  await expect(page.locator('#recipeUseSoon')).toBeChecked();
  const cards=page.locator('#recipeList .recipe-button');

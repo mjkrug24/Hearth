@@ -11,10 +11,10 @@ async function openLate(page){
 }
 test('Home moves to the new day at midnight',async({page})=>{
  await openLate(page);
- await expect(page.locator('.workspace-subtitle')).toHaveText('Tuesday, September 15');
+ await expect(page.locator('#homeWorkspace h1')).toHaveText('Tuesday, September 15');
  await expect(page.locator('.today-todo')).not.toContainText('Bins out');
  await page.clock.runFor(4*60e3);
- await expect(page.locator('.workspace-subtitle')).toHaveText('Wednesday, September 16');
+ await expect(page.locator('#homeWorkspace h1')).toHaveText('Wednesday, September 16');
  await expect(page.locator('.today-todo')).toContainText('Bins out');
 });
 test('the calendar follows today at midnight, unless another day is open',async({page})=>{
@@ -30,8 +30,8 @@ test('the calendar follows today at midnight, unless another day is open',async(
 test('the day change waits for an open dialog',async({page})=>{
  await openLate(page);await page.locator('#settingsBtn').click();
  await page.clock.runFor(4*60e3);
- await expect(page.locator('.workspace-subtitle')).toHaveText('Tuesday, September 15');
+ await expect(page.locator('#homeWorkspace h1')).toHaveText('Tuesday, September 15');
  await page.getByRole('button',{name:'Close settings',exact:true}).click();
  await page.clock.runFor(60e3);
- await expect(page.locator('.workspace-subtitle')).toHaveText('Wednesday, September 16');
+ await expect(page.locator('#homeWorkspace h1')).toHaveText('Wednesday, September 16');
 });

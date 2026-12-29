@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {recipes} from '../recipes.js';
-import {openApp} from './navigation.js';
+import {openApp,showList} from './navigation.js';
 const day='2026-09-15';
 async function setup(page,home={}){
  await page.clock.install({time:new Date(day+'T14:00:00Z')});
@@ -13,7 +13,7 @@ const go=openApp;
 test('Home shortcuts open today’s food log and the Shopping list directly',async({page})=>{
  await page.setViewportSize({width:390,height:844});await setup(page);await go(page,'meals');
  await page.fill('#macroDate','2026-09-14');await page.click('#mealTab-week');
- await go(page,'shopping');await page.click('#shoppingTab-pantry');
+ await go(page,'shopping');await showList(page,'pantry');
  await go(page,'home');await page.getByRole('button',{name:'Open food log'}).click();
  await expect(page.locator('#mealTab-today')).toHaveAttribute('aria-selected','true');
  await expect(page.locator('#macroDate')).toHaveValue(day);
@@ -30,7 +30,7 @@ test('Sections remember dates, filters, scroll and drafts; reload starts Meals o
  await page.fill('#macroDate','2026-09-14');await page.locator('.macro-manual summary').click();await page.fill('#macroManualName','Unfinished food');
  await page.locator('#mealTab-recipes').click();await page.fill('#recipeSearch','a');await page.selectOption('#recipeTime','30');
  const scroll=await page.locator('#homeWorkspace').evaluate(el=>{el.scrollTop=260;return el.scrollTop;});expect(scroll).toBeGreaterThan(0);
- await go(page,'shopping');await page.click('#shoppingTab-pantry');await page.fill('#pantryForm [name=name]','Unfinished stock');
+ await go(page,'shopping');await showList(page,'pantry');await page.fill('#pantryForm [name=name]','Unfinished stock');
  await go(page,'meals');await expect(page.locator('#mealTab-recipes')).toHaveAttribute('aria-selected','true');await expect(page.locator('#recipeSearch')).toHaveValue('a');await expect(page.locator('#recipeTime')).toHaveValue('30');
  expect(await page.locator('#homeWorkspace').evaluate(el=>el.scrollTop)).toBe(scroll);
  await page.locator('#mealTab-today').click();await expect(page.locator('#macroDate')).toHaveValue('2026-09-14');await expect(page.locator('#macroManualName')).toHaveValue('Unfinished food');

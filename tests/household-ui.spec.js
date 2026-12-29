@@ -139,7 +139,7 @@ test('Legacy recipe migration is repeat-safe and deletion survives reload',async
  const custom={...recipes[0],id:'old-custom',name:'Family dinner',custom:true};await page.addInitScript(r=>{if(!localStorage.getItem('legacySeeded')){localStorage.setItem('hearth-custom-recipes',JSON.stringify([r]));localStorage.setItem('legacySeeded','1');}},custom);await local(page,{meals:[{id:id(),kind:'meals',name:'Family dinner',recipeId:8,due:day,servings:2}]});await go(page,'Meals');await meals(page,'recipes');await page.getByRole('button',{name:/Family dinner.*Custom/}).click();page.on('dialog',d=>d.accept());await recipeOption(page,'deleteRecipeBtn');await page.clock.fastForward(11000);await page.reload();await expect(page.locator('#recipeList')).not.toContainText('Family dinner');await mealAction(page,'planned-meal');await expect(page.locator('#recipeDetails')).toContainText('chicken');
 });
 test('Mobile screens avoid page overflow and icon assets are served with correct types',async({page,request})=>{
- await page.setViewportSize({width:390,height:844});await local(page,{meals:[meal()]});for(const dest of ['Home','Tasks','Meals','Shopping']){await go(page,dest);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);await expect(page.locator(dest==='Tasks'?'[data-app=calendar]':dest==='Shopping'?'[data-nav=lists]':'[data-app='+dest.toLowerCase()+']')).toBeInViewport();}await meals(page,'week');expect(await page.locator('#mealWeekGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(1);await page.click('#settingsBtn');await page.selectOption('#themeSelect','dark');await page.getByRole('button',{name:'Close settings',exact:true}).click();await page.screenshot({path:'test-results/hearth-meals-mobile-dark.png'});for(const [path,type] of [['/icon.svg','image/svg+xml'],['/icon-192.png','image/png'],['/icon-maskable.png','image/png'],['/apple-touch-icon.png','image/png'],['/manifest.json','application/manifest+json'],['/favicon.ico','image/x-icon']]){const r=await request.get(path);expect(r.ok()).toBe(true);expect(r.headers()['content-type']).toContain(type);}
+ await page.setViewportSize({width:390,height:844});await local(page,{meals:[meal()]});for(const dest of ['Home','Tasks','Meals','Shopping']){await go(page,dest);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);await expect(page.locator(dest==='Tasks'?'[data-app=tasks]':dest==='Shopping'?'[data-nav=lists]':'[data-app='+dest.toLowerCase()+']')).toBeInViewport();}await meals(page,'week');expect(await page.locator('#mealWeekGrid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(1);await page.click('#settingsBtn');await page.selectOption('#themeSelect','dark');await page.getByRole('button',{name:'Close settings',exact:true}).click();await page.screenshot({path:'test-results/hearth-meals-mobile-dark.png'});for(const [path,type] of [['/icon.svg','image/svg+xml'],['/icon-192.png','image/png'],['/icon-maskable.png','image/png'],['/apple-touch-icon.png','image/png'],['/manifest.json','application/manifest+json'],['/favicon.ico','image/x-icon']]){const r=await request.get(path);expect(r.ok()).toBe(true);expect(r.headers()['content-type']).toContain(type);}
 });
 
 test('Groceries keep quantity and unit visible with optional notes', async({page})=>{
@@ -252,7 +252,7 @@ test('Tasks show on their due day in the calendar and can be completed there',as
  for(const view of ['month','week']){await page.selectOption('#viewSelect',view);await expect(page.locator(`[data-new-day="2026-09-18"] .cal-task, .timeline-day-head .cal-task`).filter({hasText:'Pay rent'})).toHaveCount(1);}
  await page.getByLabel('Complete Pay rent (calendar)',{exact:true}).check();
  await expect(page.locator('.cal-task.done').filter({hasText:'Pay rent'})).toHaveCount(1);await expect(page.locator('#eventDialog')).not.toBeVisible();
- await page.selectOption('#taskFilter','done');await expect(page.getByLabel('Complete Pay rent',{exact:true})).toBeChecked();
+ await go(page,'Tasks');await page.selectOption('#taskFilter','done');await expect(page.getByLabel('Complete Pay rent',{exact:true})).toBeChecked();
 });
 test('Open tasks show in the Schedule view, with overdue ones under today',async({page})=>{
  await local(page,{tasks:[{id:id(),kind:'tasks',name:'Pay rent',due:'2026-09-18',done:false},{id:id(),kind:'tasks',name:'Call plumber',due:'2026-09-10',done:false},{id:id(),kind:'tasks',name:'Old chore',due:'2026-09-12',done:true}]});await go(page,'Calendar');
@@ -301,28 +301,27 @@ test('Home reminds you tonight to thaw a frozen meal prep portion due tomorrow',
  await expect(page.locator('.timeline-meal',{hasText:'From Friday’s dinner'})).toHaveCount(1);
 });
 
-test('The Calendar’s Tasks button counts tasks due today or overdue',async({page})=>{
+test('The Tasks tab counts tasks due today or overdue',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await local(page,{tasks:[
   {id:'late',kind:'tasks',name:'Pay rent',due:'2026-09-14',done:false},
   {id:'now',kind:'tasks',name:'Water the plants',due:day,done:false},
   {id:'later',kind:'tasks',name:'Book flights',due:'2026-09-20',done:false},
   {id:'done',kind:'tasks',name:'Old chore',due:'2026-09-13',done:true}]});
- await go(page,'Calendar');
- const toggle=page.locator('#tasksToggle');
- await expect(toggle.locator('#tasksDue')).toHaveText('2 due');
- await expect(toggle).toHaveAccessibleName('Tasks 2 due');
- await toggle.click();
- // On a phone the tasks replace the calendar, so its date, view and search controls step aside.
- for(const id of ['#viewSelect','#todayBtn','#searchInput','#periodTitle'])await expect(page.locator(id)).toBeHidden();
- await expect(toggle).toBeVisible();await expect(page.getByRole('heading',{name:'Tasks & chores'})).toBeInViewport();
+ const tab=page.locator('[data-app=tasks]');
+ await expect(tab.locator('.tasks-due')).toHaveText('2 due');
+ await expect(tab).toHaveAccessibleName('Tasks 2 due');
+ await tab.click();
+ await expect(tab).toHaveAttribute('aria-current','page');
+ await expect(page.getByRole('heading',{level:1,name:'Tasks'})).toBeAttached();
+ await expect(page.locator('#calendarWorkspace')).toBeHidden();
  await page.getByRole('checkbox',{name:'Complete Pay rent'}).click();
- await expect(toggle.locator('#tasksDue')).toHaveText('1 due');
+ await expect(tab.locator('.tasks-due')).toHaveText('1 due');
  await page.getByRole('checkbox',{name:'Complete Water the plants'}).click();
- await expect(toggle.locator('#tasksDue')).toBeHidden();
- await expect(toggle).toHaveAccessibleName('Tasks');
- await toggle.click();
- for(const id of ['#viewSelect','#todayBtn','#searchInput','#periodTitle'])await expect(page.locator(id)).toBeVisible();
+ await expect(tab.locator('.tasks-due')).toBeHidden();
+ await expect(tab).toHaveAccessibleName('Tasks');
+ await page.reload();
+ await expect(tab).toHaveAttribute('aria-current','page');
 });
 
 test('Home’s plan names a meal’s slot once; Meals → Today keeps it with the status',async({page})=>{
@@ -338,8 +337,7 @@ test('Home’s plan names a meal’s slot once; Meals → Today keeps it with th
 test('Clear completed tasks shows only when a task is done, and counts them in words',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await local(page,{tasks:[{id:'a',kind:'tasks',name:'Pay rent',due:day,done:false},{id:'b',kind:'tasks',name:'Water the plants',due:day,done:false}]});
- await go(page,'Calendar');
- await page.locator('#tasksToggle').click();
+ await go(page,'Tasks');
  const clear=page.locator('#clearTasks');
  await expect(clear).toBeHidden();
  await page.getByRole('checkbox',{name:'Complete Pay rent'}).click();

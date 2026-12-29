@@ -545,8 +545,8 @@ test('Schedule on a phone: the title clears the toolbar, titles line up, and a l
  await setup(page,false);
  await page.selectOption('#viewSelect','schedule');
  await expect(page.locator('#periodTitle')).toHaveText('Next 6 months');
- const title=await page.locator('#periodTitle').boundingBox(),tasks=await page.locator('#tasksToggle').boundingBox();
- expect(title.x+title.width).toBeLessThanOrEqual(tasks.x);
+ const title=await page.locator('#periodTitle').boundingBox(),actions=await page.locator('.calendar-actions').boundingBox();
+ expect(title.x+title.width).toBeLessThanOrEqual(actions.x);
  const rows=page.locator('.agenda-event');await expect(rows).toHaveCount(3);
  const lefts=await rows.locator(':scope>span').evaluateAll(spans=>spans.map(span=>Math.round(span.getBoundingClientRect().left)));
  expect(new Set(lefts).size).toBe(1);

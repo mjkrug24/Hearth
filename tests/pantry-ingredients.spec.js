@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openList} from './navigation.js';
+import {openList,showList} from './navigation.js';
 
 test.use({serviceWorkers:'block'});
 const bread='Whole wheat bread';
@@ -104,6 +104,6 @@ test('Putting away a half-used whole item stocks the whole item and names the bu
  await expect(page.locator('#confirmPreview')).toHaveText('Put away 2 items');
  await page.locator('#confirmPreview').click();
  await expect(dialog).toBeHidden();
- await page.getByRole('tab',{name:'Pantry'}).click();
+ await showList(page,'pantry');
  await expect(page.locator('#pantryList .list-row',{hasText:'Onion'}).locator('small').first()).toContainText('1 each');
 });
