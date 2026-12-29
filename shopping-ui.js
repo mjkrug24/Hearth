@@ -17,7 +17,7 @@ const today=()=>dateKey(new Date());
 // Phones and tablets share the list through the system share sheet; elsewhere it is copied.
 const canShare=()=>typeof navigator.share==='function'&&matchMedia('(pointer: coarse)').matches;
 
-export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,icon,toast,readProducts,saveProducts,readRules,saveRules,getScope,onOrderSaved,clearList,readWalmart,saveWalmart}){
+export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,icon,toast,readProducts,saveProducts,readRules,saveRules,getScope,onOrderSaved,clearList,readWalmart,saveWalmart,ready}){
  const unitOptions=pantryUnitOptions();
  const findProduct=code=>rememberedProduct(code,readProducts());
  function remember(records){
@@ -186,6 +186,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const soon=useSoon(pantry);$('#useSoon').classList.toggle('hidden',!soon.length);
   renderRegion($('#useSoon'),soon.length?'<strong>Use soon</strong><p>'+soon.map(i=>esc(i.name)+' · '+(i.expires<today()?'date passed':esc(friendlyDay(i.expires,today())))).join('<br>')+'</p>'+button('Find meals to use these','id="findUseSoon"','text-button'):'',$('#pantrySearch'));
   staples.render();
+  walmart.receive();
  }
 
  $('#reviewGroceryChanges').onclick=()=>{
@@ -409,10 +410,11 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   orderDialog.close();
   transfer(orderItems(products),true);
  };
- const walmart=installWalmartCart({homeItems,getScope,openImport:openOrderImport,readProducts:()=>readWalmart()||[],saveProducts:saveWalmart,listText(){
+ const walmart=installWalmartCart({homeItems,getScope,openImport:openOrderImport,toast,ready,importOrder:text=>transfer(orderItems(parseWalmartOrder(text)),true),readProducts:()=>readWalmart()||[],saveProducts:saveWalmart,listText(){
   const clean=value=>String(value??'').replace(/\s+/g,' ').trim();
   return homeItems('groceries').filter(item=>!item.done).map(item=>{const amount=clean(buying(item));return clean(tidyFood(item.name,item.unit).name)+(amount?' — '+amount:'')+(clean(item.quantity)?' ('+clean(item.quantity)+')':'');}).join('\n');
  }});
+ $('#orderBookmark').onclick=()=>{orderDialog.close();walmart.open(true);};
  // An order copied with its links also teaches Hearth which products you buy.
  orderText.addEventListener('paste',event=>{try{walmart.learn(event.clipboardData?.getData('text/html'),'');}catch{/* The order itself still imports. */}});
  $('#printGroceries').onclick=()=>print();

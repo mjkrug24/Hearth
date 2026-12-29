@@ -1,4 +1,5 @@
 import {cleanPeople} from './task-people.js';
+import {productsFromHash} from './walmart-cart.js';
 import {installRecipeEditor} from './recipe-editor.js';
 import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
@@ -1127,6 +1128,14 @@ householdUI.navigate(state.app,false);theme();render();renderHome();
 // Installed-app shortcuts open one place by hash; the hash is cleared so a reload returns to the remembered page.
 function openShortcut(){const link=shortcutLinks[location.hash];if(!link)return;history.replaceState(null,'',location.pathname+location.search);householdUI.openPlace(link.go,link.section);}
 openShortcut();addEventListener('hashchange',openShortcut);
+// A Walmart order sent by the Send to Hearth bookmark arrives after the #. It is kept for this visit, so it survives signing in.
+function openWalmartOrder(){
+ const products=productsFromHash(location.hash);if(!products)return;
+ history.replaceState(null,'',location.pathname+location.search);
+ try{sessionStorage.setItem('hearth-walmart-order',JSON.stringify(products));}catch{return toast('Device storage is full or unavailable.');}
+ householdUI.openPlace('shopping','list');renderHome();
+}
+openWalmartOrder();addEventListener('hashchange',openWalmartOrder);
 // Shared to Hearth from another app (manifest share_target): a link opens recipe import with it filled
 // in; other text opens Quick Add with it. The share fields are cleared so a reload doesn't repeat it.
 function openShared(){

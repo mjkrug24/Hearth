@@ -812,3 +812,11 @@ dialog .people-list li{padding:0}
 #walmartDialog a.button{text-decoration:none}
 #walmartGroups{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:600px){.walmart-row:has([type=url]){grid-template-columns:minmax(0,1fr) auto}.walmart-row input[type=url]{grid-column:1/-1;width:100%}}
+
+.walmart-steps{margin:8px 0;padding-left:22px}
+.walmart-bookmark{display:inline-flex;align-items:center;margin:4px 0 4px 6px;cursor:grab}
+.walmart-paste{display:flex;gap:10px;align-items:center}
+.walmart-paste .button{flex:none}
+#orderImportDialog .text-button{display:inline;min-height:0;padding:0}
+@media(pointer:coarse) and (max-width:900px){.walmart-paste{flex-wrap:wrap}}
+#walmartDialog .walmart-send:has(#walmartSend.hidden){display:none}

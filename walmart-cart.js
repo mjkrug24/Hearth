@@ -19,21 +19,55 @@ export function productFromLink(text){
  let title='';try{title=decodeURIComponent(match[1]||'').replace(/-+/g,' ').trim();}catch{/* No name in the address. */}
  return {item:match[2],title:title.slice(0,200)};
 }
-// Every product linked from something copied off walmart.com, such as an order or the My Items page.
-export function productsFromCopy(html,text=''){
- const found=new Map(),better=(old,title)=>/[a-z]{3}/i.test(title)&&!/^(add|review|buy|write|start|view|options|save)\b/i.test(title)&&title.length>(old?.length||0);
- const note=(link,title)=>{
-  const product=productFromLink(link);if(!product)return;
-  const saved=found.get(product.item)||{item:product.item,title:'',named:''},name=String(title||'').replace(/\s+/g,' ').trim().slice(0,200);
-  if(better(saved.named,name))saved.named=name;
-  saved.title=saved.named||saved.title||product.title;found.set(product.item,saved);
- };
- if(html){
-  const page=new DOMParser().parseFromString(html,'text/html');
-  for(const link of page.querySelectorAll('a[href*="/ip/"]'))for(const title of [link.textContent,link.getAttribute('aria-label'),link.querySelector('img')?.getAttribute('alt')])note(link.getAttribute('href'),title);
+// Reads the products on a Walmart page: each link to a product, its longest name, and the "Qty" beside it. On an
+// order, suggestions around it have no quantity and are left out; a page with none, such as My Items, gives them all.
+// This also runs on walmart.com itself inside the Send to Hearth bookmark, so it can use nothing from outside.
+export function readProductPage(page){
+ const words=node=>{const walker=page.createTreeWalker(node,4),parts=[];while(walker.nextNode())parts.push(walker.currentNode.nodeValue);return parts.join(' ').replace(/\s+/g,' ');};
+ const idOf=link=>(String(link.getAttribute('href')).match(/\/ip\/(?:[^/?#]+\/)?(\d{4,15})(?!\d)/)||[])[1];
+ const found=new Map();
+ for(const link of page.querySelectorAll('a[href*="/ip/"]')){
+  const item=idOf(link);if(!item)continue;
+  const saved=found.get(item)||{item,title:'',count:0},image=link.querySelector('img');
+  for(const name of [words(link),link.getAttribute('aria-label'),image&&image.getAttribute('alt')]){
+   const title=String(name||'').trim().slice(0,200);
+   if(/[a-z]{3}/i.test(title)&&!/^(add|review|buy|write|start|view|options|save)\b/i.test(title)&&title.length>saved.title.length)saved.title=title;
+  }
+  let box=link.parentElement;
+  while(!saved.count&&box&&new Set([...box.querySelectorAll('a[href*="/ip/"]')].map(idOf).filter(Boolean)).size<2){
+   const count=words(box).match(/(?:qty|quantity)\s*:?\s*(\d{1,3})(?!\d)/i);
+   if(count)saved.count=Number(count[1]);
+   box=box.parentElement;
+  }
+  found.set(item,saved);
  }
- for(const match of String(text||'').matchAll(/\S*walmart\.com\/ip\/\S+/gi))note(match[0],'');
- return [...found.values()].filter(product=>product.title).map(({item,title})=>({item,title}));
+ const all=[...found.values()].filter(product=>product.title),bought=all.filter(product=>product.count);
+ return bought.length?bought:all;
+}
+// Products from something copied off walmart.com, or from addresses in plain text.
+export function productsFromCopy(html,text=''){
+ const products=html?readProductPage(new DOMParser().parseFromString(html,'text/html')):[];
+ for(const match of String(text||'').matchAll(/\S*walmart\.com\/ip\/\S+/gi)){
+  const product=productFromLink(match[0]);if(product?.title&&!products.some(({item})=>item===product.item))products.push(product);
+ }
+ return products;
+}
+
+// The bookmark: on a Walmart order it opens Hearth with the products in the address after #, which stays in the browser.
+const orderHash='#walmart-order=';
+function sendToHearth(read,home){
+ const products=/(^|\.)walmart\.com$/.test(location.hostname)?read(document):[];
+ if(!products.length){alert('Open a past order or My Items on walmart.com, wait for the products to show, then click Send to Hearth again.');return;}
+ const address=home+'/#walmart-order='+encodeURIComponent(JSON.stringify(products.slice(0,150).map(product=>[product.item,product.count,product.title.slice(0,140)])));
+ if(!window.open(address,'_blank'))location.href=address;
+}
+export const sendBookmark=home=>'javascript:'+encodeURIComponent(`(${sendToHearth})(${readProductPage},${JSON.stringify(home)})`);
+export function productsFromHash(hash){
+ if(!String(hash).startsWith(orderHash))return null;
+ try{
+  const rows=JSON.parse(decodeURIComponent(hash.slice(orderHash.length)));
+  return rows.slice(0,150).filter(row=>/^\d{4,15}$/.test(row?.[0])&&typeof row[2]==='string'&&row[2].trim()).map(([item,count,title])=>({item,title:title.replace(/\s+/g,' ').trim().slice(0,200),count:Math.min(99,Math.max(0,Math.round(Number(count))||0))}));
+ }catch{return [];}
 }
 
 // Adds newly seen products to those remembered. A product someone picked by hand for a food stays.
@@ -82,10 +116,13 @@ export function cartLink(lines){
  return totals.size?cartPage+[...totals].map(([item,count])=>`${item}_${count}`).join(','):'';
 }
 
-export function installWalmartCart({homeItems,readProducts,saveProducts,getScope,openImport,listText}){
+export function installWalmartCart({homeItems,ready,readProducts,saveProducts,getScope,openImport,importOrder,toast,listText}){
+ // Dragged to the bookmarks bar once; after that a click on any order sends it here. Clicking it in Hearth only explains.
+ const sendSteps=`<ol class="walmart-steps"><li>Once, on a computer: drag this button to your bookmarks bar. <a class="button walmart-bookmark" draggable="true">Send to Hearth</a></li><li>Open <a href="https://www.walmart.com/orders" target="_blank" rel="noopener noreferrer">a past order</a> on walmart.com and click the bookmark. The products open here.</li></ol>`;
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="walmartOrderDialog" aria-labelledby="walmartOrderTitle"><form><div class="dialog-heading"><h2 id="walmartOrderTitle">From your Walmart order</h2><button type="button" class="icon" data-close aria-label="Close Walmart order">×</button></div><p id="walmartOrderCount"></p><details><summary>Show products</summary><ul id="walmartOrderItems"></ul></details><label class="check"><input type="checkbox" id="walmartOrderPantry"> Also put this order in my pantry</label><p id="walmartOrderError" class="error" role="alert"></p><div class="dialog-actions"><span class="dialog-spacer"></span><button type="button" class="button" data-close>Cancel</button><button class="primary">Remember these products</button></div></form></dialog>`);
  document.body.insertAdjacentHTML('beforeend',`<dialog id="walmartDialog" aria-labelledby="walmartTitle"><div class="dialog-heading"><h2 id="walmartTitle">Add to Walmart cart</h2><button type="button" class="icon" data-close aria-label="Close Walmart shopping">×</button></div>
   <p id="walmartReady" role="status"></p>
-  <details id="walmartTeach"><summary>Teach Hearth your usual products</summary><p class="muted">On a computer, open <a href="https://www.walmart.com/orders" target="_blank" rel="noopener noreferrer">a past order</a> or <a href="https://www.walmart.com/my-items" target="_blank" rel="noopener noreferrer">My Items</a> on walmart.com. Select the products, copy them, and paste here.</p><textarea id="walmartPaste" rows="2" aria-label="Paste products copied from walmart.com" placeholder="Paste here"></textarea><p id="walmartLearned" class="muted" role="status"></p></details>
+  <details id="walmartTeach"><summary>Teach Hearth your usual products</summary>${sendSteps}<p class="walmart-or muted">Without the bookmark: open the order, press Ctrl+A then Ctrl+C to copy the whole page, and come back here.</p><div class="walmart-paste"><button type="button" class="button" id="walmartClipboard">Use what I copied</button><textarea id="walmartPaste" rows="1" aria-label="Paste products copied from walmart.com" placeholder="or paste here"></textarea></div><p id="walmartLearned" class="muted" role="status"></p></details>
   <section id="walmartMissing"><h3>Choose a product</h3><p class="muted">Find it at Walmart, then paste the product page's link. Hearth remembers it for next time.</p><div id="walmartMissingRows"></div></section>
   <section id="walmartMatched"><h3>Ready for your cart</h3><div id="walmartMatchedRows"></div></section>
   <div class="dialog-actions walmart-send"><a class="primary" id="walmartSend" target="_blank" rel="noopener noreferrer"></a></div>
@@ -121,16 +158,52 @@ export function installWalmartCart({homeItems,readProducts,saveProducts,getScope
   send();
  }
  function learn(html,text){
-  const products=productsFromCopy(html,text);
+  return remember(productsFromCopy(html,text));
+ }
+ function remember(products){
   if(products.length)saveProducts(learnProducts(readProducts(),products,groceries().map(item=>item.name)));
   return products.length;
  }
- $('#walmartPaste').addEventListener('paste',event=>{
-  event.preventDefault();const copied=event.clipboardData;let count=0;
-  try{count=learn(copied.getData('text/html'),copied.getData('text/plain'));}catch(error){$('#walmartLearned').textContent=error.message;return;}
-  $('#walmartPaste').value='';render();
+ function learnCopied(html,text){
+  let count=0;try{count=learn(html,text);}catch(error){$('#walmartLearned').textContent=error.message;return;}
+  render();
   $('#walmartLearned').textContent=count?`Learned ${count} ${count===1?'product':'products'}. ${$('#walmartReady').textContent}`:'No product links in that. Copy from walmart.com in a computer’s browser; the Walmart app leaves the links out.';
- });
+ }
+ $('#walmartPaste').addEventListener('paste',event=>{event.preventDefault();learnCopied(event.clipboardData.getData('text/html'),event.clipboardData.getData('text/plain'));});
+ $('#walmartClipboard').classList.toggle('hidden',typeof navigator.clipboard?.read!=='function');
+ $('#walmartClipboard').onclick=async()=>{
+  try{
+   const [copied]=await navigator.clipboard.read(),part=async type=>copied?.types.includes(type)?(await copied.getType(type)).text():'';
+   learnCopied(await part('text/html'),await part('text/plain'));
+  }catch{$('#walmartLearned').textContent='This browser didn’t allow reading the clipboard. Paste into the box instead.';$('#walmartPaste').focus();}
+ };
+ for(const bookmark of document.querySelectorAll('.walmart-bookmark')){
+  bookmark.setAttribute('href',sendBookmark(location.origin));
+  bookmark.onclick=event=>{event.preventDefault();toast('Drag this button up to your bookmarks bar. Press Ctrl+Shift+B if the bar is hidden.');};
+ }
+
+ // An order sent by the bookmark waits here until someone is signed in, then asks before changing anything.
+ const orderDialog=document.querySelector('#walmartOrderDialog'),part=selector=>orderDialog.querySelector(selector);let sent=null;
+ function receive(){
+  if(!sent){try{sent=JSON.parse(sessionStorage.getItem('hearth-walmart-order'));}catch{/* Nothing waiting. */}}
+  if(!Array.isArray(sent)||!ready()||document.querySelector('dialog[open]'))return;
+  const ordered=sent.some(product=>product.count);
+  part('#walmartOrderCount').textContent=sent.length?`${sent.length} ${sent.length===1?'product':'products'} found. Hearth will remember them for Add to Walmart cart.`:'No products came through. Scroll to the end of the order so everything loads, then click the bookmark again.';
+  part('#walmartOrderItems').innerHTML=sent.map(({title,count})=>`<li>${esc(title)}${count?` <small class="muted">Qty ${count}</small>`:''}</li>`).join('');
+  part('#walmartOrderPantry').checked=false;part('#walmartOrderPantry').closest('label').classList.toggle('hidden',!ordered);
+  part('.primary').disabled=!sent.length;part('#walmartOrderError').textContent='';account=getScope();
+  try{sessionStorage.removeItem('hearth-walmart-order');}catch{/* Kept only for this visit. */}
+  orderDialog.showModal();
+ }
+ orderDialog.addEventListener('close',()=>{sent=null;});
+ part('form').onsubmit=event=>{
+  event.preventDefault();if(getScope()!==account)return orderDialog.close();
+  const products=sent,pantry=part('#walmartOrderPantry').checked;
+  try{remember(products);}catch(error){part('#walmartOrderError').textContent=error.message;return;}
+  orderDialog.close();
+  if(pantry)importOrder(products.filter(product=>product.count).map(product=>`${product.title}\nQty ${product.count}`).join('\n'));
+  else toast(`Remembered ${products.length} ${products.length===1?'product':'products'}.`,{actionLabel:'Open Walmart cart',action:open});
+ };
  dialog.addEventListener('input',event=>{
   const count=event.target.closest('[data-walmart-count]'),link=event.target.closest('[data-walmart-link]');
   if(count){const value=Math.round(count.valueAsNumber);counts.set(count.dataset.walmartCount,Number.isFinite(value)?Math.min(99,Math.max(0,value)):0);send();}
@@ -156,10 +229,10 @@ export function installWalmartCart({homeItems,readProducts,saveProducts,getScope
   catch{$('#walmartList').focus();$('#walmartList').select();$('#walmartCopyStatus').textContent='Select and copy the list above. Automatic copying is unavailable in this browser.';}
   finally{button.disabled=false;}
  };
- function open(){
+ function open(teach=false){
   account=getScope();counts.clear();changing.clear();
   $('#walmartList').value=listText();$('#walmartCopyStatus').textContent=$('#walmartLearned').textContent='';$('#walmartAfter').classList.add('hidden');$('#walmartCopy').open=false;
-  render();$('#walmartTeach').open=!rows().some(row=>row.product);dialog.showModal();dialog.scrollTop=0;
+  render();$('#walmartTeach').open=teach===true||!rows().some(row=>row.product);dialog.showModal();dialog.scrollTop=0;
  }
- return {open,learn};
+ return {open,learn,receive};
 }

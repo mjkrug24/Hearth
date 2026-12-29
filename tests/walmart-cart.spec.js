@@ -12,8 +12,8 @@ const paste=(page,selector,html,text)=>page.locator(selector).evaluate((field,{h
  const data=new DataTransfer();if(html)data.setData('text/html',html);data.setData('text/plain',text);
  field.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
 },{html,text});
-const order=`<ul><li><a href="https://www.walmart.com/ip/Eggs/172844767?x=1"><img alt="Great Value Large White Eggs, 18 Count" src="x"></a><a href="https://www.walmart.com/ip/Eggs/172844767">Great Value Large White Eggs, 18 Count</a><a href="https://www.walmart.com/cart">Add to cart</a></li>
- <li><a href="https://www.walmart.com/ip/seort/333333333">Bounty Select-A-Size Paper Towels, 12 Double Rolls</a></li><li><a href="https://www.walmart.com/ip/Bananas/44390948">Fresh Banana, Each</a></li></ul>`;
+const order=`<ul><li><a href="https://www.walmart.com/ip/Eggs/172844767?x=1"><img alt="Great Value Large White Eggs, 18 Count" src="x"></a><a href="https://www.walmart.com/ip/Eggs/172844767">Great Value Large White Eggs, 18 Count</a><span>Qty 2</span><a href="https://www.walmart.com/cart">Add to cart</a></li>
+ <li><a href="https://www.walmart.com/ip/seort/333333333">Bounty Select-A-Size Paper Towels, 12 Double Rolls</a><div>Qty 1</div></li><li><a href="https://www.walmart.com/ip/Bananas/44390948">Fresh Banana, Each</a><div>Qty 6</div></li></ul><section><a href="https://www.walmart.com/ip/Ad/555555555">Suggested Party Balloons</a><a href="https://www.walmart.com/ip/Ad/666666666">Suggested Salsa, 16 oz</a></section>`;
 
 test('Copied products and a pasted link fill one Walmart cart link',async({page})=>{
  await open(page);
@@ -49,4 +49,42 @@ test('Importing an order copied with its links teaches the products too',async({
  await paste(page,'#orderText',order,'Great Value Large White Eggs, 18 Count');
  await page.locator('#orderImportDialog').getByRole('button',{name:'Cancel'}).click();
  await page.locator('#shopWalmart').click();await expect(page.locator('#walmartReady')).toContainText('2 of 3 items ready.');
+});
+
+test('The Send to Hearth bookmark brings a whole order over in one click',async({page,baseURL})=>{
+ await open(page);
+ const bookmark=await page.locator('#walmartDialog .walmart-bookmark').getAttribute('href');expect(bookmark).toMatch(/^javascript:/);
+ // In Hearth itself the button only says what to do with it.
+ await page.locator('#walmartDialog .walmart-bookmark').click();await expect(page.locator('#toast')).toContainText('bookmarks bar');
+ const walmart=await page.context().newPage();
+ await page.context().route('https://www.walmart.com/**',route=>route.fulfill({contentType:'text/html',body:order}));
+ await walmart.goto('https://www.walmart.com/orders/1');
+ const run=()=>walmart.evaluate(code=>{(0,eval)(decodeURIComponent(code.slice('javascript:'.length)));},bookmark);
+ const [hearth]=await Promise.all([walmart.waitForEvent('popup'),run()]);
+ const dialog=hearth.locator('#walmartOrderDialog');
+ await expect(dialog).toContainText('3 products found.');expect(new URL(hearth.url()).hash).toBe('');expect(hearth.url()).toContain(baseURL);
+ await dialog.getByText('Show products').click();await expect(dialog.locator('li')).toHaveText(['Great Value Large White Eggs, 18 Count Qty 2','Bounty Select-A-Size Paper Towels, 12 Double Rolls Qty 1','Fresh Banana, Each Qty 6']);
+ // Nothing is saved until asked.
+ expect(await hearth.evaluate(()=>localStorage.getItem('hearth-walmart-products-device'))).toBeNull();
+ await dialog.getByRole('button',{name:'Remember these products'}).click();
+ await hearth.locator('#toast').getByRole('button',{name:'Open Walmart cart'}).click();
+ await expect(hearth.locator('#walmartReady')).toContainText('2 of 3 items ready.');
+ // The same order can go in the pantry.
+ const [again]=await Promise.all([walmart.waitForEvent('popup'),run()]);
+ await again.getByLabel('Also put this order in my pantry').check();await again.getByRole('button',{name:'Remember these products'}).click();
+ await expect(again.locator('#previewTitle')).toHaveText('Put away Walmart order');await expect(again.getByLabel('Eggs quantity')).toHaveValue('36');
+ // Elsewhere, or with nothing to read, it explains instead.
+ await walmart.setContent('<p>Loading</p>');let said='';walmart.once('dialog',box=>{said=box.message();box.accept();});await run();expect(said).toContain('Open a past order');
+});
+test('A whole copied page works with one button',async({page,context})=>{
+ await context.grantPermissions(['clipboard-read','clipboard-write']);
+ await open(page);
+ await page.evaluate(async html=>navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob(['order'],{type:'text/plain'})})]),order);
+ await page.getByRole('button',{name:'Use what I copied'}).click();
+ await expect(page.locator('#walmartLearned')).toContainText('Learned 3 products. 2 of 3 items ready.');
+});
+test('A bad address after # changes nothing',async({page})=>{
+ await open(page);
+ await page.evaluate(()=>{document.querySelector('#walmartDialog').close();location.hash='#walmart-order='+encodeURIComponent('[["x",1,"<img src=x onerror=alert(1)>"]]');});
+ await expect(page.locator('#walmartOrderDialog')).toContainText('No products came through.');await expect(page.locator('#walmartOrderDialog .primary')).toBeDisabled();
 });
