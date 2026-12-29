@@ -5,7 +5,7 @@ import {recipeFor,useSoon,quantity} from './household-model.js';
 import {dayNutrition} from './meal-week.js';
 import {thawReminders} from './leftovers.js';
 
-export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today}){
+export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today,taskFor}){
  const slotMinutes={breakfast:8*60,lunch:12*60,dinner:18*60};
  const eventMinutes=event=>event.allDay||!event.time?-1:Number(event.time.slice(0,2))*60+Number(event.time.slice(3,5));
  const clockText=minutes=>{const h=Math.floor(minutes/60),m=minutes%60;return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' am':' pm');};
@@ -52,7 +52,7 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
   ].sort((a,b)=>a.at-b.at).map(row=>row.html).join('');
   const tasks=homeItems('tasks').filter(t=>!t.done&&(!t.due||t.due<=day)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
   const later=homeItems('tasks').filter(t=>!t.done&&t.due>day).length;
-  const taskRows=tasks.slice(0,6).map(task=>`<li><label class="todo-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}${task.due&&task.due<day?`<small class="error">${esc(friendlyDay(task.due,day))}</small>`:''}</span></label></li>`).join('');
+  const taskRows=tasks.slice(0,6).map(task=>`<li><label class="todo-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}${task.due&&task.due<day?`<small class="error">${esc(friendlyDay(task.due,day))}</small>`:''}</span>${taskFor(task)?`<span class="task-for">${esc(taskFor(task))}</span>`:''}</label></li>`).join('');
   const thawRows=thawReminders(homeItems('meals'),day).map(meal=>`<li class="todo-thaw"><div><strong>Thaw tomorrow’s ${esc(mealSlot(meal))}</strong><small class="muted">Move the ${esc(recipeFor(meal,allRecipes())?.name||meal.name)} from the freezer to the fridge tonight.</small></div></li>`).join('');
   const groceries=homeItems('groceries').filter(item=>!item.done).length,expiring=useSoon(homeItems('pantry')).length;
   const remaining=tasks.length-6;

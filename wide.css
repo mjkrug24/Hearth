@@ -209,14 +209,12 @@
 }
 
 /* Full-width layout: tasks and shopping .
-   Tasks: groups sit side by side as cards under the add form.
+   Tasks: each person's column and the household's sit side by side.
    Shopping: from 1200px what to buy and what is in the pantry are two cards beside each other, so checking
    the shelf and writing the list happen in one place; below that the tabs switch between them. */
 @media(min-width:901px){
- #homeWorkspace[data-screen=tasks] #taskList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:var(--gap);align-items:start;margin-top:18px}
- #homeWorkspace[data-screen=tasks] #taskList>.list-group{background:var(--page);border:0;border-radius:16px;padding:4px 18px 8px;min-width:0}
- #homeWorkspace[data-screen=tasks] #taskList>.list-group>.list-row:last-child{border-bottom:0}
- #homeWorkspace[data-screen=tasks] #taskList>.empty{grid-column:1/-1}
+ #homeWorkspace[data-screen=tasks] #taskList{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap);align-items:stretch}
+ #homeWorkspace[data-screen=tasks] #taskList:has(>:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
  #groceryForm .grocery-options{flex-wrap:nowrap}
  #pantryForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) auto;align-items:end;gap:10px}
  #pantryForm>input[name=name]{grid-column:1/4;grid-row:1;width:100%}

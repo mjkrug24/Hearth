@@ -171,16 +171,32 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 }
 
 .calendar-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;min-width:0}
-/* Tasks: the add form and filter in one card, then a card per group. */
-#tasksPanel #taskForm{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;margin-bottom:0}
+/* Tasks: the add form and filter, then a column per person and one for the household. */
+#tasksPanel #taskForm{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;margin-bottom:0}
 #tasksPanel #taskForm>:is(details,.error){grid-column:1/-1;margin:0}
 #tasksPanel .task-filter>label{display:flex;align-items:center;gap:10px;margin:0}
 #tasksPanel .task-filter select{min-width:0;max-width:260px}
 .nav-item{position:relative}
 @media(max-width:600px){
- #tasksPanel #taskForm{grid-template-columns:minmax(0,1fr) auto}
+ #tasksPanel #taskForm{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
  #tasksPanel #taskForm>input[name=name]{grid-column:1/-1}
+ #tasksPanel #taskForm>:is(input[name=due],select){width:100%;min-width:0}
 }
+#taskList{display:grid;gap:14px;margin-top:16px}
+.task-column{background:var(--page);border-radius:16px;padding:12px 16px;min-width:0}
+.task-column-heading{display:flex;align-items:center;gap:8px}
+.task-column-heading h3{margin:0;font-size:18px;font-weight:650;overflow-wrap:anywhere}
+.task-column-heading span{color:var(--muted);font-size:14px}
+.task-column-heading .icon{margin-left:auto}
+.task-group h4{margin:10px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.task-group:has(.overdue) h4{color:var(--danger)}
+.task-group>.list-row:last-child{border-bottom:0}
+.task-column>.muted{margin:8px 0}
+.add-person{background:none;border:1px dashed var(--line)}
+.add-person label{display:block;margin:10px 0 8px;font-weight:600}
+.add-person>div{display:flex;gap:8px}
+.add-person input{flex:1;min-width:0}
+.task-for{margin-left:auto;padding:2px 10px;border-radius:999px;background:var(--page);color:var(--muted);font-size:13px;white-space:nowrap}
 @media(max-width:900px){.nav-item .tasks-due{position:absolute;top:2px;left:calc(50% + 8px)}}
 
 /* Every page but Home is named by its highlighted tab, so it opens with its section tabs. The sync note shows

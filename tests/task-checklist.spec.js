@@ -13,7 +13,7 @@ test('A recurring chore keeps checked steps through edits and opens the next rou
  const form=page.locator('#taskForm');
  await form.getByLabel('Task name').fill(chore);
  await form.getByLabel('Task due date').fill(firstDate);
- await form.locator('summary').filter({hasText:'Assignment & repeat'}).click();
+ await form.locator('summary').filter({hasText:'Priority & repeat'}).click();
  await form.locator('select[name=repeat]').selectOption('weekly');
  await form.locator('.task-checklist-editor summary').click();
  await form.locator('#taskCreateChecklist').fill('Wipe counters\nTake out trash');

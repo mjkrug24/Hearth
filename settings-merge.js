@@ -17,10 +17,10 @@ export function settingsEqual(first,second){
 const pointer=path=>'/'+path.map(part=>part.replaceAll('~','~0').replaceAll('/','~1')).join('/');
 const objectPaths=new Set(['/workouts','/workouts/profile','/calendarColors','/workouts/profile/preferredExercises']);
 const recordPaths=new Set(['/macroLogs','/bodyWeights','/workouts/sessions','/workouts/templates','/rememberedProducts','/stapleRules']);
-const membershipPaths=new Set(['/favorites','/hiddenRecipes','/hiddenCalendars','/workouts/profile/equipment','/workouts/profile/availableDays',
+const membershipPaths=new Set(['/favorites','/hiddenRecipes','/people','/hiddenCalendars','/workouts/profile/equipment','/workouts/profile/availableDays',
  '/workouts/profile/limitations','/workouts/profile/excludedExercises']);
 const labels=new Map([
- ['/theme','Theme'],['/view','Calendar view'],['/spouse','Calendar sharing address'],['/calendarColors','Calendar colors'],
+ ['/theme','Theme'],['/view','Calendar view'],['/spouse','Calendar sharing address'],['/people','People with a task column'],['/calendarColors','Calendar colors'],
  ['/hiddenCalendars','Calendar visibility'],['/favorites','Favorite recipes'],['/hiddenRecipes','Deleted recipes'],['/macroTargets','Daily nutrition targets'],['/macroLogs','Food log'],['/bodyWeights','Body weight'],
  ['/workouts','Workout settings'],['/workouts/profile','Workout setup'],['/workouts/sessions','Workout log'],['/workouts/templates','Saved workout'],
  ['/workouts/profile/focus','Workout focus'],['/workouts/profile/days','Training days per week'],['/workouts/profile/minutes','Workout duration'],

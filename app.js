@@ -1,3 +1,4 @@
+import {cleanPeople} from './task-people.js';
 import {installRecipeEditor} from './recipe-editor.js';
 import {installQuickAdd} from './quick-add.js';
 import {HouseholdStore} from './household-store.js';
@@ -116,11 +117,13 @@ function applyPocketBaseSettings(data,previous,authoritative){
  if(removed('theme'))data={...data,theme:'system'};
  if(removed('view'))data={...data,view:'month'};
  if(removed('spouse'))data={...data,spouse:''};
+ if(removed('people'))data={...data,people:[]};
  if(removed('calendarColors'))data={...data,calendarColors:{}};
  if(removed('hiddenCalendars'))data={...data,hiddenCalendars:[]};
  if(['light','dark','system'].includes(data.theme)){settings.theme=data.theme;theme();}
  if(['month','week','day','schedule'].includes(data.view)){settings.view=data.view;$('#defaultView').value=data.view;}
  if(data.spouse!==undefined){settings.spouse=data.spouse;$('#spouseSetting').value=data.spouse||'';}
+ if(data.people!==undefined)settings.people=cleanPeople(data.people);
  if(data.calendarColors&&typeof data.calendarColors==='object'){
   write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();
  }
@@ -576,7 +579,7 @@ document.addEventListener('click',async e=>{
  if(b?.dataset.colorFor){const calId=b.dataset.colorFor;const existing=$('.color-palette-popover');const wasSame=existing&&existing.dataset.calId===calId;existing?.remove();if(wasSame)return;const pop=document.createElement('div');pop.className='color-palette-popover';pop.dataset.calId=calId;pop.innerHTML=calendarPalette.map((p,i)=>`<button type="button" class="palette-dot${safeColor((state.calendars.find(c=>c.id===calId)||localCalendar).backgroundColor)===p.bg?' selected':''}" data-pick-color="${i}" data-pick-cal="${esc(calId)}" style="background:${p.bg};color:${p.fg}" aria-label="${p.name}" title="${p.name}"></button>`).join('');pop.setAttribute('role','group');pop.setAttribute('aria-label','Calendar color');b.closest('.calendar-row').appendChild(pop);pop.scrollIntoView({block:'nearest'});return;}
  if(b?.dataset.pickColor!=null){const calId=b.dataset.pickCal,pi=Number(b.dataset.pickColor);const saved=read(calColorKey,{});saved[calId]=pi;write(calColorKey,saved);syncSettingsToPocketBase({calendarColors:saved});$('.color-palette-popover')?.remove();if(calId==='local'){applyLocalColor();const localInState=state.calendars.find(c=>c.id==='local');if(localInState){localInState.backgroundColor=localCalendar.backgroundColor;localInState.foregroundColor=localCalendar.foregroundColor;}}else{state.calendars=colorizeCalendars(state.calendars.map(c=>({...c})));}renderCalendars();render();renderDashboard();return;}
  if(b?.dataset.recipe){openRecipe(b.dataset.recipe);return;}
- if(b?.dataset.deleteItem||b?.dataset.editItem){const kind=b.dataset.kind,item=homeItems(kind).find(x=>x.id===(b.dataset.deleteItem||b.dataset.editItem));if(!item)return;if(b.dataset.deleteItem){try{await homeChange(kind,item,true);}catch{}}else{editingItem={...item,kind};$('#itemName').value=item.name;$('#itemDue').value=item.due||'';$('#itemQuantity').value=item.quantity||'';$('#taskFields').classList.toggle('hidden',kind!=='tasks');$('#inventoryFields').classList.toggle('hidden',!['pantry','groceries'].includes(kind));$('#itemAssignee').innerHTML='<option value="">Anyone</option>'+[...new Set((state.shared?state.members:['device']))].map(email=>`<option value="${esc(email)}">${esc(person(email))}</option>`).join('');$('#itemAssignee').value=item.assignedTo||'';$('#itemPriority').value=item.priority||'normal';$('#itemRepeat').value=item.repeat||'none';$('#itemAmount').value=item.amount||'';$('#itemUnit').value=item.unit||'each';householdUI.prepareItem(item);$('#itemError').textContent='';$('#itemDialog').showModal();}return;}
+ if(b?.dataset.deleteItem||b?.dataset.editItem){const kind=b.dataset.kind,item=homeItems(kind).find(x=>x.id===(b.dataset.deleteItem||b.dataset.editItem));if(!item)return;if(b.dataset.deleteItem){try{await homeChange(kind,item,true);}catch{}}else{editingItem={...item,kind};$('#itemName').value=item.name;$('#itemDue').value=item.due||'';$('#itemQuantity').value=item.quantity||'';$('#taskFields').classList.toggle('hidden',kind!=='tasks');$('#inventoryFields').classList.toggle('hidden',!['pantry','groceries'].includes(kind));$('#itemPriority').value=item.priority||'normal';$('#itemRepeat').value=item.repeat||'none';$('#itemAmount').value=item.amount||'';$('#itemUnit').value=item.unit||'each';householdUI.prepareItem(item);$('#itemError').textContent='';$('#itemDialog').showModal();}return;}
  const more=e.target.closest('[data-day-view]');if(more){state.date=parseDay(more.dataset.dayView);state.view='day';month.reset();render();$('#calendarContent').scrollTop=7*60-12;sync();return;}
  if(e.target.closest('.cal-task'))return;
  const day=e.target.closest('[data-new-day]');if(day){openEvent(null,day.dataset.newDay);return;}
@@ -630,7 +633,7 @@ $('#itemForm').onsubmit=async event=>{
  const button=event.target.querySelector('.primary'),original=editingItem,account=state.homeAccount;
  button.disabled=true;
  try{
-  const item={...original,name:$('#itemName').value.trim(),due:$('#itemDue').value,quantity:$('#itemQuantity').value,assignedTo:$('#itemAssignee').value,
+  const item={...original,name:$('#itemName').value.trim(),due:$('#itemDue').value,quantity:$('#itemQuantity').value,
    priority:$('#itemPriority').value,repeat:$('#itemRepeat').value,amount:Number($('#itemAmount').value)||0,unit:$('#itemUnit').value,...householdUI.itemFields()};
   if(item.kind==='groceries'&&(foodKey(item)!==foodKey(original)||Number(original.amount||0)!==item.amount))delete item.planAmount;
   if(item.kind==='tasks'&&item.repeat!=='none'&&!item.due)throw Error('Add a due date for a recurring chore.');
@@ -735,6 +738,7 @@ function decorateTimedEvents(){
 }
 
 // Sync inspection and a ten-second undo window for deletion.
+$('#peopleSetting').onchange=e=>householdUI.savePeople(e.target.value);
 $('#spouseSetting').value=settings.spouse||state.partner||'';
 $('#spouseSetting').onchange=e=>{if(e.target.validity.valid){settings.spouse=e.target.value.trim().toLowerCase();write('hearth-settings',settings);syncSettingsToPocketBase({spouse:settings.spouse});}};
 $('#syncDetailsButton').onclick=()=>{renderSyncDetails();$('#syncDialog').showModal();};
@@ -1116,7 +1120,8 @@ let householdUI=installHousehold({
  householdScope:()=>householdStore?.data.household?.id,
  householdOperationPending:id=>householdStore?.data.queue.some(op=>op.operationId===id),
  householdOperationResult:id=>householdStore?.acknowledged.get(id),
- currentMember:()=>state.shared?pb.user()?.email:'device'
+ currentMember:()=>state.shared?pb.user()?.email:'device',
+ myName:()=>{const profile=pb.user()?.user_metadata;return String(profile?.given_name||profile?.full_name||profile?.name||'').trim().split(/\s+/)[0];}
 });
 await householdUI.migrateLocal();
 installQuickAdd({homeChange,homeItems,openEvent,toast,saveGroceries:householdUI.saveGroceries,getShoppingScope:householdUI.getShoppingScope,getActions:householdUI.quickAddActions,getScope:()=>state.homeAccount});
