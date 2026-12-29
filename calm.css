@@ -592,3 +592,26 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 /* Below the wide layout the calendar view picker sizes to its words instead of filling the row. */
 @media(max-width:900px){#calendarWorkspace .toolbar #viewSelect{width:auto;min-width:120px;justify-self:end}}
 @media(max-width:380px){#calendarWorkspace #periodTitle{font-size:19px}}
+
+/* Touch screens from the wide layout up (wall displays, large tablets). Without a mouse, the mini calendar's
+   44px keys and the colour swatch have to fit the sidebar, and calendar entries need room for a finger. */
+@media(pointer:coarse) and (min-width:901px){
+ #miniGrid{grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+ #miniGrid button{aspect-ratio:auto;min-width:0;border-radius:12px;font-size:14px}
+ #miniGrid span{font-size:12px;padding-inline:0}
+ .calendar-row .color-swatch{width:28px;height:28px;min-height:28px}
+ #calendarWorkspace .weekdays{font-size:14px}
+ #calendarWorkspace .cal-task{min-height:30px;padding:3px 8px 3px 5px;gap:7px;font-size:14px}
+ #calendarWorkspace .cal-task input{width:18px;height:18px}
+ #calendarWorkspace .month-infinite .event-chip{min-height:30px;font-size:14px}
+ /* The whole day cell adds an event, so its number can give room to the entries. */
+ #calendarWorkspace .month-infinite .day-num{min-height:30px;height:30px;font-size:14px}
+ #calendarWorkspace .month-infinite .day-cell:not(.month-start) .day-num{width:30px}
+ #calendarWorkspace .more-events{min-height:24px;font-size:13px}
+ #calendarWorkspace .timed-event{font-size:14px}
+ #calendarWorkspace .timed-event small{font-size:12px}
+ #calendarWorkspace .timeline .weekday,#calendarWorkspace :is(.hour-label,.timeline-zone){font-size:12px}
+ .timeline-body .event-chip{min-height:44px;font-size:16px}
+}
+/* Narrow month cells show what an event is; its time is a tap away. */
+@media(pointer:coarse) and (min-width:901px) and (max-width:1599px){#calendarWorkspace .month-infinite .event-chip .chip-time{display:none}}

@@ -608,6 +608,20 @@ $('#accountBtn').onclick=openAccount;
 $('#menuBtn').onclick=()=>document.body.classList.toggle(matchMedia('(max-width:700px)').matches?'sidebar-open':'sidebar-closed');
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key.toLowerCase()==='t')$('#todayBtn').click();if(e.key.toLowerCase()==='c')openEvent();});
 setInterval(()=>{if(!document.hidden&&state.connected&&!state.loading&&!state.mutating&&!$('dialog[open]'))sync();},60000);
+// A screen left open (a wall display) keeps up with the clock: the current-time line moves every minute, and
+// after midnight "today" moves on. A calendar on today follows it; one opened to another date stays put.
+let shownDay=dateKey(new Date());
+function keepCurrent(){
+ if(document.hidden)return;
+ const now=new Date(),line=$('#calendarContent .now-line'),day=dateKey(now);
+ if(line&&day===shownDay)line.style.top=(now.getHours()*60+now.getMinutes())+'px';
+ if(day===shownDay||state.mutating||$('dialog[open]'))return;
+ const follow=dateKey(state.date)===shownDay;
+ shownDay=day;
+ if(follow){state.date=parseDay(day);state.mini=new Date(state.date.getFullYear(),state.date.getMonth(),1);if(state.date.getDate()===1)month.reset();}
+ render();renderHome();sync();
+}
+setInterval(keepCurrent,15000);document.addEventListener('visibilitychange',keepCurrent);
 setInterval(()=>{if(!document.hidden&&(hosted||state.app!=='calendar')&&state.shared)loadHome();},15000);
 $('#itemForm').onsubmit=async event=>{
  event.preventDefault();

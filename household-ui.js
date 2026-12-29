@@ -215,7 +215,6 @@ export function installHousehold(ctx){
    $('#homeWorkspace .home-heading h1').textContent=heading;
    const subtitle=$('#homeWorkspace .workspace-subtitle');
    subtitle.classList.toggle('hidden',destination!=='home');
-   if(destination==='home')subtitle.textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
   }
   if(destination!=='media'){render();if(destination==='workouts')workouts.render();}
   // The calendar places its own first scroll position (the current month or hour), so only restore a remembered one.
@@ -426,7 +425,7 @@ export function installHousehold(ctx){
  // Today: one timeline for events and meals, a short to-do list, and quick summaries.
  const todayBoard=createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today});
  function dashboard(){todayBoard.render();}
- function render(){resetPersonalDrafts();queueMicrotask(syncPlannedShopping);updateMembers();const status=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';$('#homeStatus').textContent=status;$('#homeStatus').setAttribute('aria-label',status+', sync details');renderTasks();shoppingUI.render();for(const [id,kind] of [['#clearTasks','tasks'],['#clearGroceries','groceries']])$(id).style.visibility=homeItems(kind).some(item=>item.done)?'':'hidden';renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();if(state.app==='calendar')ctx.renderCalendar?.();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
+ function render(){resetPersonalDrafts();if(state.app==='home')$('#homeWorkspace .workspace-subtitle').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});queueMicrotask(syncPlannedShopping);updateMembers();const status=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';$('#homeStatus').textContent=status;$('#homeStatus').setAttribute('aria-label',status+', sync details');renderTasks();shoppingUI.render();for(const [id,kind] of [['#clearTasks','tasks'],['#clearGroceries','groceries']])$(id).style.visibility=homeItems(kind).some(item=>item.done)?'':'hidden';renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();if(state.app==='calendar')ctx.renderCalendar?.();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
 
  function openPicker(day,meal=null){pickerDay=day;selectedMeal=meal;$('#pickerDate').textContent='Planning for '+parseDay(day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});recipeCards('picker','#pickerRecipes',true);$('#pickerDialog').showModal();$('#pickerSearch').focus();}
  function openRecipe(id,day=today(),meal=null,intent='plan'){
