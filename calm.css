@@ -717,3 +717,34 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 .clear-list .text-button{min-height:44px;padding:9px 16px;color:var(--muted)}
 .clear-list .text-button:hover,.clear-list .text-button:focus-visible{color:var(--danger)}
 @media print{.clear-list{display:none!important}}
+
+/* Nutrition by person: a column each, like Tasks. */
+.macro-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start;margin:12px 0 4px}
+.macro-person{background:var(--page);border-radius:16px;padding:12px 16px;min-width:0}
+.macro-person .macro-progress-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.macro-person-foods{margin-top:8px}
+@media(max-width:700px){.macro-person.current{order:-1}}
+.macro-person-foods>.macro-log-row:last-child{border-bottom:0}
+.macro-person-foods>.muted{margin:8px 0}
+.macro-person-tabs{margin:20px 0 0}
+.macro-person-tabs:not(.hidden)+.macro-trends{border-top:0;margin-top:0}
+.who-ate{border:0;margin:14px 0;padding:0;min-width:0}
+.who-ate legend{padding:0;margin-bottom:6px;font-size:13px}
+.who-ate-people{display:flex;flex-wrap:wrap;gap:8px}
+.who-ate label,dialog .who-ate label{position:relative;display:block;margin:0;cursor:pointer}
+.who-ate input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.who-ate label span{display:flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;font-size:15px;font-weight:600;color:var(--muted)}
+.who-ate input:checked+span{background:var(--brand-wash);border-color:var(--brand);color:var(--brand)}
+.who-ate input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+.who-ate-each{margin:8px 0 0;font-size:13px}
+.summary-people{display:grid;gap:14px}
+.summary-people section+section{border-top:1px solid var(--line);padding-top:14px}
+.summary-people h3{margin:0 0 4px;font-size:15px;font-weight:650}
+.summary-people .summary-figure{font-size:22px}
+.people-list{list-style:none;margin:0 0 10px;padding:0}
+.people-list li{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}
+dialog .people-list li{padding:0}
+.people-list li>:last-child{margin-left:auto}
+.add-person-row{display:flex;gap:8px}
+.add-person-row input{flex:1;min-width:0}
+.add-person-row button{white-space:nowrap}

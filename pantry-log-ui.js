@@ -21,7 +21,7 @@ export function pantryPortion(item,amount){
  return {...basis,macros};
 }
 
-export function installPantryLog({homeItems,scope,saveLog,saveStock,toast}){
+export function installPantryLog({homeItems,scope,saveLog,saveStock,whoField,toast}){
  const dialog=document.createElement('dialog');
  dialog.id='pantryLogDialog';dialog.setAttribute('aria-labelledby','pantryLogHeading');
  dialog.innerHTML=`<form id="pantryLogForm">
@@ -37,6 +37,7 @@ export function installPantryLog({homeItems,scope,saveLog,saveStock,toast}){
  document.body.append(dialog);
  const $=selector=>dialog.querySelector(selector);
  const date=$('#pantryLogDate'),amount=$('#pantryLogAmount'),deduct=$('#pantryLogDeduct'),submit=$('#savePantryLog'),error=$('#pantryLogError');
+ const who=whoField('pantryLogWho',$('#pantryLogSummary'));
  let draft;
 
  function latest(item){return homeItems('pantry').find(row=>row.id===item.id);}
@@ -58,7 +59,7 @@ export function installPantryLog({homeItems,scope,saveLog,saveStock,toast}){
   amount.value=Math.max(.01,quantity(Math.min(item.amount,basis.amount)));
   amount.disabled=date.disabled=deduct.disabled=submit.disabled=false;
   deduct.checked=false;submit.textContent='Log eaten';error.textContent='';
-  preview();dialog.showModal();amount.focus();
+  who.reset();preview();dialog.showModal();amount.focus();
  }
 
  amount.oninput=preview;
@@ -68,8 +69,9 @@ export function installPantryLog({homeItems,scope,saveLog,saveStock,toast}){
   const current=latest(reviewed.item),portion=amount.valueAsNumber,day=date.value;
   error.textContent='';submit.disabled=true;
   try{
+   const eaters=reviewed.eaters||who.read(),used=quantity(portion*eaters.length);
    if(deduct.checked){
-    if(!current||portion>Number(current.amount))throw Error('The pantry does not have enough of this item for the deduction.');
+    if(!current||used>Number(current.amount))throw Error('The pantry does not have enough of this item for the deduction.');
     if(itemSignature(current)!==itemSignature(reviewed.item)){
      if(reviewed.logged&&current.unit===reviewed.item.unit){reviewed.item=current;throw Error('Pantry stock changed. '+current.amount+' '+current.unit+' remain. Review and retry the deduction.');}
      throw Error('This pantry item changed. Reopen it to review the latest amount and nutrition.');
@@ -80,12 +82,12 @@ export function installPantryLog({homeItems,scope,saveLog,saveStock,toast}){
     const {macros,nutrition,unit}=pantryPortion(reviewed.item,portion);
     const size=` (${portion} ${unit})`;
     saveLog({id:crypto.randomUUID(),date:day,name:reviewed.item.name.slice(0,100-size.length)+size,servings:1,perServing:macros,macros,
-     macroSource:nutrition.source,createdAt:new Date().toISOString()});
-    reviewed.logged=true;
+     macroSource:nutrition.source,createdAt:new Date().toISOString()},eaters);
+    reviewed.logged=true;reviewed.eaters=eaters;
     amount.disabled=date.disabled=deduct.disabled=true;
    }
    if(deduct.checked){
-    const saved=await saveStock('Used pantry item',[{item:{...current,amount:quantity(current.amount-portion)}}]);
+    const saved=await saveStock('Used pantry item',[{item:{...current,amount:quantity(current.amount-used)}}]);
     if(draft!==reviewed||scope()!==reviewed.account||!dialog.open)return;
     dialog.close();toast(saved?.pending?'Food logged. Pantry change waiting to sync.':'Food logged and pantry updated.');
    }else{dialog.close();toast('Added to food log.');}

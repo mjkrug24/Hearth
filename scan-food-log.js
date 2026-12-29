@@ -51,7 +51,7 @@ export function scannedEntry({name,amount,choice,macros,source,date}){
  return {id:crypto.randomUUID(),date,name:name.slice(0,100-size.length)+size,servings:1,perServing:eaten,macros:eaten,macroSource:source,createdAt:new Date().toISOString()};
 }
 
-export function installScanFoodLog({scope,findProduct,saveProduct,saveLog,toast}){
+export function installScanFoodLog({scope,findProduct,saveProduct,saveLog,whoField,toast}){
  const dialog=document.createElement('dialog');
  dialog.id='scanFoodDialog';dialog.setAttribute('aria-labelledby','scanFoodHeading');
  dialog.innerHTML=`<div class="dialog-heading"><h2 id="scanFoodHeading">Scan food you ate</h2><button type="button" class="icon" data-close aria-label="Close food scanner">&times;</button></div>
@@ -108,6 +108,7 @@ export function installScanFoodLog({scope,findProduct,saveProduct,saveLog,toast}
   basisAmount.value=scanned.nutrition?.amount??1;basisUnit.value=scanned.nutrition?.unit??'serving';
   for(const input of macros)input.value=scanned.nutrition?.macros?.[input.dataset.scanMacro]??'';
   unit.replaceChildren();showUnits();amount.value=scanned.serving?1:basisAmount.value;
+  who.reset();
   const complete=macroNames.every(field=>scanned.nutrition?.macros?.[field]!=null);
   facts.open=!complete;error.textContent='';done.textContent='';
   $('#scanCodeForm').classList.add('hidden');form.classList.remove('hidden');showTotal();
@@ -115,6 +116,7 @@ export function installScanFoodLog({scope,findProduct,saveProduct,saveLog,toast}
   next.focus();next.select?.();
  }
 
+ const who=whoField('scanFoodWho',error);
  const capture=installNutritionCapture($('#scanFoodCapture'),{findProduct,isCurrent:()=>dialog.open&&scope()===account,onResult:show});
  function clear(){
   capture.reset();food=null;barcode='';form.reset();$('#scanCodeForm').reset();
@@ -145,12 +147,12 @@ export function installScanFoodLog({scope,findProduct,saveProduct,saveLog,toast}
    let entry;
    try{entry=scannedEntry({name:title,amount:amount.valueAsNumber,choice:choice(),macros:typed(),source,date:day});}
    catch(problem){facts.open=true;throw problem;}
-   saveLog(entry);
+   const eaters=who.read(),entries=saveLog(entry,eaters);
    if(barcode)try{
     saveProduct(barcode,{name:title,servingConversion:food.conversion,nutrition:{...basis().nutrition,macros:typed(),source,reference}});
    }catch{/* The food is logged; only the shortcut for next time is missing. */}
    if(another){clear();done.textContent=`Logged ${entry.name}.`;capture.scan();return;}
-   dialog.close();toast(entry);
+   dialog.close();toast(entries,eaters);
   }catch(problem){error.textContent=problem.message;}
  };
  dialog.addEventListener('close',()=>{if(!dialog.open){clear();done.textContent='';account=null;}});

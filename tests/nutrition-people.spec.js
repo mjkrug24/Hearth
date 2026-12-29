@@ -1,0 +1,101 @@
+import {test,expect} from '@playwright/test';
+import {recipes} from '../recipes.js';
+
+const recipe=recipes[0],day='2026-12-14';
+const macros={protein:10,carbs:20,fat:5};
+async function setup(page,{people=['Emilee'],home={},logs=[]}={}){
+ await page.setViewportSize({width:1440,height:1000});
+ await page.clock.install({time:new Date(day+'T18:00:00Z')});
+ await page.addInitScript(({people,home,logs})=>{
+  if(localStorage.getItem('hearth-guest'))return;
+  localStorage.setItem('hearth-guest','1');localStorage.setItem('hearth-settings',JSON.stringify({people}));
+  localStorage.setItem('hearth-home',JSON.stringify(home));localStorage.setItem('hearth-macro-logs-device',JSON.stringify(logs));
+ },{people,home,logs});
+ await page.route('**/api/google/status',route=>route.fulfill({json:{connected:false,configured:false}}));
+ await page.goto('/');await page.locator('[data-app=meals]').click();
+}
+const stored=(page,key)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+const column=(page,name)=>page.locator('.macro-person').filter({has:page.getByRole('heading',{name,exact:true})});
+const pick=(field,name)=>field.locator('label',{hasText:name}).click();
+async function fillFood(page,name){
+ await page.locator('#macroManualName').fill(name);
+ for(const [part,value] of [['Protein',10],['Carbs',20],['Fat',5]])await page.locator('#macroManual'+part).fill(String(value));
+}
+
+test('Each person has a column, and food goes to whoever ate it',async({page})=>{
+ await setup(page);
+ await expect(page.locator('.macro-person h3')).toHaveText(['Me','Emilee']);
+ await column(page,'Emilee').getByRole('button',{name:'Log food for Emilee'}).click();
+ const who=page.locator('#macroManualWho');
+ await expect(who.getByRole('checkbox',{name:'Emilee'})).toBeChecked();await expect(who.getByRole('checkbox',{name:'Me'})).not.toBeChecked();
+ await fillFood(page,'Trail mix');await page.locator('.macro-manual-save').click();
+ await expect(page.locator('#toast')).toContainText('Added to food log for Emilee.');
+ await expect(column(page,'Emilee')).toContainText('Trail mix');await expect(column(page,'Me')).not.toContainText('Trail mix');
+ // This device stays with Emilee; both can be picked for something shared.
+ await expect(who.getByRole('checkbox',{name:'Emilee'})).toBeChecked();
+ await pick(who,'Me');await expect(who).toContainText('Each person gets this amount.');
+ await fillFood(page,'Popcorn');await page.locator('.macro-manual-save').click();
+ for(const name of ['Me','Emilee'])await expect(column(page,name)).toContainText('Popcorn');
+ // Undo takes the shared food off both.
+ await page.locator('#toast .toast-action').click();
+ await expect(page.locator('.macro-people')).not.toContainText('Popcorn');
+ // Someone has to have eaten it.
+ await pick(who,'Emilee');await fillFood(page,'Nobody food');await page.locator('.macro-manual-save').click();
+ await expect(page.locator('#macroManualError')).toHaveText('Choose who ate this.');
+ expect((await stored(page,'hearth-macro-logs-device')).map(row=>[row.name,row.person])).toEqual([['Trail mix','Emilee']]);
+});
+
+test('Targets and body weight are separate, and Home shows both people',async({page})=>{
+ await setup(page,{logs:[{id:'a',date:day,name:'Toast',macros,servings:1,createdAt:day+'T12:00:00Z'},{id:'b',date:day,name:'Soup',macros,servings:1,person:'Emilee',createdAt:day+'T12:00:00Z'}]});
+ const tabs=page.locator('#macroPersonTabs');
+ for(const [name,protein,weight] of [['Me',180,200],['Emilee',120,140]]){
+  await tabs.getByRole('button',{name}).click();
+  if(!await page.locator('#macroTargetsDetails').evaluate(node=>node.open))await page.locator('#macroTargetsDetails summary').click();
+  for(const [part,value] of [['Protein',protein],['Carbs',200],['Fat',60]])await page.locator('#macroTarget'+part).fill(String(value));
+  await page.getByRole('button',{name:'Save targets'}).click();
+  await page.locator('#bodyWeightInput').fill(String(weight));await page.locator('#bodyWeightSave').click();
+ }
+ await expect(column(page,'Me')).toContainText('/ 180 g');await expect(column(page,'Emilee')).toContainText('/ 120 g');
+ await expect(page.locator('#bodyWeightTrend')).toContainText('140 lb');
+ await tabs.getByRole('button',{name:'Me'}).click();await expect(page.locator('#bodyWeightTrend')).toContainText('200 lb');
+ await expect(page.locator('#macroTargetProtein')).toHaveValue('180');
+ expect(await stored(page,'hearth-macro-targets-device')).toMatchObject({protein:180});
+ expect((await stored(page,'hearth-people-targets-device')).Emilee).toMatchObject({protein:120});
+ await page.locator('[data-app=home]').click();
+ await expect(page.locator('#homeMacroSummary h3')).toHaveText(['Me','Emilee']);
+});
+
+test('A cooked meal records who ate it, and an entry can move to someone else',async({page})=>{
+ await setup(page,{home:{meals:[{id:'m',kind:'meals',name:recipe.name,recipeId:recipe.id,recipeSnapshot:recipe,servings:2,due:day,done:true}]}});
+ await page.locator('[data-eaten-meal]').first().click();
+ await pick(page.locator('#macroEntryWho'),'Emilee');await page.locator('#macroEntrySave').click();
+ await expect(page.locator('.meal-eaten').first()).toHaveText('Eaten by Me (1 serving), Emilee (1 serving)');
+ await column(page,'Me').locator('[data-edit-macro]').click();
+ await expect(page.locator('#macroEntryWho').getByRole('radio',{name:'Me'})).toBeChecked();
+ await pick(page.locator('#macroEntryWho'),'Emilee');await page.locator('#macroEntrySave').click();
+ await expect(column(page,'Emilee').locator('.macro-log-row')).toHaveCount(2);await expect(column(page,'Me').locator('.macro-log-row')).toHaveCount(0);
+});
+
+test('Food shared from the pantry is taken off once for each person',async({page})=>{
+ await setup(page,{home:{pantry:[{id:'e',kind:'pantry',name:'Eggs',amount:12,unit:'each'}]}});
+ await page.locator('[data-nav=lists]').click();await page.locator('[data-edit-item=e]').first().click();await page.locator('[data-log-pantry=e]').click();
+ const dialog=page.locator('#pantryLogDialog');
+ await pick(dialog.locator('#pantryLogWho'),'Emilee');await dialog.locator('#pantryLogAmount').fill('2');await dialog.locator('#pantryLogDeduct').check();await dialog.locator('#savePantryLog').click();
+ await expect(dialog).toBeHidden();
+ expect((await stored(page,'hearth-home')).pantry[0].amount).toBe(8);
+ expect((await stored(page,'hearth-macro-logs-device')).map(row=>row.person||'')).toEqual(['','Emilee']);
+});
+
+test('People are managed in Settings, and one person alone sees no extra choices',async({page})=>{
+ await setup(page,{people:[],logs:[{id:'b',date:day,name:'Soup',macros,servings:1,person:'Emilee',createdAt:day+'T12:00:00Z'}]});
+ await expect(page.locator('.macro-person')).toHaveCount(0);await expect(page.locator('#macroManualWho')).toBeHidden();await expect(page.locator('#macroPersonTabs')).toBeHidden();
+ await page.locator('#settingsBtn').click();
+ await page.getByLabel('Name of a person to add').fill('Emilee');await page.keyboard.press('Enter');
+ await expect(page.locator('#peopleList li span')).toHaveText(['Me','Emilee']);
+ // Her earlier food comes back with her name.
+ await expect(column(page,'Emilee')).toContainText('Soup');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Remove Emilee'}).click();
+ await expect(page.locator('#peopleList li')).toHaveCount(1);await expect(page.locator('.macro-person')).toHaveCount(0);
+ expect(await stored(page,'hearth-macro-logs-device')).toHaveLength(1);
+});

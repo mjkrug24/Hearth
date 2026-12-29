@@ -128,13 +128,15 @@ function applyPocketBaseSettings(data,previous,authoritative){
   write(calColorKey,data.calendarColors);applyLocalColor();state.calendars=colorizeCalendars(state.calendars);renderCalendars();
  }
  if(Array.isArray(data.hiddenCalendars)){state.hidden=data.hiddenCalendars;write('hearth-hidden-calendars',state.hidden);}
- for(const [name,key] of [['favorites','favorites'],['hiddenRecipes','hidden-recipes'],['macroLogs','macro-logs'],['rememberedProducts','remembered-products'],['stapleRules','staple-rules'],['bodyWeights','body-weights']]){
+ for(const [name,key] of [['favorites','favorites'],['hiddenRecipes','hidden-recipes'],['macroLogs','macro-logs'],['rememberedProducts','remembered-products'],['stapleRules','staple-rules'],['bodyWeights','body-weights'],['peopleWeights','people-weights']]){
   if(Array.isArray(data[name]))write('hearth-'+key+'-'+state.homeAccount,data[name]);
   else if(authoritative||removed(name))write('hearth-'+key+'-'+state.homeAccount,[]);
  }
  if(data.macroTargets===null||data.macroTargets&&typeof data.macroTargets==='object'){
   write('hearth-macro-targets-'+state.homeAccount,data.macroTargets);
  }else if(authoritative||removed('macroTargets'))write('hearth-macro-targets-'+state.homeAccount,null);
+ if(data.peopleTargets&&typeof data.peopleTargets==='object')write('hearth-people-targets-'+state.homeAccount,data.peopleTargets);
+ else if(authoritative||removed('peopleTargets'))write('hearth-people-targets-'+state.homeAccount,{});
  if(data.workouts&&typeof data.workouts==='object'&&!Array.isArray(data.workouts))write('hearth-workouts-'+state.homeAccount,data.workouts);
  else if(authoritative||removed('workouts'))write('hearth-workouts-'+state.homeAccount,{});
  write('hearth-settings',settings);
@@ -204,8 +206,6 @@ async function uploadDeviceDataToPocketBase(){if(!householdStore)throw Error('Si
 
 function updatePocketBaseUI(){
  const isAuth=pb.isAuthenticated()&&!hostedRecovery;
- if(!isAuth&&$('#inviteCodePanel'))resetInvitation();
- if($('#householdMembers')){$('#householdName').textContent=householdStore?.data.household?.name||'Connecting to your household…';$('#householdMembers').innerHTML=(householdStore?.data.members||[]).map(m=>'<li>'+esc(m.email)+'</li>').join('');$('#createInvite').classList.toggle('hidden',householdStore?.data.household?.owner!==pb.user()?.id);}
  const accountText=$('#pbAccountText'),accountBtn=$('#pbAccountBtn');
  if(accountText){
   if(isAuth){
@@ -246,12 +246,12 @@ $('#downloadBackup').onclick=()=>{
  downloadJSON(backupFileName(),buildBackup({
   household:Object.fromEntries(kinds.map(kind=>[kind,homeItems(kind)])),
   personal:{favorites:personal('favorites',[]),hiddenRecipes:personal('hidden-recipes',[]),macroTargets:personal('macro-targets',null),macroLogs:personal('macro-logs',[]),
-   workouts:personal('workouts',{}),rememberedProducts:personal('remembered-products',[]),stapleRules:personal('staple-rules',[]),bodyWeights:personal('body-weights',[])},
+   workouts:personal('workouts',{}),rememberedProducts:personal('remembered-products',[]),stapleRules:personal('staple-rules',[]),bodyWeights:personal('body-weights',[]),peopleTargets:personal('people-targets',{}),peopleWeights:personal('people-weights',[])},
   calendar:{localEvents:read('hearth-events',[]).filter(event=>!event.googleEventId),hiddenCalendars:state.hidden||[],calendarColors:read(calColorKey,{})}
  }));
  toast('Backup downloaded.');
 };
-const personalKeys={favorites:'favorites',hiddenRecipes:'hidden-recipes',macroTargets:'macro-targets',macroLogs:'macro-logs',workouts:'workouts',rememberedProducts:'remembered-products',bodyWeights:'body-weights',stapleRules:'staple-rules'};
+const personalKeys={favorites:'favorites',hiddenRecipes:'hidden-recipes',macroTargets:'macro-targets',macroLogs:'macro-logs',workouts:'workouts',rememberedProducts:'remembered-products',bodyWeights:'body-weights',peopleTargets:'people-targets',peopleWeights:'people-weights',stapleRules:'staple-rules'};
 $('#restoreBackup').onclick=()=>$('#restoreBackupFile').click();
 $('#restoreBackupFile').onchange=async event=>{
  const file=event.target.files?.[0];event.target.value='';if(!file)return;
@@ -260,7 +260,7 @@ $('#restoreBackupFile').onchange=async event=>{
   if(file.size>25e6)throw Error('This backup file is too large.');
   const backup=readBackup(await file.text());
   const current={household:Object.fromEntries(kinds.map(kind=>[kind,homeItems(kind)])),calendar:{localEvents:state.localEvents},
-   personal:Object.fromEntries(Object.entries(personalKeys).map(([name,key])=>[name,read('hearth-'+key+'-'+state.homeAccount,name==='macroTargets'?null:name==='workouts'?{}:[])]))};
+   personal:Object.fromEntries(Object.entries(personalKeys).map(([name,key])=>[name,read('hearth-'+key+'-'+state.homeAccount,name==='macroTargets'?null:['workouts','peopleTargets'].includes(name)?{}:[])]))};
   const plan=restorePlan(backup,current,kinds,{sharedIds:state.shared});
   if(plan.empty){toast('Everything in this backup is already in Hearth.');return;}
   const saved=new Date(backup.exportedAt),from=Number.isFinite(+saved)?' from '+saved.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'';
@@ -740,7 +740,10 @@ function decorateTimedEvents(){
 }
 
 // Sync inspection and a ten-second undo window for deletion.
-$('#peopleSetting').onchange=e=>householdUI.savePeople(e.target.value);
+const personName=$('#personName'),addPersonName=()=>{if(!personName.value.trim())return personName.focus();householdUI.addPerson(personName.value);personName.value='';personName.focus();};
+$('#addPersonName').onclick=addPersonName;personName.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();addPersonName();}};
+$('#peopleList').onclick=event=>{const name=event.target.closest('[data-remove-person]')?.dataset.removePerson;if(name)householdUI.removePerson(name);};
+$('#managePeople').onclick=()=>{$('#accountDialog').close();openSettings();$('#peopleHeading').scrollIntoView({block:'start'});personName.focus({preventScroll:true});};
 $('#spouseSetting').value=settings.spouse||state.partner||'';
 $('#spouseSetting').onchange=e=>{if(e.target.validity.valid){settings.spouse=e.target.value.trim().toLowerCase();write('hearth-settings',settings);syncSettingsToPocketBase({spouse:settings.spouse});}};
 $('#syncDetailsButton').onclick=()=>{renderSyncDetails();$('#syncDialog').showModal();};
@@ -1079,20 +1082,6 @@ if(authCard)authCard.onsubmit=async(e)=>{
 const pbAccountBtn=$('#pbAccountBtn');
 if(pbAccountBtn)pbAccountBtn.onclick=openAccount;
 
-function resetInvitation(){$('#inviteCodePanel').classList.add('hidden');$('#inviteCode').value='';$('#inviteCopyStatus').textContent='';}
-$('#createInvite').onclick=async()=>{
- const account=pb.user()?.id,home=householdStore?.data.household?.id;$('#createInvite').disabled=true;$('#householdError').textContent='';
- try{const result=await pb.invite();if(account!==pb.user()?.id||home!==householdStore?.data.household?.id)return;$('#inviteCode').value=result.code;$('#inviteCodePanel').classList.remove('hidden');$('#inviteCopyStatus').textContent='';$('#copyInviteCode').focus();}
- catch(e){$('#householdError').textContent=e.message;}finally{$('#createInvite').disabled=false;}
-};
-$('#inviteCode').onfocus=()=>$('#inviteCode').select();
-$('#copyInviteCode').onclick=async()=>{
- const input=$('#inviteCode'),code=input.value,button=$('#copyInviteCode');if(!code)return;button.disabled=true;
- try{await navigator.clipboard.writeText(code);if(input.value===code)$('#inviteCopyStatus').textContent='Invitation code copied.';}
- catch{if(input.value===code){input.focus();input.select();$('#inviteCopyStatus').textContent='Code selected. Use your device’s Copy command to copy it.';}}
- finally{button.disabled=false;}
-};
-$('#joinHousehold').onclick=async()=>{const b=$('#joinHousehold');b.disabled=true;try{if(householdStore?.data.queue.length)throw Error('Sync or resolve pending edits before joining.');await pb.join($('#joinCode').value.trim());await loadPocketBaseData();$('#joinCode').value='';toast('Joined your household');}catch(e){$('#householdError').textContent=e.message;}finally{b.disabled=false;}};
 $('#resetPassword').onclick=async()=>{const email=$('#authEmail').value.trim();if(!email||!$('#authEmail').validity.valid){$('#authError').textContent='Enter your account email first.';return;}$('#resetPassword').disabled=true;try{if(!hosted)pb.setUrl($('#authServerUrl').value);await pb.resetPassword(email);$('#authError').textContent='If this address has an account, password reset instructions will arrive by email.';}catch(e){$('#authError').textContent=e.message;}finally{$('#resetPassword').disabled=false;}};
 
 function finishHostedPasswordRecovery(){

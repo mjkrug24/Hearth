@@ -610,7 +610,7 @@ test.describe('Settings on a touch phone',()=>{
   await setup(page,false);
   await page.click('#settingsBtn');
   const dialog=page.locator('#settingsDialog');
-  await expect(dialog.locator('h3')).toHaveText(['Calendar','Your data']);
+  await expect(dialog.locator('h3')).toHaveText(['People in your household','Calendar','Your data']);
   await expect(dialog).toContainText(/Times are shown in .+, this device's time zone\./);
   await expect(dialog.locator('.keyboard-note')).toBeHidden();
  });

@@ -49,9 +49,11 @@ export function restorePlan(backup,current,kinds,{sharedIds=false}={}){
  counts.items=household.length;
  const from=object(backup.personal),have=object(current.personal),personal={};
  const addList=(key,count)=>{const added=missing(from[key],have[key]);if(added.length)personal[key]=[...list(have[key]),...added];if(count)counts[count]+=added.length;else counts.other+=added.length;};
- addList('macroLogs','foodLog');addList('rememberedProducts');addList('stapleRules');addList('bodyWeights');
+ addList('macroLogs','foodLog');addList('rememberedProducts');addList('stapleRules');addList('bodyWeights');addList('peopleWeights');
  for(const key of ['favorites','hiddenRecipes']){const added=missingValues(from[key],have[key]);if(added.length){personal[key]=[...list(have[key]),...added];counts.other+=added.length;}}
  if(!have.macroTargets&&from.macroTargets&&typeof from.macroTargets==='object'){personal.macroTargets=from.macroTargets;counts.other++;}
+ const peopleTargets=Object.entries(object(from.peopleTargets)).filter(([name])=>!Object.hasOwn(object(have.peopleTargets),name));
+ if(peopleTargets.length){personal.peopleTargets={...object(have.peopleTargets),...Object.fromEntries(peopleTargets)};counts.other+=peopleTargets.length;}
  const workouts=object(have.workouts),saved=object(from.workouts);
  const sessions=missing(saved.sessions,workouts.sessions),templates=missing(saved.templates,workouts.templates);
  const profile=!Object.keys(object(workouts.profile)).length&&Object.keys(object(saved.profile)).length?saved.profile:null;

@@ -5,19 +5,24 @@ import {recipeFor,useSoon,quantity} from './household-model.js';
 import {dayNutrition} from './meal-week.js';
 import {thawReminders} from './leftovers.js';
 
-export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today,taskGroups}){
+export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,nutrition,mealSlot,slotLabel,button,icon,today,taskGroups}){
  const slotMinutes={breakfast:8*60,lunch:12*60,dinner:18*60};
  const eventMinutes=event=>event.allDay||!event.time?-1:Number(event.time.slice(0,2))*60+Number(event.time.slice(3,5));
  const clockText=minutes=>{const h=Math.floor(minutes/60),m=minutes%60;return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' am':' pm');};
  function dailyProgress(date){
-  const logs=macroLogs().filter(entry=>entry.date===date),totals=dayMacros(logs,date),targets=macroTargets();
+  const people=nutrition();
+  const days=people.map(person=>personProgress(person,date,people.length>1));
+  return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${people.length>1?`<div class="summary-people">${days.map((day,index)=>`<section aria-labelledby="summaryPerson${index}"><h3 id="summaryPerson${index}">${esc(people[index].label)}</h3>${day}</section>`).join('')}</div>`:days[0]}${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>`;
+ }
+ function personProgress({label,logs:all,targets},date,named){
+  const logs=all.filter(entry=>entry.date===date),totals=dayMacros(logs,date);
   const calories=dayCalories(logs,date),goal=targets?macroCalories(targets):null;
-  const energy=goal?`<p class="summary-figure">${calories.toLocaleString()} <small>/ ${goal.toLocaleString()} kcal</small></p><progress value="${Math.min(calories,goal)}" max="${goal}" aria-label="Today's calorie progress"></progress>`:`<p class="summary-figure">${calories.toLocaleString()} <small>kcal logged</small></p>`;
+  const energy=goal?`<p class="summary-figure">${calories.toLocaleString()} <small>/ ${goal.toLocaleString()} kcal</small></p><progress value="${Math.min(calories,goal)}" max="${goal}" aria-label="${named?esc(label)+': today’s':"Today's"} calorie progress"></progress>`:`<p class="summary-figure">${calories.toLocaleString()} <small>kcal logged</small></p>`;
   // Meals planned for today that have no food log entry yet: one serving each, so the card can say what is still coming.
-  const recipes=allRecipes(),logged=new Set(macroLogs().map(entry=>entry.mealId).filter(Boolean)),upcoming=dayNutrition(homeItems('meals').filter(meal=>meal.due===date&&!logged.has(meal.id)),meal=>recipeFor(meal,recipes));
+  const recipes=allRecipes(),logged=new Set(all.map(entry=>entry.mealId).filter(Boolean)),upcoming=dayNutrition(homeItems('meals').filter(meal=>meal.due===date&&!logged.has(meal.id)),meal=>recipeFor(meal,recipes));
   const planned=upcoming.counted?`<p class="summary-planned">${upcoming.calories.toLocaleString()}${upcoming.counted<upcoming.total?'+':''} kcal still planned${goal?` · ${Math.max(0,goal-calories-upcoming.calories).toLocaleString()} left`:''}</p>`:'';
   const macroSummary=macroNames.map(name=>`${quantity(totals[name])} g ${name}`).join(' · ');
-  return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${energy}${planned}<p class="muted">${macroSummary}</p>${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>`;
+  return `${energy}${planned}<p class="muted">${macroSummary}</p>`;
  }
  // The seven days after today, for wide screens; smaller ones keep the Coming up card instead.
  function weekAhead(day){

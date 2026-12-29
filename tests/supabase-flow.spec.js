@@ -63,6 +63,10 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
    cloud.items.push(...items);
    return route.fulfill({headers,json:{items,removed:[]}});
   }
+  if(url.pathname.endsWith('/hearth_save_settings')){
+   cloud.settings=request.postDataJSON().p_request.settings;cloud.settingsVersion=String(Number(cloud.settingsVersion||0)+1);
+   return route.fulfill({headers,json:{settings:cloud.settings,settingsVersion:cloud.settingsVersion}});
+  }
   if(url.pathname.endsWith('/logout'))return route.fulfill({status:204,headers});
   return route.fulfill({status:404,headers,json:{message:'Unexpected mock request'}});
  });
@@ -98,6 +102,22 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
  await expect(page.locator('#groceryList')).toContainText('Olive oil');
  await expect(page.locator('#homeStatus')).toHaveText('Household synced');
  await expect(page.locator('#connectBtn')).toHaveText('Sync now');
+ // People share this account: add one, log their food and targets, and find them again after a reload.
+ await page.click('#pbAccountBtn');await expect(page.locator('#accountDialog')).not.toContainText(/invitation/i);
+ await page.click('#managePeople');await page.locator('#personName').fill('Emilee');await page.click('#addPersonName');await page.keyboard.press('Escape');
+ await page.locator('[data-app=meals]').click();
+ await page.locator('[data-log-for=Emilee]').click();await page.locator('#macroManualName').fill('Soup');
+ for(const part of ['Protein','Carbs','Fat'])await page.locator('#macroManual'+part).fill('10');
+ await page.locator('.macro-manual-save').click();
+ await page.locator('#macroTargetsDetails summary').click();
+ for(const part of ['Protein','Carbs','Fat'])await page.locator('#macroTarget'+part).fill('100');
+ await page.getByRole('button',{name:'Save targets'}).click();
+ await page.locator('#bodyWeightInput').fill('140');await page.click('#bodyWeightSave');
+ await expect.poll(()=>[cloud.settings.macroLogs?.[0]?.person,cloud.settings.peopleTargets?.Emilee?.protein,cloud.settings.peopleWeights?.[0]?.person]).toEqual(['Emilee',100,'Emilee']);
+ await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(/people-(targets|weights)|macro-logs/.test(key))localStorage.removeItem(key);});
+ await page.reload();
+ await expect(page.locator('.macro-person').nth(1)).toContainText('Soup');await expect(page.locator('.macro-person').nth(1)).toContainText('/ 100 g');
+ await expect(page.locator('#bodyWeightTrend')).toContainText('140 lb');
  expect(authorizations).toBe(1);
  offline=true;
  await page.reload();
