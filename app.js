@@ -402,13 +402,19 @@ const taskChip=t=>`<label class="cal-task ${t.done?'done':''}" title="${esc(t.na
 function calendarTasks(){const q=$('#searchInput').value.trim().toLowerCase();return homeItems('tasks').filter(t=>!q||String(t.name||'').toLowerCase().includes(q));}
 function taskChips(key,list=calendarTasks()){return list.filter(t=>t.due===key).map(taskChip).join('');}
 const month=createMonthView({state,$,events,chip,taskChips,tasks:calendarTasks,esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync});
+// The all-day row holds three lines before the hours lose too much room. A busier day shows two and "+N more",
+// which opens the row for every day on screen; moving to another week or day closes it again.
+const allDayLines=3;let allDayOpen='';
 function renderTimeline(){
  const start=state.view==='day'?state.date:addDays(state.date,-state.date.getDay());
  const days=Array.from({length:state.view==='day'?1:7},(_,i)=>addDays(start,i)),columns=`var(--time-gutter,60px) repeat(${days.length},minmax(0,1fr))`;
- const current=dateKey(new Date()),visible=events();
+ const current=dateKey(new Date()),visible=events(),tasks=calendarTasks(),period=state.view+dateKey(start),open=allDayOpen===period;
  const headers=days.map(day=>{
-  const key=dateKey(day),allDay=visible.filter(event=>event.allDay&&occursOn(event,key)).map(event=>chip(event,key)).join('')+taskChips(key);
-  return `<div class="timeline-day-head ${key===current?'today':''}"><div class="weekday">${day.toLocaleDateString(undefined,{weekday:'short'})}</div><div class="date-circle">${day.getDate()}</div><div class="all-day">${allDay}</div></div>`;
+  const key=dateKey(day),due=tasks.filter(task=>task.due===key).sort((a,b)=>Number(!!a.done)-Number(!!b.done));
+  const rows=[...visible.filter(event=>event.allDay&&occursOn(event,key)).map(event=>chip(event,key)),...due.map(taskChip)],over=rows.length>allDayLines,hidden=over&&!open?rows.length-allDayLines+1:0;
+  const date=day.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  const allDay=rows.slice(0,rows.length-hidden).join(''),toggle=over?`<button type="button" class="more-events" data-all-day="${key}" data-period="${period}" aria-expanded="${open}" aria-label="${open?'Show fewer all-day items':`Show all ${rows.length} all-day items on ${esc(date)}`}">${open?'Show less':`+${hidden} more`}</button>`:'';
+  return `<div class="timeline-day-head ${key===current?'today':''}"><div class="weekday">${day.toLocaleDateString(undefined,{weekday:'short'})}</div><div class="date-circle">${day.getDate()}</div><div class="all-day"><div class="all-day-items">${allDay}</div>${toggle}</div></div>`;
  }).join('');
  const hours=Array.from({length:24},(_,hour)=>`<span class="hour-label" data-hour="${hour}" style="top:${hour*60}px">${timeLabel(`${pad(hour)}:00`)}</span>`).join('');
  const body=days.map(day=>{
@@ -582,6 +588,7 @@ document.addEventListener('click',async e=>{
  if(b?.dataset.pickColor!=null){const calId=b.dataset.pickCal,pi=Number(b.dataset.pickColor);const saved=read(calColorKey,{});saved[calId]=pi;write(calColorKey,saved);syncSettingsToPocketBase({calendarColors:saved});$('.color-palette-popover')?.remove();if(calId==='local'){applyLocalColor();const localInState=state.calendars.find(c=>c.id==='local');if(localInState){localInState.backgroundColor=localCalendar.backgroundColor;localInState.foregroundColor=localCalendar.foregroundColor;}}else{state.calendars=colorizeCalendars(state.calendars.map(c=>({...c})));}renderCalendars();render();renderDashboard();return;}
  if(b?.dataset.recipe){openRecipe(b.dataset.recipe);return;}
  if(b?.dataset.deleteItem||b?.dataset.editItem){const kind=b.dataset.kind,item=homeItems(kind).find(x=>x.id===(b.dataset.deleteItem||b.dataset.editItem));if(!item)return;if(b.dataset.deleteItem){try{await homeChange(kind,item,true);}catch{}}else{editingItem={...item,kind};$('#itemName').value=item.name;$('#itemDue').value=item.due||'';$('#itemQuantity').value=item.quantity||'';$('#taskFields').classList.toggle('hidden',kind!=='tasks');$('#inventoryFields').classList.toggle('hidden',!['pantry','groceries'].includes(kind));$('#itemPriority').value=item.priority||'normal';$('#itemRepeat').value=item.repeat||'none';$('#itemAmount').value=item.amount||'';$('#itemUnit').value=item.unit||'each';householdUI.prepareItem(item);$('#itemError').textContent='';$('#itemDialog').showModal();}return;}
+ const allDay=e.target.closest('[data-all-day]');if(allDay){allDayOpen=allDay.getAttribute('aria-expanded')==='true'?'':allDay.dataset.period;render();return;}
  const more=e.target.closest('[data-day-view]');if(more){state.date=parseDay(more.dataset.dayView);state.view='day';month.reset();render();$('#calendarContent').scrollTop=7*60-12;sync();return;}
  if(e.target.closest('.cal-task'))return;
  const day=e.target.closest('[data-new-day]');if(day){openEvent(null,day.dataset.newDay);return;}

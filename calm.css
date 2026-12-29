@@ -788,3 +788,12 @@ dialog .people-list li{padding:0}
 .shop-list span{min-width:0;overflow-wrap:anywhere}
 .shop-list small{flex:none;max-width:50%;text-align:right;font-size:13px;color:var(--muted)}
 [data-more]:empty{display:none}
+
+/* Week and day: an opened all-day row scrolls rather than pushing the hours off the screen. */
+.timeline-header:has([data-all-day][aria-expanded=true]) .all-day-items{max-height:38dvh;overflow-y:auto;overscroll-behavior:contain}
+.all-day .more-events{text-align:center}
+@media(max-width:700px){
+ .timeline:has(.time-day~.time-day) .all-day .more-events{min-height:24px;padding:2px 0;font-size:10px;line-height:12px;white-space:normal}
+ /* Seven narrow columns: two lines of a title are enough until the row is opened. */
+ .timeline:has(.time-day~.time-day):not(:has([data-all-day][aria-expanded=true])) .all-day-items :is(.event-chip,.cal-task span){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+}
