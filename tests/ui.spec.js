@@ -178,11 +178,11 @@ test('Calendar color swatch opens palette and updates calendar and event colors'
  await popover.locator('[data-pick-color="1"]').click();
  await expect(popover).not.toBeVisible();
  const lunchEvent=page.locator('[data-event="mine::2"]').first();
- await expect(lunchEvent).toHaveAttribute('style',/background:\s*#c44536/i);
+ await expect(lunchEvent).toHaveCSS('border-left-color','rgb(196, 69, 54)');
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('hearth-calendar-colors')));
  expect(saved.mine).toBe(1);
  await page.click('#connectBtn');
- await expect(lunchEvent).toHaveAttribute('style',/background:\s*#c44536/i);
+ await expect(lunchEvent).toHaveCSS('border-left-color','rgb(196, 69, 54)');
  await swatch.locator('..').hover();await swatch.click();
  await expect(popover).toBeVisible();
  await page.keyboard.press('Escape');

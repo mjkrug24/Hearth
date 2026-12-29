@@ -22,10 +22,11 @@ let hostedRecovery=false;
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
 const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{toast('Device storage is full or unavailable.');return false;}};
-const localCalendar={id:'local',name:'On this device',backgroundColor:'#2b6777',foregroundColor:'#ffffff',accessRole:'owner'};
-// Curated calendar palette — warm, distinct, readable on white text in both light and dark modes.
+const localCalendar={id:'local',name:'On this device',backgroundColor:'#6b7340',foregroundColor:'#ffffff',accessRole:'owner'};
+// Curated calendar palette: warm and distinct. Events show a tint of the colour with it at full strength on the edge.
+// Choices are saved by position, so add new colours at the end.
 const calendarPalette=[
- {bg:'#2b6777',fg:'#ffffff'}, // teal (local / primary)
+ {bg:'#6b7340',fg:'#ffffff'}, // olive (local / primary)
  {bg:'#c44536',fg:'#ffffff'}, // warm red
  {bg:'#7b68a5',fg:'#ffffff'}, // soft purple
  {bg:'#3a7d44',fg:'#ffffff'}, // forest green
@@ -233,7 +234,7 @@ function updatePocketBaseUI(){
  }
 }
 function calendarFor(e){return state.calendars.find(c=>c.id===(e.googleCalendarId||'local'))||localCalendar;}
-function paint(e){const c=calendarFor(e);return `background:${safeColor(c.backgroundColor)};color:${safeColor(c.foregroundColor)}`;}
+function paint(e){const c=calendarFor(e);return `--event:${safeColor(c.backgroundColor)}`;}
 let listCache={source:null,key:'',value:null};
 function displayEvents(){let from=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth(),1),-7)),to=dateKey(addDays(new Date(state.date.getFullYear(),state.date.getMonth()+1,1),190));const range=month.range();if(range){if(range.from<from)from=range.from;if(range.to>to)to=range.to;}const key=from+'|'+to+'|'+state.account+'|'+outbox.revision;if(listCache.source===state.events&&listCache.key===key)return listCache.value;const value=mergePending(expandLocal(state.events,from,to),outbox.forAccount(state.account));listCache={source:state.events,key,value};return value;}
 function events(){const q=$('#searchInput').value.trim().toLowerCase();return displayEvents().filter(e=>!state.hidden.includes(e.googleCalendarId||'local')&&(!q||[e.title,e.notes,e.location].some(s=>(s||'').toLowerCase().includes(q))));}

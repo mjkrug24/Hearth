@@ -1,17 +1,21 @@
-/* Calm & airy: the shared look for every screen. Loaded last so it settles the older layers.
-   Cards sit on a warm paper page without hard borders; one tab, button and heading style everywhere. */
+/* Soft olive: the shared look for every screen. Loaded last so it settles the older layers.
+   Cream cards sit on warm linen without hard borders; one tab, button and heading style everywhere.
+   Dark mode is the same room in the evening: olive-brown surfaces, pale olive actions. */
+@font-face{font-family:Figtree;src:url(figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
+@font-face{font-family:'Young Serif';src:url(young-serif.woff2) format('woff2');font-weight:400;font-display:swap}
 :root{
- --page:#f6f5ef;--card:#fffefb;--bg:#fffefb;--surface:#f6f5ef;--soft:#efeee7;
- --text:#1f2823;--muted:#5a645e;--line:#e5e4dc;--field-line:#8a9289;
- --brand:#2f5a46;--brand-wash:#e3ede6;--on-action:#fffefb;
- --blue:var(--brand);--selected:var(--brand-wash);--accent:var(--brand);
- --card-shadow:0 1px 2px #2a332d0d,0 8px 24px #2a332d0a;
- --radius:18px;--content-width:1120px;
+ --system-ui:Figtree,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--heading-font:'Young Serif',Georgia,'Times New Roman',serif;
+ --page:#ebe6da;--card:#fdfbf5;--bg:#fdfbf5;--surface:#ebe6da;--soft:#f0ebdf;
+ --text:#34321f;--muted:#625d49;--line:#e2dbcb;--field-line:#8a8369;
+ --brand:#626b3f;--brand-wash:#e8ead6;--on-action:#ffffff;--heading:#4c5330;
+ --blue:var(--brand);--selected:var(--brand-wash);--accent:var(--brand);--event-tint:26%;
+ --card-shadow:0 1px 2px #34321f10,0 6px 18px #34321f0a;
+ --radius:20px;--content-width:1120px;
 }
 :root[data-theme=dark]{
- --page:#161a17;--card:#1f2420;--bg:#1f2420;--surface:#161a17;--soft:#2a302b;
- --text:#eef0ec;--muted:#b4bcb4;--line:#323932;--field-line:#7f8a80;
- --brand:#a9cfb6;--brand-wash:#26392f;--on-action:#15201a;
+ --page:#1b1c13;--card:#27291d;--bg:#27291d;--surface:#1b1c13;--soft:#343728;
+ --text:#f2eedf;--muted:#bfbaa1;--line:#3b3e2d;--field-line:#918e74;
+ --brand:#bcc68c;--brand-wash:#3b4129;--on-action:#1f2213;--heading:#dfe3c2;--event-tint:38%;
  --card-shadow:0 1px 2px #0006,0 8px 24px #0003;
 }
 body{background:var(--page);color:var(--text);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
@@ -615,3 +619,14 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 }
 /* Narrow month cells show what an event is; its time is a tap away. */
 @media(pointer:coarse) and (min-width:901px) and (max-width:1599px){#calendarWorkspace .month-infinite .event-chip .chip-time{display:none}}
+
+/* Headings share the serif, which has one weight. */
+.brand,.home-heading h1,.workout-heading h1,.toolbar h1,#calendarWorkspace .toolbar h1,dialog .dialog-heading h2,.auth-header h2,.media-label strong,.workout-next h3{font-family:var(--heading-font);font-weight:400;letter-spacing:-.2px}
+.brand,.home-heading h1,.workout-heading h1,#calendarWorkspace .toolbar h1{color:var(--heading)}
+/* Events take a tint of their calendar's colour with its full strength on the edge, so any colour stays readable. */
+:is(.event-chip,.timed-event){background:color-mix(in srgb,var(--event) var(--event-tint),var(--card));color:var(--text);border-left:4px solid var(--event)}
+/* A plain mix with cream greys the colour; where the browser can, light mode keeps more of its hue. */
+@supports(color:oklch(from red l c h)){:root:not([data-theme=dark]) :is(.event-chip,.timed-event){background:oklch(from var(--event) .905 calc(c*.6) h)}}
+@media(max-width:700px){:is(.event-chip,.timed-event){border-left-width:2px}}
+/* The mini calendar's day sits straight on the page, where the wash would not show. */
+@media(min-width:901px){:root:not([data-theme=dark]) #miniGrid .selected{background:var(--card)}}

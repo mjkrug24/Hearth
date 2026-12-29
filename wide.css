@@ -423,7 +423,7 @@
  #calendarWorkspace{margin:8px var(--page-gutter) var(--page-gutter) 0;border:0;border-radius:var(--radius);background:var(--card);box-shadow:var(--card-shadow)}
  body.sidebar-closed #calendarWorkspace{margin-left:var(--page-gutter)}
  #calendarWorkspace .toolbar{background:transparent;padding:14px 18px 12px;gap:8px;align-items:center}
- #calendarWorkspace .toolbar h1{font-family:Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:-.4px;margin:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #calendarWorkspace .toolbar h1{font-family:var(--heading-font);font-weight:400;letter-spacing:-.2px;margin:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #calendarFooter{padding:8px 18px;font-size:12px}
 
  /* Day view: one wide column, so events keep a readable width and the date sits above them on the left. */
