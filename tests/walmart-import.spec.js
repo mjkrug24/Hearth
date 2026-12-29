@@ -63,7 +63,8 @@ test('A pasted Walmart order fills the pantry and takes bought groceries off the
  await page.getByRole('button',{name:'Import Walmart order'}).click();
  const dialog=page.locator('#orderImportDialog');
  await expect(dialog).toBeVisible();
- await expect(page.locator('#orderText')).toBeFocused();
+ await expect(page.locator('#openWalmartOrders')).toBeFocused();
+ await page.getByText('Paste an order instead').click();
 
  // Text without products is refused with a hint.
  await page.fill('#orderText','Thanks for shopping with us!');
@@ -107,6 +108,7 @@ test('After an import, the message points to recipes the pantry can now make',as
  await setup(page,{groceries:[],pantry:[stock('black beans',1,'can'),stock('rice',2,'cup'),stock('tomato',1,'each')]});
  await openList(page,'shopping');await showList(page,'pantry');
  await page.getByRole('button',{name:'Import Walmart order'}).click();
+ await page.getByText('Paste an order instead').click();
  await page.fill('#orderText','Fresh Hass Avocados, Each\nQty 2\n$1.96\nSubtotal\n$1.96');
  await page.locator('#orderImportDialog').getByRole('button',{name:'Review items'}).click();
  await expect(page.locator('#previewDialog').getByLabel('Avocado quantity')).toHaveValue('2');
@@ -125,7 +127,7 @@ test('Shop at Walmart offers the order import once the order arrives',async({pag
  await page.getByRole('button',{name:'Import it into your pantry'}).click();
  await expect(page.locator('#walmartDialog')).toBeHidden();
  await expect(page.locator('#orderImportDialog')).toBeVisible();
- await page.locator('#orderImportDialog').getByRole('button',{name:'Cancel'}).click();
+ await page.locator('#orderImportDialog').getByRole('button',{name:'Close order import'}).click();
  await expect(page.locator('#orderImportDialog')).toBeHidden();
  await openApp(page,'home');
 });

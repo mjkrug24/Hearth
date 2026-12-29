@@ -817,6 +817,10 @@ dialog .people-list li{padding:0}
 .walmart-bookmark{display:inline-flex;align-items:center;margin:4px 0 4px 6px;cursor:grab}
 .walmart-paste{display:flex;gap:10px;align-items:center}
 .walmart-paste .button{flex:none}
-#orderImportDialog .text-button{display:inline;min-height:0;padding:0}
 @media(pointer:coarse) and (max-width:900px){.walmart-paste{flex-wrap:wrap}}
 #walmartDialog .walmart-send:has(#walmartSend.hidden){display:none}
+#openWalmartOrders{display:inline-flex;align-items:center;text-decoration:none}
+#orderPaste{margin-top:14px;padding-top:6px;border-top:1px solid var(--line)}
+.walmart-bookmark{text-decoration:none}
+.order-import-bookmark.hidden+#orderPaste{border-top:0;margin-top:0;padding-top:0}
+.order-import-bookmark.hidden+#orderPaste>summary{display:none}

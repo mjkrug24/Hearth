@@ -47,7 +47,7 @@ test('Importing an order copied with its links teaches the products too',async({
  await open(page);
  await page.getByRole('button',{name:'Import it into your pantry'}).click();
  await paste(page,'#orderText',order,'Great Value Large White Eggs, 18 Count');
- await page.locator('#orderImportDialog').getByRole('button',{name:'Cancel'}).click();
+ await page.locator('#orderImportDialog').getByRole('button',{name:'Close order import'}).click();
  await page.locator('#shopWalmart').click();await expect(page.locator('#walmartReady')).toContainText('2 of 3 items ready.');
 });
 
@@ -73,6 +73,11 @@ test('The Send to Hearth bookmark brings a whole order over in one click',async(
  const [again]=await Promise.all([walmart.waitForEvent('popup'),run()]);
  await again.getByLabel('Also put this order in my pantry').check();await again.getByRole('button',{name:'Remember these products'}).click();
  await expect(again.locator('#previewTitle')).toHaveText('Put away Walmart order');await expect(again.getByLabel('Eggs quantity')).toHaveValue('36');
+ // Started from the pantry's import window, the order is already meant for the pantry.
+ await hearth.locator('#walmartDialog [data-close]').first().click();await hearth.getByRole('button',{name:'Import Walmart order'}).click();
+ const [orders]=await Promise.all([hearth.waitForEvent('popup'),hearth.getByRole('link',{name:'Open my Walmart orders'}).click()]);await orders.close();
+ const [third]=await Promise.all([walmart.waitForEvent('popup'),run()]);
+ await expect(third.getByLabel('Also put this order in my pantry')).toBeChecked();
  // Elsewhere, or with nothing to read, it explains instead.
  await walmart.setContent('<p>Loading</p>');let said='';walmart.once('dialog',box=>{said=box.message();box.accept();});await run();expect(said).toContain('Open a past order');
 });

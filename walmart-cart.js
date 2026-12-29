@@ -191,12 +191,14 @@ export function installWalmartCart({homeItems,ready,readProducts,saveProducts,ge
   const ordered=sent.some(product=>product.count);
   part('#walmartOrderCount').textContent=sent.length?`${sent.length} ${sent.length===1?'product':'products'} found. Hearth will remember them for Add to Walmart cart.`:'No products came through. Scroll to the end of the order so everything loads, then click the bookmark again.';
   part('#walmartOrderItems').innerHTML=sent.map(({title,count})=>`<li>${esc(title)}${count?` <small class="muted">Qty ${count}</small>`:''}</li>`).join('');
-  part('#walmartOrderPantry').checked=false;part('#walmartOrderPantry').closest('label').classList.toggle('hidden',!ordered);
+  part('#walmartOrderPantry').checked=ordered&&fromPantry();part('#walmartOrderPantry').closest('label').classList.toggle('hidden',!ordered);
   part('.primary').disabled=!sent.length;part('#walmartOrderError').textContent='';account=getScope();
   orderDialog.showModal();
  }
+ // True for two hours after Open my Walmart orders was pressed in the pantry's import window.
+ function fromPantry(){try{return Date.now()-Number(localStorage.getItem('hearth-walmart-pantry')||0)<72e5;}catch{return false;}}
  // The order is kept until someone answers, so a reload or a change of account while signing in brings it back.
- const answered=()=>{sent=null;try{sessionStorage.removeItem('hearth-walmart-order');}catch{/* Kept only for this visit. */}};
+ const answered=()=>{sent=null;try{sessionStorage.removeItem('hearth-walmart-order');localStorage.removeItem('hearth-walmart-pantry');}catch{/* Kept only for this visit. */}};
  orderDialog.addEventListener('close',()=>{sent=null;});orderDialog.addEventListener('cancel',answered);
  for(const close of orderDialog.querySelectorAll('[data-close]'))close.addEventListener('click',answered);
  part('form').onsubmit=event=>{
@@ -232,10 +234,10 @@ export function installWalmartCart({homeItems,ready,readProducts,saveProducts,ge
   catch{$('#walmartList').focus();$('#walmartList').select();$('#walmartCopyStatus').textContent='Select and copy the list above. Automatic copying is unavailable in this browser.';}
   finally{button.disabled=false;}
  };
- function open(teach=false){
+ function open(){
   account=getScope();counts.clear();changing.clear();
   $('#walmartList').value=listText();$('#walmartCopyStatus').textContent=$('#walmartLearned').textContent='';$('#walmartAfter').classList.add('hidden');$('#walmartCopy').open=false;
-  render();$('#walmartTeach').open=teach===true||!rows().some(row=>row.product);dialog.showModal();dialog.scrollTop=0;
+  render();$('#walmartTeach').open=!rows().some(row=>row.product);dialog.showModal();dialog.scrollTop=0;
  }
  return {open,learn,receive};
 }

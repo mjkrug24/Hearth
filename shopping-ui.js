@@ -393,7 +393,9 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  function openOrderImport(){
   $('#walmartDialog').open&&$('#walmartDialog').close();
   orderText.value='';orderStatus.textContent='';orderStatus.classList.remove('error');
-  orderDialog.showModal();orderText.focus();
+  // Phones can't use the bookmark, so there the paste box is open from the start.
+  $('#orderPaste').open=matchMedia('(pointer: coarse)').matches;$('.order-import-bookmark').classList.toggle('hidden',$('#orderPaste').open);
+  orderDialog.showModal();($('#orderPaste').open?orderText:$('#openWalmartOrders')).focus();
  }
  $('#importOrder').onclick=openOrderImport;
  orderText.oninput=describeOrder;
@@ -414,7 +416,8 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   const clean=value=>String(value??'').replace(/\s+/g,' ').trim();
   return homeItems('groceries').filter(item=>!item.done).map(item=>{const amount=clean(buying(item));return clean(tidyFood(item.name,item.unit).name)+(amount?' — '+amount:'')+(clean(item.quantity)?' ('+clean(item.quantity)+')':'');}).join('\n');
  }});
- $('#orderBookmark').onclick=()=>{orderDialog.close();walmart.open(true);};
+ // Starting from the pantry means the order that comes back is meant for it (walmart-cart.js checks the box).
+ $('#openWalmartOrders').onclick=()=>{try{localStorage.setItem('hearth-walmart-pantry',String(Date.now()));}catch{/* The box can be checked by hand. */}};
  // An order copied with its links also teaches Hearth which products you buy.
  orderText.addEventListener('paste',event=>{try{walmart.learn(event.clipboardData?.getData('text/html'),'');}catch{/* The order itself still imports. */}});
  $('#printGroceries').onclick=()=>print();
