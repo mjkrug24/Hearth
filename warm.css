@@ -279,8 +279,6 @@ aside{padding-top:14px}
 .upcoming-cooking h2{font-size:21px}.upcoming-meal>small{color:var(--muted)}.upcoming-meal .planned-meal{padding:8px 0}
 #macroProgress .macro-progress-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid>button{grid-column:1/-1}#recipeLogFields .macro-target-grid,#macroEntryDialog .macro-target-grid,.recipe-macros-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .recipe-picture-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.recipe-picture-choice{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:0;text-align:left}.recipe-picture-choice img{width:100%;height:100px;object-fit:cover}.recipe-picture-choice span{display:block;font-size:10px;overflow-wrap:anywhere}.recipe-picture-preview{max-width:100%;height:140px;border-radius:8px}.recipe-image-credit{font-size:12px;overflow-wrap:anywhere}
-@media(min-width:1001px){#mealTodayPanel>.today-meals{grid-column:1;grid-row:2}#upcomingCooking{grid-column:2;grid-row:2}#homeWorkspace #mealTodayPanel .macro-tracker{grid-column:1/-1}}
-@media(max-width:1000px){#upcomingCooking{margin-bottom:16px}}
 
 .food-activity{max-width:1400px;margin:0 auto 12px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg)}
 #foodActivityRows{display:grid;gap:10px;padding:0 0 12px;font-size:13px}
@@ -419,8 +417,7 @@ aside{padding-top:14px}
 .nutrition-capture-status{overflow-wrap:anywhere}
 .barcode-camera{margin-top:10px}
 .barcode-camera-frame{--camera-ratio:1.333333;--camera-height:min(53dvh,480px);position:relative;width:min(100%,calc(var(--camera-height)*var(--camera-ratio)));aspect-ratio:var(--camera-ratio);margin-inline:auto;background:#161616;border-radius:10px;overflow:hidden}
-@media(orientation:portrait){.barcode-camera-frame{--camera-ratio:.75}}
-.barcode-camera-frame video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+.barcode-camera-frame video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .barcode-camera-guide{position:absolute;top:50%;left:50%;width:var(--guide-width);height:var(--guide-height);transform:translate(-50%,-50%);border:2px solid #fff;border-radius:8px;pointer-events:none;box-shadow:0 0 0 2px #343434}
 .barcode-camera button{margin-top:8px}
 .barcode-camera button[hidden]{display:none}

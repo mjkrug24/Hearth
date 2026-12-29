@@ -5,7 +5,7 @@ import {recipeFor,useSoon,quantity} from './household-model.js';
 import {dayNutrition} from './meal-week.js';
 import {thawReminders} from './leftovers.js';
 
-export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today,taskFor}){
+export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today,taskGroups}){
  const slotMinutes={breakfast:8*60,lunch:12*60,dinner:18*60};
  const eventMinutes=event=>event.allDay||!event.time?-1:Number(event.time.slice(0,2))*60+Number(event.time.slice(3,5));
  const clockText=minutes=>{const h=Math.floor(minutes/60),m=minutes%60;return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' am':' pm');};
@@ -52,10 +52,13 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
   ].sort((a,b)=>a.at-b.at).map(row=>row.html).join('');
   const tasks=homeItems('tasks').filter(t=>!t.done&&(!t.due||t.due<=day)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
   const later=homeItems('tasks').filter(t=>!t.done&&t.due>day).length;
-  const taskRows=tasks.slice(0,6).map(task=>`<li><label class="todo-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}${task.due&&task.due<day?`<small class="error">${esc(friendlyDay(task.due,day))}</small>`:''}</span>${taskFor(task)?`<span class="task-for">${esc(taskFor(task))}</span>`:''}</label></li>`).join('');
+  // Under a heading per person, then the household; a long list shows its first few and links to the rest.
+  const perGroup=4,todoRow=task=>`<li><label class="todo-task"><input type="checkbox" data-check="${esc(task.id)}" data-kind="tasks" aria-label="Complete ${esc(task.name)}"><span>${esc(task.name)}${task.due&&task.due<day?`<small class="error">${esc(friendlyDay(task.due,day))}</small>`:''}</span></label></li>`;
+  const groups=taskGroups(tasks);
+  const taskRows=groups.map(({label,tasks:own},index)=>`<section class="todo-group" aria-labelledby="todoGroup${index}"><h3 id="todoGroup${index}">${esc(label)}</h3><ul class="todo-list">${own.slice(0,perGroup).map(todoRow).join('')}</ul></section>`).join('');
   const thawRows=thawReminders(homeItems('meals'),day).map(meal=>`<li class="todo-thaw"><div><strong>Thaw tomorrow’s ${esc(mealSlot(meal))}</strong><small class="muted">Move the ${esc(recipeFor(meal,allRecipes())?.name||meal.name)} from the freezer to the fridge tonight.</small></div></li>`).join('');
   const groceries=homeItems('groceries').filter(item=>!item.done).length,expiring=useSoon(homeItems('pantry')).length;
-  const remaining=tasks.length-6;
+  const remaining=groups.reduce((sum,group)=>sum+Math.max(0,group.tasks.length-perGroup),0);
   // Wide screens show two upcoming meals and link to the week plan for the rest.
   const cooking=cookingRows(day),cookingMore=(cooking.match(/class="upcoming-meal"/g)||[]).length-2;
   renderRegion(dashboard,`
@@ -65,7 +68,7 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
      <div class="today-actions">${button(icon('plus')+' Plan a meal',`data-plan-day="${day}"`,'text-button')}${button('Open calendar '+icon('next'),'data-go="calendar"','text-button')}</div>
     </section>
     <section class="today-section today-todo" aria-labelledby="todayTodoHeading"><h2 id="todayTodoHeading">To do</h2>
-     ${thawRows||taskRows?`<ul class="todo-list">${thawRows}${taskRows}</ul>`:'<p class="muted">Nothing due today.</p>'}
+     ${thawRows||taskRows?`${thawRows?`<ul class="todo-list">${thawRows}</ul>`:''}<div class="todo-groups">${taskRows}</div>`:'<p class="muted">Nothing due today.</p>'}
      <div class="today-actions">${button((remaining>0?remaining+' more · ':'')+(later?`${later} upcoming · `:'')+'All tasks '+icon('next'),'data-go="tasks"','text-button')}</div>
     </section>
    </div>

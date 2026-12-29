@@ -124,10 +124,17 @@ export function installHousehold(ctx){
  const todayPanel=document.createElement('section');todayPanel.id='mealTodayPanel';todayPanel.dataset.destination='meals';todayPanel.tabIndex=-1;
  todayPanel.innerHTML='<div class="today-meal-heading"><h2 id="todayMealHeading">Today'+String.fromCharCode(8217)+'s meals</h2><button type="button" class="button" id="planTodayMeal">+ Plan meal</button></div><div id="todayMealList" class="today-meals"></div>';
  $('#macroTracker').before(todayPanel);todayPanel.querySelector('.today-meal-heading').prepend($('.macro-day-controls'));todayPanel.querySelector('#todayMealList').insertAdjacentHTML('afterend','<section id="upcomingCooking" class="card upcoming-cooking"><h2>Upcoming cooking</h2><div id="upcomingCookingList"></div></section>');todayPanel.append($('#macroTracker'));$('#macroTracker').removeAttribute('data-destination');
+ // Today reads as two parts: the day's cooking on the left, what was eaten on the right with trends after it.
+ const dayControls=$('.macro-day-controls'),dayLabel=dayControls.querySelector('label'),steps=dayControls.querySelector('div'),dayHeading=$('#todayMealHeading');
+ dayLabel.firstChild.replaceWith(Object.assign(document.createElement('span'),{className:'sr-only',textContent:'Day'}));
+ steps.classList.add('day-steps');$('#macroDayPrev').after(dayHeading);dayControls.prepend(steps);steps.after(dayLabel);dayLabel.after($('#macroDayToday'));
  $('#planTodayMeal').insertAdjacentHTML('beforebegin','<button type="button" class="button" id="draftTodayMeals">Plan 3 days</button>');
  $('#buildShopping').insertAdjacentHTML('beforebegin','<button type="button" class="button" id="draftWeekMeals">Plan 3 days</button>');
  $('#upcomingCooking').insertAdjacentHTML('afterend','<section id="leftoversPanel" class="card hidden"><h2>Leftovers</h2><div id="leftoverBatches"></div></section>');
- $('#macroProgress').before($('#macroTargetsDetails'));$('#macroTargetsDetails').open=false;
+ const mealsColumn=document.createElement('div');mealsColumn.id='todayMealsColumn';$('#todayMealList').before(mealsColumn);
+ mealsColumn.append($('#todayMealList'),$('#upcomingCooking'),$('#leftoversPanel'));
+ const trends=document.createElement('div');trends.className='macro-trends';trends.append($('#macroWeek'),$('#bodyWeight'));
+ $('#macroTracker').append(trends,$('#macroTargetsDetails'));$('#macroTargetsDetails').open=false;
  $('#macroTargetsForm').insertAdjacentHTML('afterend','<button type="button" class="button hidden" id="loadSyncedTargets">Load synced targets</button>');
  $('#mealWeekGrid').before(Object.assign(document.createElement('nav'),{id:'mealWeekDays',className:'week-day-selector'}));$('#mealWeekDays').setAttribute('aria-label','Choose a meal day');
  for(const [view,panel] of [['today',todayPanel],['week',$('#mealWeekPanel')],['recipes',recipeCard]]){panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','mealTab-'+view);}
@@ -201,9 +208,11 @@ export function installHousehold(ctx){
  }
  function chooseSection(name,view){if(!(['today','week','recipes'].includes(view)&&name==='meals'||['list','pantry'].includes(view)&&name==='shopping'))return;rememberScroll();sections[name]=view;applySections();renderFoodActivity();scrollElement(state.app).scrollTop=scrollPositions.get(scrollKey())||0;}
  for(const nav of [mealNav,shoppingNav])nav.addEventListener('keydown',event=>{const tabs=[...nav.querySelectorAll('[role=tab]')],index=tabs.indexOf(document.activeElement);if(index<0||!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;tabs[next].click();tabs[next].focus();});
- function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';shoppingUI.resetForms();$('#taskForm').reset();checklists.resetCreate();$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';$('#recipeSort').value='';$('#pickerSort').value='';for(const id of ['recipeSearch','pickerSearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
+ function resetPersonalDrafts(){if(viewAccount===state.homeAccount)return;viewAccount=state.homeAccount;macroEditor=null;selectedMeal=null;selectedRecipe=null;recipeIntent='plan';macroTargetsDirty=false;deletedMacro=null;sections.meals='today';sections.shopping='list';scrollPositions.clear();if(state.app==='calendar')ctx.centerCalendar?.();else scrollElement(state.app).scrollTop=0;$('#macroManualForm').reset();$('#macroEntryForm').reset();$('#macroDate').value=today();$('#macroManualError').textContent='';shoppingUI.resetForms();$('#taskForm').reset();checklists.resetCreate();$('#taskFilter').value='upcoming';$('#recipeTime').value='0';$('#pickerTime').value='0';$('#recipeSort').value='';$('#pickerSort').value='';for(const id of ['recipeSearch','pickerSearch'])$('#'+id).value='';for(const id of ['recipeFavorites','recipePantry','recipeUseSoon','pickerFavorites','pickerPantry','pickerUseSoon'])$('#'+id).checked=false;}
+ let opened=false;
  function navigate(destination,refresh=true){
-  rememberScroll();
+  // Nothing has been shown yet when Hearth opens, so there is no position to come back to.
+  if(opened)rememberScroll();opened=true;
   if(!destinations.includes(destination))destination='home';
   state.app=destination;settings.destination=destination;write('hearth-settings',settings);
   $$('[data-app]').forEach(b=>{b.classList.toggle('active',b.dataset.app===destination);if(b.dataset.app===destination)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -423,8 +432,9 @@ export function installHousehold(ctx){
  }
  function renderToday(){
   const date=macroDate(),meals=homeItems('meals').filter(meal=>meal.due===date).sort(bySlot),tab=$('#mealTab-today');
+  $('#macroDayToday').classList.toggle('hidden',date===today());
   $('#todayMealHeading').textContent=date===today()?"Today's meals":parseDay(date).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
-  renderRegion($('#todayMealList'),meals.map(plannedMealCard).join('')||'<div class="today-empty"><p class="muted">No meals planned.</p>'+button('Log a food','id="jumpToFoodLog"','text-button')+'</div>',tab);
+  renderRegion($('#todayMealList'),meals.map(plannedMealCard).join('')||'<div class="today-empty card"><p>No meals planned'+(date===today()?' today':'')+'.</p><div>'+button('Plan a meal','data-plan-shown-day','button')+button('Log a food','id="jumpToFoodLog"','text-button')+'</div></div>',tab);
   const upcoming=cookingRows(date);renderRegion($('#upcomingCookingList'),upcoming,tab);
   // An empty Upcoming cooking card only repeats Home's Coming up, so it steps aside on Meals → Today.
   $('#upcomingCooking').classList.toggle('hidden',!upcoming.includes('class="upcoming-meal"'));
@@ -471,7 +481,10 @@ export function installHousehold(ctx){
   renderToday();
  }
  // Today: one timeline for events and meals, a short to-do list, and quick summaries.
- const todayBoard=createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today,taskFor:task=>{const column=taskColumn(task,taskPeople());return column.id?column.label:'';}});
+ const todayBoard=createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,macroLogs,macroTargets,mealSlot,slotLabel,button,icon,today,taskGroups(tasks){
+  const columns=taskPeople();
+  return columns.map(column=>({label:column.label,tasks:tasks.filter(task=>taskColumn(task,columns)===column)})).filter(group=>group.tasks.length);
+ }});
  function dashboard(){todayBoard.render();}
  function render(){resetPersonalDrafts();if(state.app==='home')$('#homeWorkspace .home-heading h1').textContent=longDate();queueMicrotask(syncPlannedShopping);updateMembers();const status=state.shared?(state.homeSyncError?'Sync needs attention: '+state.homeSyncError:state.homePending?'Changes waiting to sync':!state.homeReady?'Connecting to household…':'Household synced'):'Saved on this device';$('#homeStatus').textContent=status;$('#homeStatus').setAttribute('aria-label',status+', sync details');$('#homeStatus').classList.toggle('settled',!state.homeSyncError&&!state.homePending);renderTasks();itemPhotos=photosByFood([...homeItems('pantry'),...homeItems('groceries')]);shoppingUI.render();for(const [id,kind] of [['#clearTasks','tasks'],['#clearGroceries','groceries']])$(id).classList.toggle('hidden',!homeItems(kind).some(item=>item.done));renderWeek();renderMacros();recipeCards();dashboard();applySections();renderFoodActivity();if(state.app==='calendar')ctx.renderCalendar?.();$('#recipeImport').innerHTML=state.shared&&read('hearth-home',{}).recipes?.length?button('Import recipes from this device','id="importRecipes"','text-button'):'';}
 
@@ -891,6 +904,7 @@ export function installHousehold(ctx){
  $('#recipeSetTargets').onclick=openTargets;
  $('#planTodayMeal').onclick=()=>openPicker(macroDate());
  $('#todayMealList').addEventListener('click',event=>{
+  if(event.target.closest('[data-plan-shown-day]'))$('#planTodayMeal').click();
   if(event.target.closest('#jumpToFoodLog')){$('.macro-manual').open=true;$('#macroManualName').focus();}
  });
  $('#recipeServings').oninput=renderRecipe;

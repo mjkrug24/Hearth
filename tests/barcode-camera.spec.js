@@ -168,7 +168,7 @@ test('Capture label retries from the live camera and reads a still for review',a
 });
 
 test('Closing the preview discards a label capture that is still reading',async({page})=>{
- const {dialog,requested}=await setup(page,{cameraSize:{width:1920,height:1080}});
+ const {dialog,requested}=await setup(page,{cameraSize:{width:2560,height:1440}});
  await page.evaluate(()=>{
   const capture={started:false,stopped:false};
   const response=new Promise(resolve=>{capture.finish=()=>resolve({data:{text:'Serving size 1 slice\nCalories 70'}});});
@@ -193,7 +193,7 @@ test('Closing the preview discards a label capture that is still reading',async(
  expect(requested).toEqual([]);
 });
 
-test('Camera guide follows the video orientation and stays tall after rotation',async({page})=>{
+test('The scanner is a wide window however the phone is held',async({page})=>{
  const portrait={width:480,height:780},landscape={width:780,height:480};
  const {dialog}=await setup(page,{cameraSize:portrait});
  await dialog.getByRole('button',{name:'Use camera',exact:true}).click();
@@ -201,19 +201,18 @@ test('Camera guide follows the video orientation and stays tall after rotation',
 
  async function checkGuide({width,height}){
   await expect.poll(()=>frame.locator('video').evaluate(video=>[video.videoWidth,video.videoHeight])).toEqual([width,height]);
-  await expect.poll(()=>frame.evaluate((element,ratio)=>{
+  await expect.poll(()=>frame.evaluate(element=>{
    const video=element.querySelector('video').getBoundingClientRect();
    const guide=element.querySelector('.barcode-camera-guide').getBoundingClientRect();
    const dialog=element.closest('dialog').getBoundingClientRect();
    return {
-    fitsVideo:Math.abs(video.width/video.height-ratio)<.02,
+    wideWindow:Math.abs(video.width/video.height-4/3)<.02,
     tallGuide:guide.height/video.height>.75,
     wideGuide:guide.width/video.width>.8,
-    matchingOrientation:(guide.height>guide.width)===(ratio<1),
     insideDialog:guide.left>=Math.max(video.left,dialog.left)&&guide.right<=Math.min(video.right,dialog.right)&&
      guide.top>=video.top&&guide.bottom<=video.bottom
    };
-  },width/height)).toEqual({fitsVideo:true,tallGuide:true,wideGuide:true,matchingOrientation:true,insideDialog:true});
+  })).toEqual({wideWindow:true,tallGuide:true,wideGuide:true,insideDialog:true});
  }
 
  await checkGuide(portrait);
@@ -243,4 +242,15 @@ test('Camera permission denial keeps nutrition label upload available',async({pa
  await expect(dialog.locator('[data-barcode-view]')).toBeHidden();
  await expect(dialog.locator('[data-barcode-photo], [data-barcode-digits], [data-barcode-search]')).toHaveCount(0);
  expect(requested).toEqual([]);
+});
+
+test('A phone held upright scans what shows inside the wide guide',async({page})=>{
+ const {dialog,requested}=await setup(page,{cameraSize:{width:720,height:1280}});
+ // The fake camera draws its barcode near the top, outside the window, so nothing reads until it is centred.
+ await dialog.getByRole('button',{name:'Use camera',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>window.testCamera?.track?.readyState)).toBe('live');
+ await page.evaluate(()=>window.testCamera.showContent());
+ await page.waitForTimeout(1200);expect(requested).toHaveLength(0);
+ await page.evaluate(()=>window.testCamera.resize({width:720,height:400}));
+ await expect(dialog.getByLabel(`${loaf} quantity`)).toHaveValue('18',{timeout:15000});
 });

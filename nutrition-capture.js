@@ -1,5 +1,5 @@
 import {nutritionFromCameraText,nutritionFromLabelText} from './nutrition-label.js';
-import {cameraGuide,createBarcodeReader,frameCanvas,readBarcodeVideo} from './barcode-scanner.js';
+import {cameraGuide,cameraWindow,createBarcodeReader,guideCrop,frameCanvas,readBarcodeVideo} from './barcode-scanner.js';
 
 const libraries=new Map();
 const labelImageLimit=2600;
@@ -64,7 +64,7 @@ async function findLiveLabel(video,signal,current){
  return withLabelWorker(signal,async worker=>{
   while(!signal.aborted&&current()){
    if(video.videoWidth&&video.videoHeight){
-    const {data}=await worker.recognize(frameCanvas(video,canvas,1600,cameraGuide));
+    const {data}=await worker.recognize(frameCanvas(video,canvas,1600,guideCrop(video)));
     const result=nutritionFromCameraText(data.text);
     if(result)return {label:result};
    }
@@ -95,7 +95,7 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
   <label class="button nutrition-photo">Upload label photo<input type="file" accept="image/*" aria-label="Upload label photo" data-label-photo></label>
   <input hidden type="file" accept="image/*" capture="environment" data-label-camera>
  </div><div class="barcode-camera" data-barcode-view hidden>
-  <div class="barcode-camera-frame">
+  <div class="barcode-camera-frame" style="--camera-ratio:${cameraWindow}">
    <video muted autoplay playsinline aria-label="Nutrition camera preview"></video>
    <div class="barcode-camera-guide" style="--guide-width:${cameraGuide.width*100}%;--guide-height:${cameraGuide.height*100}%" aria-hidden="true"></div>
   </div>
@@ -110,15 +110,14 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
  const readBarcode=createBarcodeReader(()=>loadLibrary('ZXing','/vendor/food/zxing.min.js'));
  let active=null;
 
- function fitCameraFrame(){
+ function showCapture(){
   if(video.srcObject&&video.videoWidth&&video.videoHeight){
-   frame.style.setProperty('--camera-ratio',video.videoWidth/video.videoHeight);
    captureButton.hidden=video.readyState<HTMLMediaElement.HAVE_CURRENT_DATA;
   }
  }
- video.addEventListener('loadedmetadata',fitCameraFrame);
- video.addEventListener('loadeddata',fitCameraFrame);
- video.addEventListener('resize',fitCameraFrame);
+ video.addEventListener('loadedmetadata',showCapture);
+ video.addEventListener('loadeddata',showCapture);
+ video.addEventListener('resize',showCapture);
 
  function abort(clearStatus=false){
   if(clearStatus&&active)output.textContent='';
@@ -171,7 +170,6 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
    const returnFocus=view.contains(document.activeElement);
    stopActiveCamera=null;
    video.srcObject=null;
-   frame.style.removeProperty('--camera-ratio');
    captureButton.hidden=true;
    view.hidden=true;
    if(returnFocus)camera.focus({preventScroll:true});
@@ -195,7 +193,7 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
    try{await video.play();}
    catch{throw Error('Could not start the scanner preview. Try again or use a label photo.');}
    if(!current())return null;
-   fitCameraFrame();
+   showCapture();
    output.textContent='Fit the whole barcode or Nutrition Facts label inside the guide. Hold steady.';
    return await scanFoodVideo(video,readBarcode,signal,current);
   }finally{
@@ -221,7 +219,7 @@ export function installNutritionCapture(host,{onResult,findProduct=()=>null,isCu
  };
  captureButton.onclick=()=>{
   if(captureButton.hidden||!isCurrent())return;
-  const canvas=frameCanvas(video,document.createElement('canvas'),labelImageLimit,cameraGuide);
+  const canvas=frameCanvas(video,document.createElement('canvas'),labelImageLimit,guideCrop(video));
   run('Reading the nutrition label…',signal=>recognizeLabel(canvas,signal));
  };
  stopButton.onclick=()=>{abort();output.textContent='Camera stopped.';};

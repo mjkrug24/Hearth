@@ -39,15 +39,21 @@ export function createMonthView({state,$,events,chip,taskChips,tasks,esc,renderM
   grid.style.gridAutoRows=row+'px';grid.dataset.row=row;
   fitCells(grid);
   const cellTop=key=>{const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?cell.getBoundingClientRect().top-content.getBoundingClientRect().top:null;};
-  if(anchor){const top=cellTop(anchor.key);if(top!==null)content.scrollTop+=top-anchor.top;}
-  else if(monthScrollPending){monthScrollPending=false;const top=cellTop(monthFocus+'-01');if(top!==null)content.scrollTop+=top-header;}
+  if(anchor&&!monthScrollPending){const top=cellTop(anchor.key);if(top!==null)content.scrollTop+=top-anchor.top;}
+  else if(monthScrollPending){
+   const top=cellTop(monthFocus+'-01');if(top===null)return;
+   const target=content.scrollTop+top-header;content.scrollTop=target;
+   // While the page is still loading it may not scroll yet; the month stays pending until it is really in view.
+   monthScrollPending=Math.abs(content.scrollTop-target)>row;
+  }
  }
  // The week row a little below the header decides which month is in focus. Its Saturday names the month, so the week
  // holding the 1st, where a month opens, counts as that month even when it starts on a Friday or Saturday.
- function monthAnchor(){const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid)return null;const header=content.querySelector('.weekdays')?.offsetHeight||32,row=+grid.dataset.row||100,index=Math.max(0,Math.floor((content.scrollTop+row*.5)/row)),key=dateKey(addDays(parseDay(grid.dataset.start),index*7));const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?{key,top:cell.getBoundingClientRect().top-content.getBoundingClientRect().top,header,row,index}:null;}
+ function monthAnchor(){const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid||monthScrollPending)return null;const header=content.querySelector('.weekdays')?.offsetHeight||32,row=+grid.dataset.row||100,index=Math.max(0,Math.floor((content.scrollTop+row*.5)/row)),key=dateKey(addDays(parseDay(grid.dataset.start),index*7));const cell=grid.querySelector(`.day-cell[data-new-day="${key}"]`);return cell?{key,top:cell.getBoundingClientRect().top-content.getBoundingClientRect().top,header,row,index}:null;}
  function onMonthScroll(){
   if(state.view!=='month'||state.app!=='calendar'||!monthWin)return;
   const content=$('#calendarContent'),grid=content.querySelector('.month-grid');if(!grid)return;
+  if(monthScrollPending){layoutMonth();return;}
   const row=+grid.dataset.row||100;let grew=false;
   if(content.scrollTop<row*2){monthWin={start:addMonths(monthWin.start,-MONTH_STEP),months:Math.min(MONTH_MAX,monthWin.months+MONTH_STEP)};grew=true;}
   else if(content.scrollTop+content.clientHeight>content.scrollHeight-row*2){const months=monthWin.months+MONTH_STEP,drop=Math.max(0,months-MONTH_MAX);monthWin={start:addMonths(monthWin.start,drop),months:months-drop};grew=true;}

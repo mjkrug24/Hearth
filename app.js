@@ -1115,7 +1115,7 @@ function finishHostedPasswordRecovery(){
  dialog.showModal();
 }
 let householdUI=installHousehold({
- state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,planningEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,syncSettingsToPocketBase,householdBatch,focusReference,availableFocus,
+ state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,planningEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,centerCalendar:()=>month.reset(),syncSettingsToPocketBase,householdBatch,focusReference,availableFocus,
  loadMedia:media.load,
  householdScope:()=>householdStore?.data.household?.id,
  householdOperationPending:id=>householdStore?.data.queue.some(op=>op.operationId===id),

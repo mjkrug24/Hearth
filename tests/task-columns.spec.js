@@ -27,6 +27,6 @@ test('Add a person, give them tasks, and see each person’s tasks beside the ho
 
  await page.reload();await expect(names).toHaveText(['Me','Emilee','Household']);await expect(column('Emilee')).toContainText('Book the vet');
  await openApp(page,'home');
- await expect(page.locator('.todo-list li',{hasText:'Clean gutters'}).locator('.task-for')).toHaveText('Me');
+ await expect(page.locator('.todo-group',{hasText:'Clean gutters'}).locator('h3')).toHaveText('Me');
  await page.locator('#settingsBtn').click();await expect(page.locator('#peopleSetting')).toHaveValue('Emilee');
 });

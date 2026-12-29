@@ -73,6 +73,14 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
  await expect(page.locator('#authOverlay')).toBeHidden();
  await expect(page.locator('#homeStatus')).toHaveText('Household synced');
  expect(exchanges).toBe(1);
+ // Opening straight on the calendar while signed in shows this month, not the earliest one loaded.
+ await page.locator('[data-app=calendar]').first().click();await page.selectOption('#viewSelect','month');
+ const thisMonth=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric'}).format(new Date());
+ for(let opened=0;opened<2;opened++){
+  await page.reload();await expect(page.locator('#calendarContent')).toContainText('Fixture meeting');await page.waitForTimeout(600);
+  await expect(page.locator('#periodTitle')).toHaveText(thisMonth);await expect(page.locator('.day-cell.today')).toBeInViewport();
+ }
+ await page.locator('[data-app=home]').first().click();
  expect(new URL(page.url()).searchParams.has('code')).toBe(false);
  await page.click('#pbAccountBtn');
  await expect(page.locator('#pbUserEmail')).toHaveText(account.email);

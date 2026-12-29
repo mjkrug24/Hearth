@@ -1,6 +1,13 @@
 const retailFormats=['ean_13','ean_8','upc_a','upc_e','itf','code_128'];
 const productCode=value=>/^(?:\d{8}|\d{12,14})$/.test(value||'')?value:null;
+// The preview is a wide window on the middle of the picture, however the phone is held: barcodes are wide.
+export const cameraWindow=4/3;
 export const cameraGuide={width:.9,height:.84};
+// The part of the camera's picture that shows inside the guide.
+export function guideCrop({videoWidth,videoHeight}){
+ const ratio=videoWidth/videoHeight/cameraWindow;
+ return {width:cameraGuide.width/Math.max(1,ratio),height:cameraGuide.height*Math.min(1,ratio)};
+}
 
 export function frameCanvas(source,canvas,maximum,{width=1,height=1}={}){
  const originalWidth=source.videoWidth||source.naturalWidth||source.width;
@@ -56,7 +63,7 @@ export async function readBarcodeVideo(video,read,signal,isCurrent){
  const canvas=document.createElement('canvas');
  while(!signal.aborted&&isCurrent()){
   if(video.videoWidth&&video.videoHeight){
-   const code=await read(frameCanvas(video,canvas,1250,cameraGuide));
+   const code=await read(frameCanvas(video,canvas,1250,guideCrop(video)));
    if(code)return code;
   }
   await new Promise(resolve=>setTimeout(resolve,200));
