@@ -8,7 +8,7 @@ import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
 import {installStaples} from './staple-ui.js';
 import {buyAgain,buyingText,kitchenAmount,packBought,packFor,sizesFor,stockFor,validPack} from './purchase-sizes.js';
-import {installWalmartCart} from './walmart-cart.js';
+import {installWalmartCart,tidyProducts} from './walmart-cart.js';
 import {parseWalmartOrder,pantryNameFor,matchName,probablyNotFood} from './walmart-order.js';
 
 const $=selector=>document.querySelector(selector);
@@ -122,7 +122,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  $('#itemName').addEventListener('input',describeEdit);editUnit.addEventListener('change',describeEdit);
  editDialog.addEventListener('close',()=>{if(!editDialog.open)itemEditor.cancel();});
  const groceryList=$('#groceryList');
- groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('Review grocery changes','id="reviewGroceryChanges"','button hidden')}${button('Add to Walmart cart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
+ groceryList.insertAdjacentHTML('beforebegin',`<div class="shopping-tools">${button('Put away purchased items','id="transferPurchased"')}${button('No longer needed','id="reviewGroceryChanges"','button hidden')}${button('Add to Walmart cart','id="shopWalmart"')}<p id="shoppingProgress" class="muted" aria-live="polite"></p></div>`);
  // Sharing and printing the list sit in a menu beside Clear checked.
  $('#clearGroceries').insertAdjacentHTML('afterend',`<details class="meal-menu list-menu" id="groceryMenu"><summary aria-label="More shopping list actions">${icon('menu')}</summary><div>${button(canShare()?'Share list':'Copy list','id="copyGroceries"','text-button')}${button('Print','id="printGroceries" aria-label="Print the shopping list"','text-button')}</div></details>`);
  groceryList.innerHTML='<div id="activeGroceries"></div><details class="purchased hidden"><summary>Purchased</summary><div id="purchasedGroceries"></div></details><div id="groceryEmpty" class="empty empty-illustrated hidden"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>No groceries on the list.</p></div>';
@@ -150,7 +150,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   renderGrocerySuggestions();
   const meals=homeItems('meals'),recipes=allRecipes(),reductions=shoppingReductions(meals,recipes,homeItems('pantry'),groceries);
   const review=$('#reviewGroceryChanges');review.classList.toggle('hidden',!reductions.length);
-  review.textContent=`Review grocery changes (${reductions.length})`;
+  review.textContent=`${reductions.length} no longer needed`;
   const mealSources=plannedGrocerySources(meals,recipes);
   const groceryNote=item=>{
    if(!plannedGroceryAmount(item))return '';
@@ -192,13 +192,13 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  $('#reviewGroceryChanges').onclick=()=>{
   const rows=shoppingReductions(homeItems('meals'),allRecipes(),homeItems('pantry'),homeItems('groceries'));
   if(!rows.length)return;
-  showPreview('Review grocery changes','These amounts can come off your list. Set a quantity to zero to keep it.',
+  showPreview('Groceries no longer needed','Hearth added these for planned meals. The meals changed, or you now have enough at home, so they can come off your list. Set one to 0 to keep it.',
    rows.map(({item,amount})=>({...item,amount,maximum:amount,note:`On your list: ${item.amount} ${item.unit}. Added for meals: ${plannedGroceryAmount(item)} ${item.unit}.`})),
    adjusted=>adjusted.filter(row=>row.amount>0).map(row=>{
     const {item}=rows.find(entry=>entry.item.id===row.id);
     const amount=quantity(item.amount-row.amount),planAmount=quantity(plannedGroceryAmount(item)-row.amount);
     return amount?{item:{...item,amount,planAmount}}:{item,remove:true};
-   }));
+   }),[],null,'Take off my list');
  };
 
  const buying=item=>buyingText(item,packFor(item,homeItems('pantry'))).buy;
@@ -412,7 +412,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   orderDialog.close();
   transfer(orderItems(products),true);
  };
- const walmart=installWalmartCart({homeItems,getScope,openImport:openOrderImport,toast,ready,importOrder:text=>transfer(orderItems(parseWalmartOrder(text)),true),readProducts:()=>readWalmart()||[],saveProducts:saveWalmart,listText(){
+ const walmart=installWalmartCart({homeItems,getScope,openImport:openOrderImport,toast,ready,importOrder:text=>transfer(orderItems(parseWalmartOrder(text)),true),readProducts:()=>tidyProducts(readWalmart()),saveProducts:saveWalmart,listText(){
   const clean=value=>String(value??'').replace(/\s+/g,' ').trim();
   return homeItems('groceries').filter(item=>!item.done).map(item=>{const amount=clean(buying(item));return clean(tidyFood(item.name,item.unit).name)+(amount?' — '+amount:'')+(clean(item.quantity)?' ('+clean(item.quantity)+')':'');}).join('\n');
  }});

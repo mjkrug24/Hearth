@@ -41,7 +41,7 @@ test('Review a three-day draft, then safely remove grocery surplus when a meal i
  await page.locator('#todayMealList .meal-menu summary').click();
  await page.getByRole('button',{name:'Remove from plan',exact:true}).click();
  await openList(page,'shopping');
- await page.locator('#reviewGroceryChanges').click();
+ await expect(page.locator('#reviewGroceryChanges')).toHaveText(/^\d+ no longer needed$/);await page.locator('#reviewGroceryChanges').click();
  await expect(page.locator('#previewDescription')).toContainText('come off your list');
  await page.locator('#confirmPreview').click();
  await expect(page.locator('#previewDialog')).toBeHidden();

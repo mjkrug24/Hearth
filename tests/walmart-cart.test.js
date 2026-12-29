@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cartLink,learnProducts,pickProduct,productCount,productFor,productFromLink} from '../walmart-cart.js';
+import {cartLink,learnProducts,pickProduct,productCount,productFor,productFromLink,productsFromHash,tidyProducts} from '../walmart-cart.js';
 
 test('product numbers come out of the ways Walmart writes its links',()=>{
  assert.deepEqual(productFromLink('https://www.walmart.com/ip/Great-Value-Large-White-Eggs-18-Count/172844767?athbdg=L1600'),{item:'172844767',title:'Great Value Large White Eggs 18 Count'});
@@ -32,4 +32,10 @@ test('enough packages are ordered for what the list needs',()=>{
 test('the cart link lists each product once with its total',()=>{
  assert.equal(cartLink([{item:'111111',count:2},{item:'222222',count:1},{item:'111111',count:1},{item:'333333',count:0}]),'https://www.walmart.com/sc/cart/addToCart?items=111111_3,222222_1');
  assert.equal(cartLink([]),'');
+});
+
+test('prescriptions are never brought over, and older products get the better names',()=>{
+ assert.deepEqual(productsFromHash('#walmart-order='+encodeURIComponent(JSON.stringify([['12345678',1,'Prescription details'],['87654321',2,'Fresh Bell Peppers, 3 Count']]))).map(row=>row.item),['87654321']);
+ const saved=tidyProducts([{id:'prescription detail',name:'Prescription details',item:'12345678',title:'Prescription details'},{id:'sugar pear',name:'Sugar pears',item:'222222',title:'Great Value No Sugar Added Canned Sliced Pears, 14.5 oz'},{id:'milk',name:'Milk',item:'333333',title:'My own pick',picked:true}]);
+ assert.deepEqual(saved.map(row=>row.name),['Pears','Milk']);assert.equal(productFor({name:'pears'},saved).item,'222222');
 });

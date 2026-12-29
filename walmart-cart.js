@@ -9,6 +9,8 @@ import {probablyNotFood} from './food-aisles.js';
 import {buyingText,packFor,purchaseFor} from './purchase-sizes.js';
 
 const cartPage='https://www.walmart.com/sc/cart/addToCart?items=',mostEach=24,savedLimit=300;
+// Pharmacy orders link their details the way products do. They are private and nothing to shop for again.
+const notProduct=/^\s*(?:prescription|rx)\b/i;
 const wordsOf=text=>String(text||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(singularWord);
 export const foodId=name=>wordsOf(tidyFood(name).name).join(' ').slice(0,120);
 
@@ -31,7 +33,7 @@ export function readProductPage(page){
   const saved=found.get(item)||{item,title:'',count:0},image=link.querySelector('img');
   for(const name of [words(link),link.getAttribute('aria-label'),image&&image.getAttribute('alt')]){
    const title=String(name||'').trim().slice(0,200);
-   if(/[a-z]{3}/i.test(title)&&!/^(add|review|buy|write|start|view|options|save)\b/i.test(title)&&title.length>saved.title.length)saved.title=title;
+   if(/[a-z]{3}/i.test(title)&&!/^(add|review|buy|write|start|view|options|save|prescription)\b/i.test(title)&&title.length>saved.title.length)saved.title=title;
   }
   let box=link.parentElement;
   while(!saved.count&&box&&new Set([...box.querySelectorAll('a[href*="/ip/"]')].map(idOf).filter(Boolean)).size<2){
@@ -66,7 +68,7 @@ export function productsFromHash(hash){
  if(!String(hash).startsWith(orderHash))return null;
  try{
   const rows=JSON.parse(decodeURIComponent(hash.slice(orderHash.length)));
-  return rows.slice(0,150).filter(row=>/^\d{4,15}$/.test(row?.[0])&&typeof row[2]==='string'&&row[2].trim()).map(([item,count,title])=>({item,title:title.replace(/\s+/g,' ').trim().slice(0,200),count:Math.min(99,Math.max(0,Math.round(Number(count))||0))}));
+  return rows.slice(0,150).filter(row=>/^\d{4,15}$/.test(row?.[0])&&typeof row[2]==='string'&&row[2].trim()&&!notProduct.test(row[2])).map(([item,count,title])=>({item,title:title.replace(/\s+/g,' ').trim().slice(0,200),count:Math.min(99,Math.max(0,Math.round(Number(count))||0))}));
  }catch{return [];}
 }
 
@@ -75,10 +77,16 @@ export function learnProducts(saved,products,known=[]){
  const records=new Map((Array.isArray(saved)?saved:[]).filter(row=>row?.id&&/^\d+$/.test(row.item)).map(row=>[row.id,row])),fresh=new Set();
  for(const {item,title} of products){
   const name=pantryNameFor(title,known),id=foodId(name);
-  if(!id||fresh.has(id)||records.get(id)?.picked)continue;
+  if(!id||notProduct.test(title)||fresh.has(id)||records.get(id)?.picked)continue;
   records.delete(id);records.set(id,{id,name:name.slice(0,200),item,title});fresh.add(id);
  }
  return [...records.values()].slice(-savedLimit);
+}
+// Products remembered before are named again from their titles, so better names reach them too.
+export function tidyProducts(saved){
+ const rows=(Array.isArray(saved)?saved:[]).filter(row=>row?.id&&row.title&&!notProduct.test(row.title));
+ const named=rows.map(row=>{if(row.picked)return row;const name=pantryNameFor(row.title);return {...row,name,id:foodId(name)};}),picked=new Set(named.filter(row=>row.picked).map(row=>row.id));
+ return [...new Map(named.filter(row=>row.picked||!picked.has(row.id)).map(row=>[row.id,row])).values()];
 }
 export function pickProduct(saved,food,{item,title}){
  const id=foodId(food);

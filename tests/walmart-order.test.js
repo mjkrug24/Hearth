@@ -125,12 +125,12 @@ test('An order copied from its Walmart page lists each product with its amount',
  assert.deepEqual(parseWalmartOrder(orderPage).map(item=>[pantryNameFor(item.title),item.count,item.amount,item.unit]),[
   ['Farfalle pasta',1,16,'oz'],
   ['Granola bars',2,10,'each'],
-  ['Toilet paper ultra strong',1,1,'each'],
+  ['Toilet paper',1,1,'each'],
   ['Hot sauce',1,10,'tbsp'],
   ['Milk',1,16,'cup'],
   ['Ramen noodle soup',1,12,'each'],
   ['Whole wheat bread',2,2,'loaf'],
-  ['White eggs',2,72,'each'],
+  ['Eggs',2,72,'each'],
   ['Tuna',6,24,'each'],
   // Price paid over the price per pound, for a tray sold by weight range.
   ['Chicken breasts',1,4.9,'lb'],
@@ -235,4 +235,33 @@ test('Household goods are recognized as not food',()=>{
  assert.equal(probablyNotFood('Tide Liquid Laundry Detergent, 92 fl oz'),true);
  assert.equal(probablyNotFood('Great Value Whole Vitamin D Milk, Gallon'),false);
  assert.equal(probablyNotFood('Great Value Large White Eggs 36 Count'),false);
+});
+
+// Titles from a real order, with the names a person would write.
+test('Product titles become short everyday names',()=>{
+ for(const [title,name] of [
+  ['Great Value Frozen Cooked Medium Peeled & Deveined Tail-on Shrimp, 12 oz Bag (41-60 Count per lb)','Frozen shrimp'],
+  ['Great Value No Sugar Added Canned Sliced Pears, 14.5 oz','Pears'],
+  ['Great Value Chewy Protein Bar, Peanut Butter & Dark Chocolate, 7 oz, 5 Count','Protein bars'],
+  ['Great Value Deli Style Sliced Swiss Cheese 8oz 12 Slices Plastic Packaging','Swiss cheese'],
+  ['Kraft Singles Cheese Slices, for Sandwiches, Burgers and Easy Meal Prep, American, Made with Real Dairy, 16 Slices','American cheese'],
+  ['Great Value Sharp Cheddar Finely Shredded Cheese, 16 oz Bag','Shredded sharp cheddar cheese'],
+  ['Great Value Thai Hom Mali Jasmine Rice, 5 lb','Jasmine rice'],
+  ['Great Value Extra Virgin Olive Oil, 17 fl oz','Olive oil'],
+  ['La Costeña Chipotle Peppers in Adobo Sauce, 7 oz','Chipotle peppers'],
+  ['Great Value Cooked Medium Shrimp Cocktail Ring with Sauce, 10 oz Tray, Frozen','Shrimp cocktail'],
+  ['Marketside Organic Grass-Fed Ground Beef, 85% Lean/15% Fat, 1 lb','Ground beef'],
+  ['Fresh USDA Organic Strawberries, 1 lb Container','Strawberries'],
+  ['Welch’s Gluten Free Fruit Snacks, Mixed Fruit, 0.8 oz Pouches, 10 Count','Fruit snacks'],
+  ['Ocean Spray® ZERO Sugar Cranberry Juice Drink, 64 fl oz Bottle','Cranberry juice'],
+  ['Sprite Zero Sugar Lemon-Lime Caffeine Free Soda Pop Fridge Pack Cans, 12 fl oz, 12 Pack','Sprite Zero'],
+  ['Great Value Sweet Cream Unsalted Butter, 16 oz, 4 Sticks','Butter'],
+  ['Great Value Thin Cut French Fried Potatoes, 26 oz Bag (Frozen)','French fries'],
+  ['Kit Kat® Miniatures Milk Chocolate Wafer, Christmas Candy Plastic Cane, 1.8 Oz','Kit Kat miniatures'],
+  ['Tide Free & Gentle Laundry Detergent Liquid for Sensitive Skin, Hypoallergenic, Unscented, 132 fl oz, 100 Loads','Laundry detergent'],
+  ['Medi Grade Reusable Cooling Gel Eye Mask for Puffy Eyes and Dark Circles','Eye mask'],
+  ['Ball Park Hot Dog Buns, 8 Count','Hot dog buns'],['Great Value Creamy Peanut Butter, 40 oz Jar','Peanut butter'],['Great Value Vanilla Ice Cream, 48 fl oz','Vanilla ice cream'],
+ ])assert.equal(pantryNameFor(title),name,title);
+ // Something with no food word keeps the start of its title.
+ assert.equal(pantryNameFor('Zxqv Crunchy Munch Party Size Variety'),'Zxqv crunchy munch party');
 });

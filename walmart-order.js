@@ -4,6 +4,7 @@
 // savings, statuses, totals and the buyer's details are left out.
 
 import {probablyNotFood} from './food-aisles.js';
+import {productName} from './product-names.js';
 
 const attributeLine=/^(multipack quantity|pack quantity|number of [a-z ]+|flavor|size|count|color|scent|style|variety|pack size|capacity)\s*:\s*(.+)$/i;
 const labelLine=/^[a-z][a-z '&-]{0,30}:\s*\S/i;
@@ -110,52 +111,7 @@ function amountFor({title,count,multipack,unitPrice,paid,weight}){
  return {amount:count,unit:'each'};
 }
 
-// Product names: Walmart titles run brand, descriptions, then the food ("Great Value Greek Plain Nonfat
-// Yogurt, 32 oz Tub"), so the name is the food word with up to two words that describe it.
-const brands=/^(?:great value|marketside|freshness guaranteed|sam'?s choice|bettergoods|prima della|equate|mainstays|parent'?s choice|clear american|price first|tyson|perdue|foster farms|hormel|oscar mayer|johnsonville|jimmy dean|ball park|smithfield|kraft|heinz|hunt'?s|del monte|dole|green giant|birds eye|campbell'?s|swanson|progresso|barilla|ragu|prego|bertolli|kellogg'?s|general mills|post|quaker|nature valley|chobani|dannon|oikos|yoplait|fage|silk|horizon(?: organic)?|fairlife|land o'? ?lakes|philadelphia|daisy|tillamook|sargento|kerrygold|nature'?s own|sara lee|wonder|pepperidge farm|pillsbury|betty crocker|ben'?s original|uncle ben'?s|mahatma|goya|bush'?s|starkist|bumble bee|hellmann'?s|french'?s|jif|skippy|smucker'?s|hidden valley|old el paso|mission|simple truth|simply|tropicana|minute maid|eggland'?s best|pete and gerry'?s|vital farms|taylor farms|fresh express|earthbound farm|driscoll'?s|chiquita|bob'?s red mill|king arthur|domino|morton|mccormick|planters|blue diamond|wonderful|sun-maid|nabisco|ritz|keebler|lay'?s|tostitos|maruchan|nissin|cholula|tabasco|anderson erickson|mt\.? olive|vlasic|claussen|welch'?s|charmin|bounty)\s+/i;
-const foods=new Set(('pasta farfalle penne spaghetti linguine fettuccine rotini macaroni lasagna noodle bowtie slice cheese bar snack pea bean eggnog milk cream creamer yogurt kit salad soup orange cocktail '+
- 'beef pork chicken breast thigh drumstick wing turkey ham bacon sausage salsa sauce pepper bread bun roll bagel muffin tortilla wrap mix egg broccoli floret tuna salmon shrimp cod tilapia '+
- 'mushroom lettuce heart spinach kale pickle apple banana onion potato tomato carrot celery cucumber avocado lemon lime grape strawberry blueberry raspberry berry melon watermelon pineapple '+
- 'peach pear plum cherry juice water coffee tea soda rice oat oatmeal cereal flour sugar butter margarine oil vinegar ketchup mustard mayonnaise mayo dressing honey syrup jam jelly chip cracker '+
- 'cookie granola nut cashew pecan walnut seed broth stock corn garlic ginger cabbage zucchini squash cilantro parsley basil pizza dip hummus tofu chickpea lentil quinoa couscous steak chop fillet '+
- 'filet roast meatball patty burger frank candy popcorn pretzel cake pie pudding topping spread guacamole sprout asparagus cauliflower jalapeno salt cinnamon vanilla powder yeast relish olive '+
- 'applesauce raisin cranberry coconut waffle pancake biscuit croissant cocoa chocolate jerky smoothie lemonade').split(' '));
-// Words that describe the package or style rather than the food: skipped before the food's own
-// describing words, and never part of the name.
-const filler=new Set(('nonfat non-fat plain low-fat lowfat reduced fat fat-free lean light chunk vitamin d large small medium jumbo extra curd minimum milkfat canned frozen steamable chewy protein '+
- 'block brick singles soft super ultra all natural family size unsweetened sweetened salted unsalted grade a aa organic boneless skinless sliced fresh whole classic original kosher certified non-gmo '+
- 'premium select homestyle traditional mild thick and chunky / & with no added').split(' '));
-// Filler words that end a name as soon as they are reached.
-const boundary=new Set('classic original kosher certified non-gmo premium select homestyle traditional'.split(' '));
-const packaging=/^(?:tray|bag|box|bottle|jar|can|carton|pack|package|loaf|bunch|container|tub|brick|block|chunk|steamable|mild|each)$/i;
-const sizeWords=/\b\d+(?:\.\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?\s*-?\s*(?:fl\.?\s?oz|ounces?|oz|pounds?|lbs?|kilograms?|kg|grams?|g|milliliters?|ml|liters?|litres?|l|gallons?|gal|quarts?|qt|pints?|pt|count|ct|pack|pk|dozen)\b|\bpack of\s*\d+|\(\s*\d+\s*-?\s*pack\s*\)|\([^)]*\)|\b\d+(?:\.\d+)?%/gi;
-
 const singular=word=>/oes$/.test(word)?word.slice(0,-2):/ies$/.test(word)?word.slice(0,-3)+'y':/[^s]s$/.test(word)?word.slice(0,-1):word;
-const plain=word=>word.toLowerCase().replace(/^[^a-z0-9%&/]+|[^a-z0-9%&/-]+$/g,'');
-const isFood=word=>{const base=plain(word);return foods.has(base)||foods.has(singular(base))||foods.has(base.replace(/s$/,''));};
-
-function productName(title){
- const parts=String(title||'').replace(sizeWords,' ').split(/,| - | – /).map(part=>{
-  let text=part.replace(/\s+/g,' ').trim().replace(brands,'');
-  if(/^\S+'s\s+\S+\s+\S/.test(text))text=text.replace(/^\S+'s\s+/,'');
-  text=text.split(/\s+(?:in|with)\s+/i)[0];
-  const words=text.split(' ').filter(Boolean);
-  while(words.length>1&&(packaging.test(plain(words[words.length-1]))||filler.has(plain(words[words.length-1]))&&!isFood(words[words.length-1])))words.pop();
-  return words;
- }).filter(words=>words.length);
- const part=parts.find(words=>isFood(words[words.length-1]))||parts.find(words=>words.some(isFood));
- if(!part)return parts[0]?.join(' ')||String(title||'').trim();
- let at=part.length-1;while(!isFood(part[at]))at--;
- const name=[part[at]];
- for(let index=at-1;index>=0&&name.length<3;index--){
-  const word=plain(part[index]);
-  if(!word||boundary.has(word))break;
-  if(word==='whole'&&/^(?:wheat|grain)$/i.test(plain(name[0]))){name.unshift(part[index]);continue;}
-  if(filler.has(word)){if(name.length>1)break;continue;}
-  name.unshift(part[index]);
- }
- return name.join(' ');
-}
 
 // Describing words a food name can drop when matching a name Hearth already uses ("White eggs" is eggs).
 const weak=new Set(('white brown large small medium jumbo extra fresh whole sliced chopped diced shredded frozen canned organic raw baby mini green red yellow sweet boneless skinless plain '+
@@ -180,12 +136,9 @@ export function matchName(name,names,lenient=false){
 // A pantry name for a product: a food name Hearth already uses when it is the same food, else the
 // food named in the title.
 export function pantryNameFor(title,known=[]){
- if(probablyNotFood(title)){
-  const text=String(title||'').split(/,| - | – /)[0].replace(brands,'').trim().toLowerCase();
-  return text.charAt(0).toUpperCase()+text.slice(1);
- }
+ if(probablyNotFood(title))return productName(title);
  const name=productName(title),match=matchName(name,known);
- const chosen=match||name.toLowerCase();
+ const chosen=match||name;
  return chosen.charAt(0).toUpperCase()+chosen.slice(1);
 }
 

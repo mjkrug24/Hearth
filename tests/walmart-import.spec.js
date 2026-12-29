@@ -90,7 +90,7 @@ test('A pasted Walmart order fills the pantry and takes bought groceries off the
  await expect(review.getByLabel('Chicken breasts unit')).toHaveValue('lb');
  // Household goods wait in a closed group at 0, so they are left out unless given an amount.
  await expect(review.locator('.preview-group > summary')).toHaveText('Probably not food (1)');
- await expect(review.getByLabel('Select-a-size paper towels quantity')).toHaveValue('0');
+ await expect(review.getByLabel('Paper towels quantity')).toHaveValue('0');
  // Guessed names can be changed before saving.
  await review.getByLabel('Chicken breasts pantry name').fill('Chicken breast');
  await review.getByRole('button',{name:'Add 4 items to pantry'}).click();
