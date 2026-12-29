@@ -116,7 +116,7 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
  await expect.poll(()=>[cloud.settings.macroLogs?.[0]?.person,cloud.settings.peopleTargets?.Emilee?.protein,cloud.settings.peopleWeights?.[0]?.person]).toEqual(['Emilee',100,'Emilee']);
  await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(/people-(targets|weights)|macro-logs/.test(key))localStorage.removeItem(key);});
  await page.reload();
- await expect(page.locator('.macro-person').nth(1)).toContainText('Soup');await expect(page.locator('.macro-person').nth(1)).toContainText('/ 100 g');
+ await expect(page.locator('.macro-person').nth(1)).toContainText('Soup');await expect(page.locator('.macro-person').nth(1)).toContainText('of 100 g');
  await expect(page.locator('#bodyWeightTrend')).toContainText('140 lb');
  expect(authorizations).toBe(1);
  offline=true;

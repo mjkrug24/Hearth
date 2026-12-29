@@ -9,6 +9,7 @@ import {rememberedProduct} from './remembered-products.js';
 import {buyAgain as packageToBuy,buyingText,kitchenAmount,packFor} from './purchase-sizes.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {cleanPeople,taskColumn,taskColumns,taskOwner} from './task-people.js';
+import {caloriesLeft,macroRings} from './macro-rings.js';
 import {entriesOf,forPerson,nameList,nutritionPeople,targetsOf,whoAteField,withTargets} from './nutrition-people.js';
 import {installMealTools} from './meal-tools-ui.js';
 import {dayNutrition,weekNutrition,repeatWeekPlan} from './meal-week.js';
@@ -356,7 +357,9 @@ export function installHousehold(ctx){
   const targets=macroTargets(id),entries=logsOf(id).filter(entry=>entry.date===date).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))),totals=dayMacros(entries,date);
   const calories=dayCalories(entries,date),calorieGoal=targets?macroCalories(targets):null;
   return {targets,entries,totals,calorieGoal,
-   progress:targets?`<div class="macro-progress-grid"><div class="macro-progress calorie-progress"><div><strong>Calories</strong><span>${calories} / ${calorieGoal} kcal</span></div><progress value="${Math.min(calories,calorieGoal)}" max="${calorieGoal}" aria-label="Calories progress"></progress><small>${Math.abs(calorieGoal-calories)} kcal ${calories>calorieGoal?'over target':'remaining'}</small></div>${macroNames.map(name=>{const value=Math.round(totals[name]*10)/10,target=targets[name],remaining=Math.round((target-value)*10)/10;return `<div class="macro-progress"><div><strong>${name[0].toUpperCase()+name.slice(1)}</strong><span>${value} / ${target} g</span></div><progress value="${Math.min(value,target)}" max="${target}" aria-label="${name} progress"></progress><small>${remaining>=0?remaining+' g remaining':Math.abs(remaining)+' g over target'}</small></div>`;}).join('')}</div>`:`<p class="macro-calories"><strong>${calories} kcal logged</strong><span>${Math.round(totals.protein*10)/10} g protein · ${Math.round(totals.carbs*10)/10} g carbs · ${Math.round(totals.fat*10)/10} g fat</span></p><p class="muted macro-targets-prompt">Set daily targets to see what's left each day and get recipe suggestions that fit. <button type="button" class="text-button" data-open-targets data-person="${esc(id)}">Set targets</button></p>`,
+   progress:`<div class="macro-day">${macroRings({calories,totals,targets})}${targets?`<p class="macro-note">${caloriesLeft(calories,calorieGoal)}</p>`:
+    eaters().length>1?`<p class="macro-note"><button type="button" class="text-button" data-open-targets data-person="${esc(id)}">Set targets</button></p>`:
+    `<p class="macro-note macro-targets-prompt">Set daily targets to see what's left each day and get recipe suggestions that fit. <button type="button" class="text-button" data-open-targets>Set targets</button></p>`}</div>`,
    foods:entries.map(entry=>`<div class="macro-log-row"><span><strong>${esc(entry.name)}</strong><small>${entry.servings?`${esc(entry.servings)} serving${entry.servings===1?'':'s'} · `:''}${macroCalories(entry.macros)} kcal · ${Math.round(entry.macros.protein*10)/10} g protein · ${Math.round(entry.macros.carbs*10)/10} g carbs · ${Math.round(entry.macros.fat*10)/10} g fat</small><small>${esc(nutritionDescription(entry))}</small></span><div class="macro-log-actions">${button(icon('edit'),`data-edit-macro="${esc(entry.id)}" aria-label="Edit ${esc(entry.name)} in food log"`,'icon')}${button(icon('close'),`data-delete-macro="${esc(entry.id)}" aria-label="Remove ${esc(entry.name)} from food log"`,'icon')}</div></div>`).join('')||'<p class="muted">No food logged for this day.</p>'+copyDayButton(date,id)};
  }
  let shownEaters='';

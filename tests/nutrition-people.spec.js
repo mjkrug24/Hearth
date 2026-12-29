@@ -55,7 +55,7 @@ test('Targets and body weight are separate, and Home shows both people',async({p
   await page.getByRole('button',{name:'Save targets'}).click();
   await page.locator('#bodyWeightInput').fill(String(weight));await page.locator('#bodyWeightSave').click();
  }
- await expect(column(page,'Me')).toContainText('/ 180 g');await expect(column(page,'Emilee')).toContainText('/ 120 g');
+ await expect(column(page,'Me')).toContainText('of 180 g');await expect(column(page,'Emilee')).toContainText('of 120 g');
  await expect(page.locator('#bodyWeightTrend')).toContainText('140 lb');
  await tabs.getByRole('button',{name:'Me'}).click();await expect(page.locator('#bodyWeightTrend')).toContainText('200 lb');
  await expect(page.locator('#macroTargetProtein')).toHaveValue('180');
@@ -63,6 +63,12 @@ test('Targets and body weight are separate, and Home shows both people',async({p
  expect((await stored(page,'hearth-people-targets-device')).Emilee).toMatchObject({protein:120});
  await page.locator('[data-app=home]').click();
  await expect(page.locator('#homeMacroSummary h3')).toHaveText(['Me','Emilee']);
+ // The same rings as the food log, calories largest; Shopping sits under To do.
+ const rings=page.locator('#homeMacroSummary section').first().locator('.macro-ring');
+ await expect(rings).toHaveCount(4);await expect(rings.nth(1)).toHaveAttribute('aria-label','Protein: 10 of 180 g, 170 left');
+ expect((await rings.first().boundingBox()).width).toBeGreaterThan((await rings.nth(1).boundingBox()).width*1.4);
+ const todo=await page.locator('.today-todo').boundingBox(),shopping=await page.locator('.today-shopping').boundingBox();
+ expect(Math.round(shopping.x)).toBe(Math.round(todo.x));expect(shopping.y).toBeGreaterThan(todo.y+todo.height);
 });
 
 test('A cooked meal records who ate it, and an entry can move to someone else',async({page})=>{

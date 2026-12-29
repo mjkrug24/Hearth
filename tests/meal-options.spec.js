@@ -32,9 +32,9 @@ test('Calorie targets and label calories persist and recalculate edited portions
  for(const [id,value] of [['Calories','2000'],['Protein','100'],['Carbs','200'],['Fat','60']])await page.fill('#macroTarget'+id,value);
  await page.locator('#macroTargetsForm button').click();await page.locator('.macro-manual summary').click();await page.fill('#macroManualName','Packaged snack');
  for(const [id,value] of [['Calories','180'],['Protein','10'],['Carbs','20'],['Fat','5']])await page.fill('#macroManual'+id,value);
- await page.locator('#macroManualForm button').click();await expect(page.locator('.calorie-progress')).toContainText('180 / 2000 kcal');
- await page.locator('[data-edit-macro]').click();await page.fill('#macroEntryServings','2');await page.click('#macroEntrySave');await expect(page.locator('.calorie-progress')).toContainText('360 / 2000 kcal');
- await page.reload();await expect(page.locator('.calorie-progress')).toContainText('360 / 2000 kcal');await page.click('#macroDayPrev');await expect(page.locator('.calorie-progress')).toContainText('0 / 2000 kcal');
+ await page.locator('#macroManualForm button').click();await expect(page.locator('.calorie-ring')).toHaveAttribute('aria-label',/^Calories: 180 of 2,000 kcal/);
+ await page.locator('[data-edit-macro]').click();await page.fill('#macroEntryServings','2');await page.click('#macroEntrySave');await expect(page.locator('.calorie-ring')).toHaveAttribute('aria-label',/^Calories: 360 of 2,000 kcal/);
+ await page.reload();await expect(page.locator('.calorie-ring')).toHaveAttribute('aria-label',/^Calories: 360 of 2,000 kcal/);await page.click('#macroDayPrev');await expect(page.locator('.calorie-ring')).toHaveAttribute('aria-label',/^Calories: 0 of 2,000 kcal/);
 });
 
 test('Recipe title picture search saves the selected photo, credit, and label calories',async({page})=>{

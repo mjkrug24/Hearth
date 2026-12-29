@@ -176,7 +176,6 @@ summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-ra
 #mealWeekGrid{margin:16px 0;gap:8px}.meal-day{min-width:0;padding:10px;min-height:180px}.meal-day>strong{display:block;margin-bottom:10px}.meal-day .planned-meal{padding-bottom:10px;margin-bottom:10px}.meal-day .meal-flow-actions{flex-wrap:wrap}.meal-day .meal-flow-actions>.primary{flex-basis:100%}.meal-day .meal-menu{margin-left:auto}
 .week-day-selector{display:none}.week-plan>p.muted{font-size:12px;line-height:1.5;margin-bottom:0}
 #macroTracker .card-heading h2{font-size:21px}#macroTracker .card-heading p{font-size:12px}#macroTargetsDetails{border-top:0;margin:6px 0 12px;padding:0}
-.macro-progress-grid{gap:8px}.macro-progress{padding:10px}.macro-progress>div{flex-wrap:wrap;gap:4px}.macro-progress progress{margin:6px 0 2px}.macro-progress small{font-size:11px}
 .macro-log-head{margin-top:16px}.macro-log-actions{flex-direction:row}.macro-log-row small{line-height:1.5}
 .macro-value-summary{padding:10px 12px;background:var(--soft);border-radius:9px;font-size:13px;line-height:1.5}
 .macro-edit-details{margin:6px 0 12px}.macro-edit-details[open]>summary{margin-bottom:10px}
@@ -194,7 +193,7 @@ summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-ra
 @media(max-width:700px){
  .section-tabs{margin-bottom:14px}
  .today-meal-heading{gap:10px}.today-meal-heading h2{font-size:20px}.today-meal-heading .macro-day-controls{gap:6px;justify-content:space-between}.macro-day-controls label{gap:5px}.macro-day-controls input{width:142px;padding:8px}.macro-day-controls>div{gap:1px}.macro-day-controls>div button{padding-inline:5px;min-width:40px}.macro-day-controls>div .icon{width:40px}
- .macro-progress-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.macro-progress>div{display:block;font-size:12px}.macro-progress>div span{display:block;font-size:11px;margin-top:4px}.macro-progress small{font-size:10px}.macro-progress{padding:8px}.macro-calories{margin:10px 0}.macro-log-row{align-items:center}.macro-log-actions{gap:0}.macro-log-actions .icon{width:40px;min-width:40px}
+ .macro-calories{margin:10px 0}.macro-log-row{align-items:center}.macro-log-actions{gap:0}.macro-log-actions .icon{width:40px;min-width:40px}
 
  #groceryForm .grocery-options{gap:8px;display:block}.grocery-notes{margin-top:4px}.grocery-fields{padding:0}.grocery-fields .compact-field input,.grocery-fields .compact-field select{width:110px}
 }
@@ -277,7 +276,7 @@ aside{padding-top:14px}
 .calendar-row .color-swatch{opacity:0;pointer-events:none;transition:opacity .15s}.calendar-row:hover .color-swatch,.calendar-row:focus-within .color-swatch,.calendar-row .color-swatch:focus-visible{opacity:1;pointer-events:auto}
 @media(hover:none){.calendar-row .color-swatch{width:28px;height:28px;min-height:28px;opacity:1;pointer-events:auto}}
 .upcoming-cooking h2{font-size:21px}.upcoming-meal>small{color:var(--muted)}.upcoming-meal .planned-meal{padding:8px 0}
-#macroProgress .macro-progress-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid>button{grid-column:1/-1}#recipeLogFields .macro-target-grid,#macroEntryDialog .macro-target-grid,.recipe-macros-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.macro-target-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.macro-target-grid>button{grid-column:1/-1}#recipeLogFields .macro-target-grid,#macroEntryDialog .macro-target-grid,.recipe-macros-form .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .recipe-picture-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.recipe-picture-choice{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;min-width:0;text-align:left}.recipe-picture-choice img{width:100%;height:100px;object-fit:cover}.recipe-picture-choice span{display:block;font-size:10px;overflow-wrap:anywhere}.recipe-picture-preview{max-width:100%;height:140px;border-radius:8px}.recipe-image-credit{font-size:12px;overflow-wrap:anywhere}
 
 .food-activity{max-width:1400px;margin:0 auto 12px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg)}
@@ -298,7 +297,7 @@ aside{padding-top:14px}
 .settings-conflicts dt{color:var(--muted)}.settings-conflicts dd{margin:0}
 .settings-resolution{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:700px){.dashboard .upcoming-meal{grid-template-columns:1fr;gap:0;padding-top:5px}.dashboard .upcoming-meal small{font-size:10px}.food-activity{padding-inline:10px}}
-@media(max-width:700px){#macroProgress .macro-progress-grid,.macro-target-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-picture-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.macro-target-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-picture-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Pantry controls stay visible while the list refreshes. */
 .pantry-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,220px);gap:12px;align-items:end}.pantry-filters label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--muted)}.pantry-filters input,.pantry-filters select{width:100%;min-width:0}.pantry-count{font-size:12px;margin:8px 0}.pantry-count:empty{display:none}
@@ -372,8 +371,7 @@ aside{padding-top:14px}
 .dashboard .dinner-preview>div{min-width:0}
 .dashboard .dinner-preview strong{overflow-wrap:anywhere}
 .dashboard .dinner-preview p{margin:4px 0}
-#homeMacroSummary progress,.macro-progress progress,.media-feed-title progress{accent-color:var(--brand)}
-.macro-progress{background:var(--surface);border:1px solid var(--line)}
+.media-feed-title progress{accent-color:var(--brand)}
 
 .media-link,.media-icon{background:var(--bg)}
 .media-icon{border:1px solid var(--line);color:var(--muted)}

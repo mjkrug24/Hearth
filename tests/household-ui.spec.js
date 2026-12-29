@@ -91,9 +91,9 @@ test('Macro targets, eaten meals, and manual entries update recommendations with
  await expect(page.locator('#recipeLogFat')).toHaveValue('12');
  await page.locator('[data-recipe-intent=log]').click();await page.locator('#logRecipeBtn').click();await meals(page);
  await expect(page.locator('#macroLogCount')).toHaveText('1 logged');
- await expect(page.locator('#macroProgress')).toContainText('15 / 100 g');
- await expect(page.locator('#macroProgress')).toContainText('3 / 100 g');
- await expect(page.locator('#macroProgress')).toContainText('12 / 40 g');
+ await expect(page.locator('#macroProgress [aria-label^="Protein: 15 of 100 g"]')).toBeVisible();
+ await expect(page.locator('#macroProgress [aria-label^="Carbs: 3 of 100 g"]')).toBeVisible();
+ await expect(page.locator('#macroProgress [aria-label^="Fat: 12 of 40 g"]')).toBeVisible();
  const before=await page.locator('#recipeList [data-recipe]').evaluateAll(rows=>rows.map(row=>row.dataset.recipe));
  expect(before.indexOf(recipes[0].id)).toBeLessThan(before.indexOf(recipes[3].id));
 
@@ -104,7 +104,7 @@ test('Macro targets, eaten meals, and manual entries update recommendations with
  await page.locator('#macroManualFat').fill('0');
  await page.locator('#macroManualForm button[type=submit]').click();
  await expect(page.locator('#macroLogCount')).toHaveText('2 logged');
- await expect(page.locator('#macroProgress')).toContainText('85 / 100 g');
+ await expect(page.locator('#macroProgress [aria-label$=": 85 of 100 g, 15 left"]')).toBeVisible();
  const after=await page.locator('#recipeList [data-recipe]').evaluateAll(rows=>rows.map(row=>row.dataset.recipe));
  expect(after.indexOf(recipes[3].id)).toBeLessThan(after.indexOf(recipes[0].id));
 
@@ -118,7 +118,7 @@ test('Macro targets, eaten meals, and manual entries update recommendations with
  await expect(page.locator('[data-app=meals]')).toHaveAttribute('aria-current','page');
  await expect(page.locator('#macroTargetProtein')).toHaveValue('100');
  await expect(page.locator('#macroLogCount')).toHaveText('2 logged');
- await expect(page.locator('#macroProgress')).toContainText('85 / 100 g');
+ await expect(page.locator('#macroProgress [aria-label$=": 85 of 100 g, 15 left"]')).toBeVisible();
  const reloaded=await page.locator('#recipeList [data-recipe]').evaluateAll(rows=>rows.map(row=>row.dataset.recipe));
  expect(reloaded.indexOf(recipes[3].id)).toBeLessThan(reloaded.indexOf(recipes[0].id));
 
@@ -280,12 +280,12 @@ test('Home nutrition counts meals still planned today until they are logged',asy
  await page.addInitScript(()=>localStorage.setItem('hearth-macro-targets-device',JSON.stringify({protein:150,carbs:200,fat:60})));
  await local(page,{meals:[dinner]});
  const card=page.locator('#homeMacroSummary');
- await expect(card.locator('.summary-figure')).toHaveText('0 / 1,940 kcal');
- await expect(card.locator('.summary-planned')).toHaveText(`${kcal.toLocaleString()} kcal still planned · ${(1940-kcal).toLocaleString()} left`);
+ await expect(card.locator('.calorie-ring')).toHaveAttribute('aria-label','Calories: 0 of 1,940 kcal, 1,940 left');
+ await expect(card.locator('.macro-note')).toHaveText(`${kcal.toLocaleString()} kcal still planned · ${(1940-kcal).toLocaleString()} left`);
  await page.evaluate(meal=>localStorage.setItem('hearth-macro-logs-device',JSON.stringify([{id:'l1',date:'2026-09-15',name:meal.name,mealId:meal.id,servings:1,macros:{protein:10,carbs:10,fat:10,calories:170}}])),dinner);
  await page.reload();
- await expect(card.locator('.summary-figure')).toHaveText('170 / 1,940 kcal');
- await expect(card.locator('.summary-planned')).toHaveCount(0);
+ await expect(card.locator('.calorie-ring')).toHaveAttribute('aria-label','Calories: 170 of 1,940 kcal, 1,770 left');
+ await expect(card.locator('.macro-note')).toHaveText('1,770 kcal left');
 });
 
 test('Home reminds you tonight to thaw a frozen meal prep portion due tomorrow',async({page})=>{

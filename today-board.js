@@ -1,7 +1,8 @@
 // Today page: one timeline of events and meals, a to-do list, and summary cards.
 import {escapeHTML as esc,occursOn,friendlyDay,parseDay,addDays,dateKey} from './calendar-model.js';
-import {macroNames,macroCalories,dayCalories,dayMacros} from './nutrition.js';
-import {recipeFor,useSoon,quantity} from './household-model.js';
+import {macroCalories,dayCalories,dayMacros} from './nutrition.js';
+import {recipeFor,useSoon} from './household-model.js';
+import {caloriesLeft,macroRings} from './macro-rings.js';
 import {dayNutrition} from './meal-week.js';
 import {thawReminders} from './leftovers.js';
 
@@ -11,18 +12,16 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
  const clockText=minutes=>{const h=Math.floor(minutes/60),m=minutes%60;return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' am':' pm');};
  function dailyProgress(date){
   const people=nutrition();
-  const days=people.map(person=>personProgress(person,date,people.length>1));
-  return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${people.length>1?`<div class="summary-people">${days.map((day,index)=>`<section aria-labelledby="summaryPerson${index}"><h3 id="summaryPerson${index}">${esc(people[index].label)}</h3>${day}</section>`).join('')}</div>`:days[0]}${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>`;
+  const days=people.map(person=>personProgress(person,date));
+  return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${people.length>1?`<div class="summary-people">${days.map((day,index)=>`<section aria-labelledby="summaryPerson${index}"><div class="summary-person"><h3 id="summaryPerson${index}">${esc(people[index].label)}</h3>${day.note}</div>${day.rings}</section>`).join('')}</div>`:days[0].rings+days[0].note}${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>`;
  }
- function personProgress({label,logs:all,targets},date,named){
+ function personProgress({logs:all,targets},date){
   const logs=all.filter(entry=>entry.date===date),totals=dayMacros(logs,date);
   const calories=dayCalories(logs,date),goal=targets?macroCalories(targets):null;
-  const energy=goal?`<p class="summary-figure">${calories.toLocaleString()} <small>/ ${goal.toLocaleString()} kcal</small></p><progress value="${Math.min(calories,goal)}" max="${goal}" aria-label="${named?esc(label)+': today’s':"Today's"} calorie progress"></progress>`:`<p class="summary-figure">${calories.toLocaleString()} <small>kcal logged</small></p>`;
   // Meals planned for today that have no food log entry yet: one serving each, so the card can say what is still coming.
   const recipes=allRecipes(),logged=new Set(all.map(entry=>entry.mealId).filter(Boolean)),upcoming=dayNutrition(homeItems('meals').filter(meal=>meal.due===date&&!logged.has(meal.id)),meal=>recipeFor(meal,recipes));
-  const planned=upcoming.counted?`<p class="summary-planned">${upcoming.calories.toLocaleString()}${upcoming.counted<upcoming.total?'+':''} kcal still planned${goal?` · ${Math.max(0,goal-calories-upcoming.calories).toLocaleString()} left`:''}</p>`:'';
-  const macroSummary=macroNames.map(name=>`${quantity(totals[name])} g ${name}`).join(' · ');
-  return `${energy}${planned}<p class="muted">${macroSummary}</p>`;
+  const note=upcoming.counted?`${upcoming.calories.toLocaleString()}${upcoming.counted<upcoming.total?'+':''} kcal still planned${goal?` · ${Math.max(0,goal-calories-upcoming.calories).toLocaleString()} left`:''}`:goal?caloriesLeft(calories,goal):'';
+  return {rings:macroRings({calories,totals,targets}),note:note?`<p class="macro-note">${note}</p>`:''};
  }
  // The seven days after today, for wide screens; smaller ones keep the Coming up card instead.
  function weekAhead(day){
@@ -72,15 +71,17 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
      ${timeline?`<ol class="day-timeline">${timeline}</ol>`:'<p class="muted">Nothing on the calendar and no meals planned.</p>'}
      <div class="today-actions">${button(icon('plus')+' Plan a meal',`data-plan-day="${day}"`,'text-button')}${button('Open calendar '+icon('next'),'data-go="calendar"','text-button')}</div>
     </section>
+    <div class="today-tasks">
     <section class="today-section today-todo" aria-labelledby="todayTodoHeading"><h2 id="todayTodoHeading">To do</h2>
      ${thawRows||taskRows?`${thawRows?`<ul class="todo-list">${thawRows}</ul>`:''}<div class="todo-groups">${taskRows}</div>`:'<p class="muted">Nothing due today.</p>'}
      <div class="today-actions">${button((remaining>0?remaining+' more · ':'')+(later?`${later} upcoming · `:'')+'All tasks '+icon('next'),'data-go="tasks"','text-button')}</div>
     </section>
+    <article class="summary-card today-shopping"><h2>Shopping</h2><p class="summary-figure">${groceries} <small>${groceries===1?'item':'items'} to buy</small></p>
+     ${expiring?`<p class="muted">${expiring} pantry ${expiring===1?'item':'items'} to use soon</p>`:''}${button('Open shopping list '+icon('next'),'data-go="shopping" data-go-section="list"','text-button')}</article>
+    </div>
    </div>
    <div class="today-side" role="complementary" aria-label="Summaries">
     ${dailyProgress(day)}
-    <article class="summary-card today-shopping"><h2>Shopping</h2><p class="summary-figure">${groceries} <small>${groceries===1?'item':'items'} to buy</small></p>
-     ${expiring?`<p class="muted">${expiring} pantry ${expiring===1?'item':'items'} to use soon</p>`:''}${button('Open shopping list '+icon('next'),'data-go="shopping" data-go-section="list"','text-button')}</article>
     <article class="summary-card home-cooking"><h2>Coming up</h2>${cooking}${button((cookingMore>0?cookingMore+' more · ':'')+'Week plan '+icon('next'),'data-go="meals" data-go-section="week" hidden','text-button home-week-link')}</article>
    </div>
    ${weekAhead(day)}`,$('[data-app=home]'));

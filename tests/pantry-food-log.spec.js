@@ -127,7 +127,7 @@ test('With no daily targets, the food log says so and Set targets opens the form
  await page.getByRole('button',{name:'Save targets'}).click();
  await expect(page.locator('#macroTargetSummary')).toHaveText('150 P · 200 C · 60 F');
  await expect(page.locator('.macro-targets-prompt')).toHaveCount(0);
- await expect(page.locator('#macroProgress')).toContainText('remaining');
+ await expect(page.locator('#macroProgress')).toContainText('kcal left');
 });
 
 test('Recipes offers Set targets until targets exist, and it opens the form on Today',async({page})=>{

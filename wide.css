@@ -22,7 +22,7 @@
  #homeWorkspace[data-screen=home] .home-heading{align-items:flex-end;gap:24px;margin-bottom:24px}
  #homeWorkspace[data-screen=home] .home-heading .storage-badge{font-size:13px;line-height:22px;padding:0;min-height:0;margin:0 0 0 auto}
  #dashboard.today-board{gap:var(--gap)}
- #dashboard .today-main,#dashboard .today-side{gap:var(--gap)}
+ #dashboard :is(.today-main,.today-side,.today-tasks){gap:var(--gap)}
  /* Text links inside the cards line up with the card headings. */
  #dashboard .summary-card>.text-button,#dashboard .today-actions .text-button{padding-inline:0}
  /* Every summary link ends in the same chevron as "Open shopping list". */
@@ -42,7 +42,8 @@
 @media(min-width:1100px){
  #dashboard.today-board{grid-template-columns:minmax(0,2.5fr) minmax(0,1fr);align-items:stretch}
  #dashboard .today-main{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:stretch}
- #dashboard .today-side{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+ #dashboard .today-side{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr}
+ #dashboard .today-tasks{grid-template-rows:1fr auto}
  #dashboard .today-side>.home-cooking{display:none}
  /* The week ahead: seven even columns, each a day's plans with its meal. */
  #dashboard .today-week{grid-column:1/-1}
