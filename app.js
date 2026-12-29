@@ -398,8 +398,10 @@ function chip(e,date=e.date){return `<button class="event-chip" ${eventAttribute
 // Tasks due on a day show as small checkable items on the calendar.
 // Pass list to reuse one tasks lookup across many days.
 const taskChip=t=>`<label class="cal-task ${t.done?'done':''}" title="${esc(t.name)}"><input type="checkbox" data-check="${esc(t.id)}" data-kind="tasks" aria-label="Complete ${esc(t.name)} (calendar)" ${t.done?'checked':''}><span>${esc(t.name)}</span></label>`;
-function taskChips(key,list=homeItems('tasks')){return list.filter(t=>t.due===key).map(taskChip).join('');}
-const month=createMonthView({state,$,events,chip,taskChips,tasks:()=>homeItems('tasks'),esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync});
+// Searching the calendar narrows its tasks as well as its events.
+function calendarTasks(){const q=$('#searchInput').value.trim().toLowerCase();return homeItems('tasks').filter(t=>!q||String(t.name||'').toLowerCase().includes(q));}
+function taskChips(key,list=calendarTasks()){return list.filter(t=>t.due===key).map(taskChip).join('');}
+const month=createMonthView({state,$,events,chip,taskChips,tasks:calendarTasks,esc,renderMini,monthTitle,updateCalendarRegion,decorateTimedEvents,sync});
 function renderTimeline(){
  const start=state.view==='day'?state.date:addDays(state.date,-state.date.getDay());
  const days=Array.from({length:state.view==='day'?1:7},(_,i)=>addDays(start,i)),columns=`var(--time-gutter,60px) repeat(${days.length},minmax(0,1fr))`;
@@ -423,8 +425,8 @@ function renderTimeline(){
 // Open overdue tasks join today so nothing slips out of view; finished ones stay crossed off.
 function renderAgenda(){
  const today=dateKey(new Date()),end=addDays(parseDay(today),180),last=dateKey(addDays(end,-1)),days=[],byDay=eventsByDay(events(),today,last);
- const q=$('#searchInput').value.trim().toLowerCase(),tasks=new Map();
- for(const t of homeItems('tasks'))if(t.due&&t.due<=last&&(t.done?t.due>=today:true)&&(!q||t.name.toLowerCase().includes(q))){const key=t.due<today?today:t.due;(tasks.get(key)||tasks.set(key,[]).get(key)).push(t);}
+ const tasks=new Map();
+ for(const t of calendarTasks())if(t.due&&t.due<=last&&(t.done?t.due>=today:true)){const key=t.due<today?today:t.due;(tasks.get(key)||tasks.set(key,[]).get(key)).push(t);}
  for(let d=parseDay(today);d<end;d=addDays(d,1)){
   const key=dateKey(d),list=(byDay.get(key)||[]).slice().sort((a,b)=>Number(b.allDay)-Number(a.allDay)||(a.time||'').localeCompare(b.time||'')),due=tasks.get(key)||[];
   if(list.length||due.length)days.push(`<section class="agenda-day"><div class="agenda-date">${esc(d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</div><div>${due.length?`<div class="agenda-tasks">${due.map(taskChip).join('')}</div>`:''}${list.map(e=>`<button class="agenda-event" ${eventAttributes(e,key)} style="border-color:${safeColor(calendarFor(e).backgroundColor)}"><time>${e.allDay?'All day':'<span>'+esc(timeLabel(e.time))+' –</span> <span>'+esc(timeLabel(e.end))+'</span>'}</time><span>${esc(e.title)}${state.calendars.length>1?`<small class="muted"> · ${esc(calendarFor(e).name)}</small>`:''}</span></button>`).join('')}</div></section>`);
