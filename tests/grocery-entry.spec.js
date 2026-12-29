@@ -161,7 +161,7 @@ test('Copy list puts the groceries still to buy on the clipboard, grouped by ais
  await openList(page,'shopping');
  await page.locator('#groceryMenu summary').click();await page.getByRole('button',{name:'Copy list'}).click();
  await expect(page.locator('#toast')).toHaveText('Shopping list copied.');
- expect((await page.evaluate(()=>navigator.clipboard.readText())).replace(/\r\n/g,'\n')).toBe('Dairy & eggs\n- Milk (2 cup)\n\nProduce\n- Bananas (6 each)');
+ expect((await page.evaluate(()=>navigator.clipboard.readText())).replace(/\r\n/g,'\n')).toBe('Dairy & eggs\n- Milk (1 half gallon)\n\nProduce\n- Bananas (6)');
 });
 
 test.describe('on a touch screen',()=>{
@@ -171,7 +171,7 @@ test.describe('on a touch screen',()=>{
   await setup(page,[{id:'a',kind:'groceries',name:'Milk',amount:2,unit:'cup'}]);
   await openList(page,'shopping');
   await page.locator('#groceryMenu summary').click();await page.getByRole('button',{name:'Share list'}).click();
-  await expect.poll(()=>page.evaluate(()=>window.shared)).toEqual([{title:'Shopping list',text:'Dairy & eggs\n- Milk (2 cup)'}]);
+  await expect.poll(()=>page.evaluate(()=>window.shared)).toEqual([{title:'Shopping list',text:'Dairy & eggs\n- Milk (1 half gallon)'}]);
   await page.evaluate(()=>{window.cancelShare=true;});
   await page.locator('#groceryMenu summary').click();await page.getByRole('button',{name:'Share list'}).click();
   await expect.poll(()=>page.evaluate(()=>window.shared.length)).toBe(2);
@@ -205,8 +205,8 @@ test('The list capitalizes names and says how many to buy of half-used countable
  await openList(page,'shopping');
  const onion=page.locator('#activeGroceries .list-row',{hasText:'Onion'});
  await expect(onion.locator('strong')).toHaveText('Onion');
- await expect(onion.locator('.item-amount')).toHaveText('0.5');await expect(onion.locator('small')).toHaveText('Buy 1');
- await expect(page.locator('#activeGroceries .list-row',{hasText:'Olive oil'}).locator('.item-amount')).toHaveText('0.5 cup');
+ await expect(onion.locator('.item-amount')).toHaveText('1');await expect(onion.locator('small')).toHaveText('Need ½');
+ await expect(page.locator('#activeGroceries .list-row',{hasText:'Olive oil'}).locator('.item-amount')).toHaveText('17 fl oz bottle');
  // A canned tomato is shelved with the pantry staples, not produce.
  await expect(page.locator('#activeGroceries .list-group',{hasText:'Tomato'}).locator('h3')).toHaveText('Pantry & other');
 });
@@ -269,12 +269,12 @@ test('Putting groceries away fills typical keep-by dates for fresh food, marked 
  expect(Object.fromEntries(pantry.map(item=>[item.name,item.expires]))).toEqual({Milk:'2026-12-28',Rice:'',Spinach:'2026-12-19'});
 });
 
-test('Grocery rows show amounts in plain English',async({page})=>{
+test('Grocery rows show what to buy in store sizes',async({page})=>{
  await setup(page,[{id:'a',kind:'groceries',name:'Broccoli',amount:2,unit:'cup'},{id:'b',kind:'groceries',name:'Rice',amount:1,unit:'cup'},{id:'c',kind:'groceries',name:'Salmon',amount:2,unit:'fillet'}]);
  await openList(page,'shopping');
  const amount=name=>page.locator('#activeGroceries .list-row',{hasText:name}).locator('.item-amount');
- await expect(amount('Broccoli')).toHaveText(/^2 cups\b/);
- await expect(amount('Rice')).toHaveText(/^1 cup\b/);
+ await expect(amount('Broccoli')).toHaveText('1 head');
+ await expect(amount('Rice')).toHaveText('2 lb bag');
  await expect(amount('Salmon')).toHaveText(/^2 fillets\b/);
 });
 
@@ -294,4 +294,24 @@ test('Empty lists and an unplanned week hide actions that have nothing to act on
  await expect(page.locator('#pantrySearch')).toBeHidden();
  await page.fill('#pantryForm input[name=name]','Rice');await page.locator('#pantryForm').getByRole('button',{name:'Add',exact:true}).click();
  await expect(page.locator('#pantrySearch')).toBeVisible();
+});
+
+test('Choosing a package size sticks through putting it away and buying it again',async({page})=>{
+ await setup(page,[{id:'a',kind:'groceries',name:'Milk',amount:1,unit:'each'}]);
+ await openList(page,'shopping');
+ const row=page.locator('#activeGroceries .list-row');
+ await expect(row.locator('.item-amount')).toHaveText('1 half gallon');
+ await row.locator('.item-open').click();
+ await page.locator('#itemDialog').getByLabel('Buy as').selectOption({label:'Gallon'});
+ await expect(page.locator('#itemUnit')).toHaveValue('gallon');
+ await page.locator('#itemForm').getByRole('button',{name:'Save changes'}).click();
+ await expect(row.locator('.item-amount')).toHaveText('1 gallon');
+ await row.locator('input[type=checkbox]').check();await page.locator('#transferPurchased').click();
+ await expect(page.locator('#previewDialog').getByLabel('Milk quantity')).toHaveValue('16');
+ await expect(page.locator('#previewDialog')).toContainText('1 gallon');
+ await page.locator('#confirmPreview').click();
+ await showList(page,'pantry');
+ const stock=page.locator('#pantryList .list-row');await expect(stock.locator('.item-amount')).toHaveText('16 cups');
+ await stock.locator('.item-open').click();await page.locator('#itemActions [data-used-up]').click();
+ await showList(page,'shopping');await expect(row.locator('.item-amount')).toHaveText('1 gallon');
 });

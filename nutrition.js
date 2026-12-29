@@ -3,11 +3,12 @@ import {basicNutrition} from './food-nutrition.js';
 export const macroNames=['protein','carbs','fat'];
 export const emptyMacros=()=>({protein:0,carbs:0,fat:0});
 const massUnits=new Map([['g',1],['kg',1000],['oz',28.349523125],['lb',453.59237]]);
-const volumeUnits=new Map([['ml',1],['l',1000],['tsp',4.92892159375],['tbsp',14.78676478125],['cup',236.5882365]]);
+const volumeUnits=new Map([['ml',1],['l',1000],['tsp',4.92892159375],['tbsp',14.78676478125],['cup',236.5882365],['pint',473.176473],['quart',946.352946],['half gallon',1892.705892],['gallon',3785.411784],['fl oz',29.5735295625],['pinch',.308057599609]]);
 export function ingredientMeasure(unit){
  const name=String(unit||'each').trim().toLowerCase()||'each';
  if(massUnits.has(name))return {unit:'g',factor:massUnits.get(name)};
  if(volumeUnits.has(name))return {unit:'ml',factor:volumeUnits.get(name)};
+ if(name==='dozen')return {unit:'each',factor:12};
  return {unit:name,factor:1};
 }
 // Grams in a cup of foods that recipes measure by volume but stores sell by weight, or the reverse, so
@@ -22,24 +23,54 @@ const gramsPerCup=new Map(Object.entries({
  yogurt:245,'greek yogurt':227,'sour cream':230,milk:245,cream:240,'ice cream':132,butter:227,'peanut butter':258,
  rice:185,'brown rice':190,quinoa:170,oat:81,oatmeal:81,flour:125,sugar:200,'brown sugar':213,'powdered sugar':120,lentil:192,'black bean':172,bean:177,chickpea:164,
  pasta:100,macaroni:105,penne:100,almond:143,walnut:117,pecan:109,cashew:137,peanut:146,'chocolate chip':170,raisin:145,
+ salt:292,jam:320,jelly:320,preserve:320,ketchup:240,breadcrumb:108,basil:24,cilantro:16,parsley:60,
  honey:340,'maple syrup':315,salsa:260,hummus:246,mayonnaise:220,broth:240,stock:240,oil:218,water:237,juice:248,
 }));
 export const singularWord=word=>/ies$/.test(word)?word.slice(0,-3)+'y':/(oes|ches|shes|xes|sses)$/.test(word)?word.slice(0,-2):/[^su]s$/.test(word)?word.slice(0,-1):word;
-export function cupWeight(name){
- const words=String(name||'').toLowerCase().replace(/[^a-z\s-]/g,' ').trim().split(/\s+/).filter(Boolean);
+// The entry for the longest listed ending of a food's name: "whole wheat bread" finds bread.
+export function byFoodEnding(entries,name){
+ const words=String(name||'').toLowerCase().replace(/\([^)]*\)?|,.*$/g,' ').replace(/[^a-z\s-]/g,' ').trim().split(/\s+/).filter(Boolean);
  for(let start=0;start<words.length;start++){
   const tail=words.slice(start),last=tail.pop();
-  for(const word of new Set([last,singularWord(last)])){const grams=gramsPerCup.get([...tail,word].join(' '));if(grams)return grams;}
+  for(const word of new Set([last,singularWord(last)])){const found=entries.get([...tail,word].join(' '));if(found)return found;}
  }
  return null;
+}
+export const cupWeight=name=>byFoodEnding(gramsPerCup,name);
+// Grams in one piece of foods that are counted in the kitchen but may be measured in a recipe, or the
+// reverse, so 5 lb of potatoes covers "2 potatoes" and one tomato covers "4 slices". Typical medium sizes.
+const produce=(each,more)=>({each,...more});
+const pieceWeights=new Map(Object.entries({
+ tomato:produce(123,{slice:20}),'cherry tomato':produce(17),'grape tomato':produce(8),onion:produce(110,{slice:14}),'green onion':produce(15,{bunch:100}),shallot:produce(30),
+ potato:produce(173),'sweet potato':produce(130),carrot:produce(61),celery:produce(40,{stalk:40,bunch:450}),'bell pepper':produce(119,{slice:10}),
+ cucumber:produce(300,{slice:7}),zucchini:produce(196),avocado:produce(150),apple:produce(182),banana:produce(118),peach:produce(150),
+ lettuce:produce(360,{head:360,leaf:15}),romaine:produce(360,{head:360,leaf:15}),cabbage:produce(900,{head:900}),broccoli:produce(350,{head:350}),cauliflower:produce(588,{head:588}),
+ garlic:{each:36,head:36,clove:3},mushroom:produce(18),
+ bread:{slice:28,loaf:560},cheese:{slice:21},provolone:{slice:21},cheddar:{slice:21},mozzarella:{slice:21},swiss:{slice:21},
+ butter:{stick:113},bacon:{slice:28},ham:{slice:28},'deli turkey':{slice:28},
+}));
+export const pieceWeight=(name,unit)=>byFoodEnding(pieceWeights,name)?.[unit]||null;
+// Imported recipes often leave the measure in the name: 8 each of "slices tomatoes" is 8 slices of tomatoes.
+const leadingMeasure=/^(slices?|pints?|quarts?|gallons?|cans|jars|heads?|bunch(?:es)?|sticks)\s+(?:of\s+)?(?=\S)/i;
+export function tidyFood(name,unit='each'){
+ let text=String(name??'').replace(/\s*\([^)]*\)?/g,' ').replace(/\s+/g,' ').trim(),measure=String(unit||'each').trim();
+ if(measure.toLowerCase()==='each'){
+  const leading=text.match(leadingMeasure);
+  if(leading){measure=leading[1].toLowerCase().replace(/^bunches$/,'bunch').replace(/([^s])s$/,'$1');text=text.slice(leading[0].length);}
+  else if(/^garlic cloves?\b/i.test(text)){measure='clove';text='garlic';}
+  else if(/\blettuce leaves$/i.test(text)){measure='leaf';text=text.replace(/\s+leaves$/i,'');}
+ }
+ return {name:text||String(name??'').trim(),unit:measure};
 }
 // Like ingredientMeasure, but a food with a known cup weight measures volume in grams too, so its
 // stock and recipe amounts compare whichever way each was entered.
 export function foodMeasure(name,unit){
- const measure=ingredientMeasure(unit),grams=measure.unit==='ml'?cupWeight(name):null;
- return grams?{unit:'g',factor:measure.factor*grams/volumeUnits.get('cup')}:measure;
+ const food=tidyFood(name,unit),measure=ingredientMeasure(food.unit),grams=measure.unit==='ml'?cupWeight(food.name):null;
+ if(grams)return {unit:'g',factor:measure.factor*grams/volumeUnits.get('cup')};
+ const piece=['g','ml'].includes(measure.unit)?null:pieceWeight(food.name,measure.unit);
+ return piece?{unit:'g',factor:measure.factor*piece}:measure;
 }
-export const ingredientUnits=['each','slice','loaf','serving','pack','bag','box','bottle','carton','can','lb','oz','g','kg','ml','l','cup','tbsp','tsp','clove','fillet','pinch'];
+export const ingredientUnits=['each','slice','loaf','serving','pack','bag','box','bottle','carton','can','lb','oz','g','kg','ml','l','cup','tbsp','tsp','fl oz','pint','quart','half gallon','gallon','dozen','head','clove','fillet','pinch'];
 const macroSources=new Map([
  ['label','Package label'],['reference','Reference values'],['ingredients','Calculated from ingredient data'],
  ['estimate','Estimated nutrition'],['entered','Entered values']

@@ -6,7 +6,7 @@ import {validateChanges} from '../api/_lib/household.js';
 const stock=(name,amount,unit='each',extra={})=>({id:crypto.randomUUID(),kind:'pantry',name,amount,unit,...extra});
 const recipe={id:'custom',name:'Dinner',servings:2,minutes:10,ingredients:['tomato'],portions:[{name:'tomato',amount:3,unit:'each'}],steps:['Cook.']};
 test('Legacy meal references become stable snapshots and survive reordered/deleted recipes',()=>{const meals=migrateMeals([{name:recipes[2].name,recipeId:2,servings:2}],recipes);assert.equal(meals[0].recipeId,recipes[2].id);assert.deepEqual(recipeFor(meals[0],[]),recipes[2]);const original=recipes[2].name;meals[0].recipeSnapshot.name='Copy';assert.equal(recipes[2].name,original);assert.equal(recipeFor({name:'Lost',recipeId:999},recipes),undefined);});
-test('Shopping subtracts pantry and all groceries, retaining unit mismatches',()=>{const rows=shoppingPreview([{recipeSnapshot:recipe,servings:4}],[],[stock('tomatoes',2),stock('tomato',500,'g')],[stock('tomato',1,'each',{done:true})]);assert.equal(rows[0].required,6);assert.equal(rows[0].amount,3);assert.match(rows[0].warning,/^Tomato: there is also 500 g at home, which can't be counted in each\. Check it by hand\.$/);assert.throws(()=>shoppingPreview([{name:'Missing',recipeId:'missing'}],[],[],[]),/replacement/);});
+test('Shopping subtracts pantry and all groceries, retaining unit mismatches',()=>{const rows=shoppingPreview([{recipeSnapshot:recipe,servings:4}],[],[stock('tomatoes',2),stock('tomato',500,'can')],[stock('tomato',1,'each',{done:true})]);assert.equal(rows[0].required,6);assert.equal(rows[0].amount,3);assert.match(rows[0].warning,/^Tomato: there is also 500 cans at home, which can't be counted in each\. Check it by hand\.$/);assert.throws(()=>shoppingPreview([{name:'Missing',recipeId:'missing'}],[],[],[]),/replacement/);});
 test('Planned shopping pools uncooked meals and subtracts pantry, purchased, and listed groceries once',()=>{
  const meals=[{recipeSnapshot:recipe,servings:2},{recipeSnapshot:recipe,servings:4},{recipeSnapshot:recipe,servings:20,done:true}];
  const pantry=[stock('tomatoes',2)],listed=stock('tomato',1,'each',{kind:'groceries',done:false,aisle:'Farm stand',notes:'Buy ripe',assignedTo:'alex',updated_at:'2026-12-01T12:00:00Z'}),purchased=stock('tomato',2,'each',{kind:'groceries',done:true});
@@ -20,12 +20,12 @@ test('Planned shopping pools uncooked meals and subtracts pantry, purchased, and
  assert.deepEqual(next.groceries.find(item=>item.id===purchased.id),purchased);
 });
 test('Planned shopping adds a new row without reopening purchased items and keeps units separate',()=>{
- const mixed={...recipe,portions:[{name:'tomato',amount:3,unit:'each'},{name:'tomato',amount:500,unit:'g'}]};
- const purchased=stock('tomato',1,'each',{kind:'groceries',done:true}),pantry=[stock('tomatoes',100,'g')];
+ const mixed={...recipe,portions:[{name:'tomato',amount:3,unit:'each'},{name:'tomato',amount:500,unit:'can'}]};
+ const purchased=stock('tomato',1,'each',{kind:'groceries',done:true}),pantry=[stock('tomatoes',100,'can')];
  const changes=plannedShoppingChanges([{recipeSnapshot:mixed,servings:2}],[],pantry,[purchased]);
  assert.equal(changes.length,2);
- assert.deepEqual(changes.map(({item})=>[item.unit,item.amount]),[['each',2],['g',400]]);
- for(const {item} of changes){assert.notEqual(item.id,purchased.id);assert.equal(item.kind,'groceries');assert.equal(item.done,false);assert.equal(item.aisle,'Produce');}
+ assert.deepEqual(changes.map(({item})=>[item.unit,item.amount]),[['each',2],['can',400]]);
+ for(const {item} of changes){assert.notEqual(item.id,purchased.id);assert.equal(item.kind,'groceries');assert.equal(item.done,false);assert.equal(item.aisle,item.unit==='can'?'Pantry & other':'Produce');}
  assert.notEqual(changes[0].item.id,changes[1].item.id);
  const next=applyChanges({groceries:[purchased]},changes);
  assert.deepEqual(plannedShoppingChanges([{recipeSnapshot:mixed,servings:2}],[],pantry,next.groceries),[]);
@@ -38,14 +38,14 @@ test('Shopping reductions flag only tracked surplus and respect other plans, pur
  const manual=stock('tomato',1,'each',{kind:'groceries'});
  const mixed=stock('tomato',5,'each',{kind:'groceries',planAmount:4});
  const bought=stock('tomato',1,'each',{kind:'groceries',done:true,planAmount:1});
- const other=stock('tomato',550,'g',{kind:'groceries'});
+ const other=stock('tomato',550,'can',{kind:'groceries'});
  const groceries=[manual,mixed,bought,other];
  const meals=[{recipeSnapshot:recipe,servings:4}];
  assert.deepEqual(shoppingReductions(meals,[],[],groceries),[{item:mixed,amount:1}]);
  assert.deepEqual(shoppingReductions([],[],[],groceries),[{item:mixed,amount:4}]);
  assert.deepEqual(shoppingReductions(meals,[],[],[manual,bought,other]),[]);
 });
-test('Cooking takes earliest-expiring stock first, reports shortages and never goes negative',()=>{const late=stock('tomato',3,'each',{expires:'2026-10-01'}),early=stock('tomato',1,'each',{expires:'2026-09-16'});const result=cookingPreview({recipeSnapshot:recipe,servings:2},[],[late,early],'2026-09-16');assert.equal(result.rows[0].id,early.id);assert.equal(result.rows[0].amount,1);assert.equal(result.rows[1].amount,2);const shortage=cookingPreview({recipeSnapshot:recipe,servings:4},[],[early,stock('tomato',50,'g')],'2026-09-16');assert.match(shortage.warnings.join(' '),/5 tomatoes not in the pantry\./);assert.match(shortage.warnings.join(' '),/Pantry tomato in other units needs checking by hand\./);});
+test('Cooking takes earliest-expiring stock first, reports shortages and never goes negative',()=>{const late=stock('tomato',3,'each',{expires:'2026-10-01'}),early=stock('tomato',1,'each',{expires:'2026-09-16'});const result=cookingPreview({recipeSnapshot:recipe,servings:2},[],[late,early],'2026-09-16');assert.equal(result.rows[0].id,early.id);assert.equal(result.rows[0].amount,1);assert.equal(result.rows[1].amount,2);const shortage=cookingPreview({recipeSnapshot:recipe,servings:4},[],[early,stock('tomato',50,'can')],'2026-09-16');assert.match(shortage.warnings.join(' '),/5 tomatoes not in the pantry\./);assert.match(shortage.warnings.join(' '),/Pantry tomato in other units needs checking by hand\./);});
 
 test('Shopping and cooking use compatible quantities in the original pantry units',()=>{
  const date='2026-09-16',chicken=stock('Chicken',500,'g',{expires:date});

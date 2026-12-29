@@ -1,5 +1,6 @@
 import {normalizeCustomRecipe} from '../../recipes.js';
 import {isItemPhoto} from '../../food-pictures.js';
+import {validPack} from '../../purchase-sizes.js';
 import {mealSlots} from '../../household-model.js';
 import {normalizePantryNutrition,normalizeServingConversion} from '../../pantry-model.js';
 import {normalizeTaskChecklist} from '../../task-checklist.js';
@@ -24,6 +25,7 @@ export function validateItem(e,members){
  for(const key of ['amount','servings'])if(details[key]!=null)details[key]=Number(details[key]);
  if(details.priority&&!['normal','high','low'].includes(details.priority))throw failure('Invalid task priority.');
  if(details.picture&&(!['groceries','pantry'].includes(e.kind)||!isItemPhoto(details.picture)))throw failure('Invalid item picture.');
+ if(e.pack!=null&&['groceries','pantry'].includes(e.kind)){details.pack=validPack(e.pack);if(!details.pack)throw failure('Invalid package size.');}
  if(details.person&&(typeof details.person!=='string'||details.person.length>40))throw failure('Invalid person.');
  if(details.unit&&String(details.unit).length>20)throw failure('Unit is too long.');
  if(details.aisle&&String(details.aisle).length>60)throw failure('Aisle is too long.');

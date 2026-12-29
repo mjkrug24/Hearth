@@ -1,11 +1,12 @@
 import {addDays,dateKey,isDateKey,escapeHTML as esc,friendlyDay} from './calendar-model.js';
-import {ingredientUnits} from './nutrition.js';
+import {ingredientUnits,tidyFood} from './nutrition.js';
 import {shoppingListText,listName,aisleFor,wholeToBuy,foodKey,groceryMatches,groceryHistory,groceryQuantityChanges,ingredientKey,itemSignature,plannedGroceryAmount,plannedGrocerySources,quantity,shoppingPreview,shoppingReductions,typicalKeepDays,useSoon} from './household-model.js';
 import {itemPicture,photosByFood,shrinkPhoto} from './food-pictures.js';
 import {preferredPantryUnit} from './pantry-model.js';
 import {installPantryNutrition,pantryUnitOptions} from './pantry-nutrition-ui.js';
 import {packagesPurchased,rememberedProduct} from './remembered-products.js';
 import {installStaples} from './staple-ui.js';
+import {buyAgain,buyingText,kitchenAmount,packBought,packFor,sizesFor,stockFor,validPack} from './purchase-sizes.js';
 import {parseWalmartOrder,pantryNameFor,matchName,probablyNotFood} from './walmart-order.js';
 
 const $=selector=>document.querySelector(selector);
@@ -189,11 +190,14 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    }));
  };
 
+ const buying=item=>buyingText(item,packFor(item,homeItems('pantry'))).buy;
+ const measure=(amount,item)=>kitchenAmount(amount,item.unit,{us:true});
+
  async function previewNeeds(meals){
   const rows=shoppingPreview(meals,allRecipes(),homeItems('pantry'),homeItems('groceries'));
   if(!rows.length)return toast('Plan a meal first.');
   // Ingredients already covered by the pantry or the list fold away; they stay editable for extras.
-  const details=rows.map(row=>({...row,note:`Needs ${row.required} · At home ${row.owned} · Already listed ${row.listed}`,group:row.amount>0?'':'Already on your list or at home'}));
+  const details=rows.map(row=>({...row,note:[`Needs ${measure(row.required,row)}`,row.owned>0?`${measure(row.owned,row)} at home`:'',row.listed>0?`${measure(row.listed,row)} already listed`:'',row.amount>0&&buyingText({...row,planAmount:row.amount},packFor(row,homeItems('pantry'))).need?`Buy ${buying({...row,planAmount:row.amount})}`:''].filter(Boolean).join(' · '),group:row.amount>0?'':'Already on your list or at home'}));
   const warnings=rows.map(row=>row.warning).filter(Boolean),toBuy=details.filter(row=>!row.group).length;
   showPreview('Review your shopping list',toBuy?'Adjust what to add. Compatible units are counted together.':'Everything these meals need is already on your shopping list or at home. Open the list below to add extra.',details,adjusted=>{
    const groceries=homeItems('groceries');
@@ -208,14 +212,19 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  // Puts purchased groceries away. An imported order passes its own products instead (order is true):
  // those matched to a grocery come off the list, and each knows how many packages were bought.
  function transfer(items,order=false){
-  const purchased=items.filter(Boolean);
+  // A grocery goes away as the package that was bought, in an amount to cook from: a half gallon is 8 cups.
+  const purchased=items.filter(Boolean).map(item=>{
+   if(order)return item;
+   const {text,packages,...stock}=stockFor(item,homeItems('pantry')),need=buyingText(item,packFor(item,homeItems('pantry'))).need;
+   return {...item,...stock,...(packages?{packages}:{}),packaged:!!text,needed:[text&&text!==kitchenAmount(stock.amount,stock.unit)?text:'',need?`Recipes need ${need}`:''].filter(Boolean).join(' · ')};
+  });
   if(!purchased.length)return toast('Check purchased items first.');
   // Something bought whole for part of a recipe (0.5 onion) goes into the pantry as the whole item.
   const bought=item=>({...item,amount:wholeToBuy(item.amount,item.unit)??(Number(item.amount)||0)});
   const packagesOf=item=>item.packages??packagesPurchased(bought(item));
   const details=purchased.map(item=>{
-   const unit=order?item.unit||'each':preferredPantryUnit(item.name,item.unit||'each'),slices=unit==='slice'&&item.unit!=='slice',whole=wholeToBuy(item.amount,item.unit);
-   const note=slices?'Enter the total slices or choose the purchased unit.':[whole?`Recipes need ${item.amount} ${item.unit||'each'}`:'',item.quantity].filter(Boolean).join(' · ');
+   const unit=order?item.unit||'each':preferredPantryUnit(item.name,item.unit||'each'),slices=unit==='slice'&&item.unit!=='slice',unitNote=slices?'Enter the total slices or choose the purchased unit.':'';
+   const note=unitNote||[item.needed,item.quantity].filter(Boolean).join(' · ');
    // Fresh food starts with a typical keep-by date; the dialog marks it as an estimate until it's changed.
    const keep=typicalKeepDays(item.name,item.unit);
    return {...item,unit,expires:'',suggestedExpires:keep?dateKey(addDays(new Date(),keep)):'',amount:slices?'':bought(item).amount,note};
@@ -238,6 +247,8 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
      expires:row.expires||'',amount:quantity((Number(existing?.amount)||0)+row.amount),done:false,
      ...(!existing?.picture&&purchase?.picture?{picture:purchase.picture}:{}),
      ...(row.nutrition?{nutrition:row.nutrition}:{}),...(row.servingConversion?{servingConversion:row.servingConversion}:{})};
+    const pack=packBought(row.name,row.amount,row.unit,purchased.find(item=>item.id===picked.id)?.packages);
+    if(pack)stock.pack=pack;
     pantry.set(stock.id,stock);
     updated.set(stock.id,{item:stock});
     if(purchase)changes.push({item:purchase,remove:true});
@@ -277,7 +288,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
    const editor=installPantryNutrition(wrap,{stockUnit:unit,findProduct,isCurrent:()=>dialog.open,onProduct(result){
     const count=result.packageQuantity,packages=packagesOf(item);
     if(!editedAmount&&!editedUnit&&packages&&ingredientUnits.includes(result.unit)&&item.unit!==result.unit)unit.value=result.unit;
-    if(!editedAmount&&packages&&item.unit!==unit.value&&count?.unit===unit.value&&count.amount>0){
+    if(!editedAmount&&packages&&(item.packaged||item.unit!==unit.value)&&count?.unit===unit.value&&count.amount>0){
      amount.value=quantity(count.amount*packages);
     }else if(!editedAmount&&unit.value!==details[index].unit)amount.value='';
    }});
@@ -391,7 +402,7 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  $('#walmartImportLink').onclick=()=>openOrderImport();
  $('#printGroceries').onclick=()=>print();
  $('#copyGroceries').onclick=async()=>{
-  const text=shoppingListText(homeItems('groceries'));if(!text)return;
+  const text=shoppingListText(homeItems('groceries'),buying);if(!text)return;
   if(canShare()){
    try{await navigator.share({title:'Shopping list',text});return;}
    catch(error){if(error?.name==='AbortError')return;}
@@ -402,9 +413,9 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  $('#shopWalmart').onclick=()=>{
   const items=homeItems('groceries').filter(i=>!i.done);if(!items.length)return toast('Your grocery list is clear!');
   const clean=value=>String(value??'').replace(/\s+/g,' ').trim();
-  const lines=items.map(i=>{const amount=Number(i.amount),measured=Number.isFinite(amount)&&amount>0;return clean(i.name)+(measured?' — '+amount+' '+clean(i.unit||'each'):'')+(clean(i.quantity)?' ('+clean(i.quantity)+')':'');});
+  const lines=items.map(i=>{const amount=clean(buying(i));return clean(tidyFood(i.name,i.unit).name)+(amount?' — '+amount:'')+(clean(i.quantity)?' ('+clean(i.quantity)+')':'');});
   $('#walmartList').value=lines.join('\n');$('#walmartCopyStatus').textContent='';
-  $('#walmartItems').innerHTML=items.map((i,n)=>`<a class="walmart-product" href="https://www.walmart.com/search?q=${encodeURIComponent(i.name)}" target="_blank" rel="noopener noreferrer"><span>${esc(lines[n])}</span><span aria-hidden="true">↗</span><span class="sr-only"> (search Walmart in a new tab)</span></a>`).join('');
+  $('#walmartItems').innerHTML=items.map((i,n)=>`<a class="walmart-product" href="https://www.walmart.com/search?q=${encodeURIComponent(clean(tidyFood(i.name,i.unit).name))}" target="_blank" rel="noopener noreferrer"><span>${esc(lines[n])}</span><span aria-hidden="true">↗</span><span class="sr-only"> (search Walmart in a new tab)</span></a>`).join('');
   $('#walmartDialog').showModal();$('#copyWalmartList').focus();
  };
  $('#copyWalmartList').onclick=async()=>{
@@ -440,13 +451,36 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   catch(error){if(token===photoToken)$('#itemPhotoStatus').textContent=error.message;}
  };
 
+ // The item editor's package choice, for foods sold in more than one size.
+ $('#itemUnit').closest('label').insertAdjacentHTML('afterend','<label id="itemPackLabel" class="hidden">Buy as<select id="itemPack"></select></label>');
+ const packLabel=$('#itemPackLabel'),packSelect=$('#itemPack');
+ let packItem=null,packSizes=[];
+ function showPacks(item){
+  const known=item.kind==='groceries'?sizesFor(item,packFor(item,homeItems('pantry'))):{sizes:[],own:null};
+  packItem=item;packSizes=known.sizes;
+  packLabel.classList.toggle('hidden',packSizes.length<2);
+  // Once a size has been bought it is the usual one, so there is always one to pick instead.
+  packSelect.replaceChildren(...(known.own&&!item.pack?[]:[new Option('Smallest that covers it','')]),...packSizes.map((size,index)=>new Option(size.label.charAt(0).toUpperCase()+size.label.slice(1),index)));
+  packSelect.value=known.own?String(packSizes.indexOf(known.own)):'';
+ }
+ packSelect.onchange=()=>{
+  const size=packSizes[packSelect.value];
+  // Amounts a recipe asked for stay; otherwise the amount becomes one of the chosen package.
+  if(!size||plannedGroceryAmount(packItem))return;
+  const next=buyAgain({...packItem,pack:{amount:size.amount,unit:size.unit}});
+  $('#itemAmount').value=next.amount;
+  if(![...editUnit.options].some(option=>option.value===next.unit))editUnit.add(new Option(next.unit,next.unit));
+  editUnit.value=next.unit;
+ };
+
  function prepareEdit(item){
+  showPacks(item);
   photoToken++;photoItem=['groceries','pantry'].includes(item.kind)?{...item}:null;$('#itemPhotoStatus').textContent='';if(photoItem)showPhoto();
   const pantry=item.kind==='pantry';
   itemEditor.root.classList.toggle('hidden',!pantry);
   itemEditor.reset(pantry?item:{});
  }
- const editFields=()=>({...(photoItem?.picture!=null?{picture:photoItem.picture}:{}),...(itemEditor.root.classList.contains('hidden')?{}:itemEditor.read())});
+ const editFields=()=>({...(packLabel.classList.contains('hidden')?{}:{pack:validPack(packSizes[packSelect.value])}),...(photoItem?.picture!=null?{picture:photoItem.picture}:{}),...(itemEditor.root.classList.contains('hidden')?{}:itemEditor.read())});
  const rememberEdit=item=>remember([itemEditor.packageFor(item)]);
  return {render:renderShopping,resetForms,previewNeeds,transfer,prepareEdit,editFields,rememberEdit};
 }

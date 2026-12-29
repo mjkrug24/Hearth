@@ -1,13 +1,13 @@
 import {dateKey,parseDay,addDays,isDateKey} from './calendar-model.js';
 import {normalizedFood,nextDue,stableUUID} from './planning.js';
-import {foodMeasure,ingredientUnits,singularWord} from './nutrition.js';
+import {foodMeasure,ingredientUnits,singularWord,tidyFood} from './nutrition.js';
 import {withNutrition} from './recipes.js';
 import {taskChecklist} from './task-checklist.js';
 
 export const kinds=['tasks','groceries','pantry','meals','recipes'];
 export const mealSlots=['breakfast','lunch','dinner'];
 export const foodKey=i=>normalizedFood(i.name)+'|'+i.unit;
-export const ingredientKey=i=>normalizedFood(i.name)+'|'+foodMeasure(i.name,i.unit).unit;
+export const ingredientKey=i=>normalizedFood(tidyFood(i.name,i.unit).name)+'|'+foodMeasure(i.name,i.unit).unit;
 export const ingredientBaseAmount=i=>Number(i.amount)*foodMeasure(i.name,i.unit).factor;
 // A pantry or grocery name covers a recipe ingredient when it is the same food or ends with it, so
 // penne pasta counts toward pasta and cheddar cheese toward cheese. A word that makes it a different
@@ -26,7 +26,7 @@ const onlyWith=new Map([['pepper',new Set(['black','ground','cracked','whole','f
 // Words too general to stand for one food: only the same name counts.
 const exactOnly=new Set(['sauce','powder','soda','seasoning','spice','mix','dressing','meat','extract','paste']);
 const foodWords=name=>{
- const words=normalizedFood(name).replace(/[^a-z0-9\s'-]/g,' ').trim().split(/\s+/).filter(Boolean);
+ const words=normalizedFood(tidyFood(name).name).replace(/[^a-z0-9\s'-]/g,' ').trim().split(/\s+/).filter(Boolean);
  if(words.length)words.push(singularWord(words.pop()));
  return words;
 };
@@ -56,7 +56,7 @@ export const quantity=n=>Math.round(Number(n)*100)/100;
 // Recipe ingredient lines in plain English: "2 potatoes", "2 cups broccoli", "2 salmon fillets",
 // "1 tbsp olive oil". Abbreviated and metric units never change; counted units take a plural above one.
 const pluralUnits={slice:'slices',loaf:'loaves',serving:'servings',pack:'packs',bag:'bags',box:'boxes',bottle:'bottles',carton:'cartons',can:'cans',cup:'cups',clove:'cloves',fillet:'fillets',pinch:'pinches',
- gallon:'gallons',quart:'quarts',pint:'pints',jar:'jars',bunch:'bunches',head:'heads',package:'packages',container:'containers',tub:'tubs',stick:'sticks',bar:'bars',roll:'rolls',block:'blocks',piece:'pieces'};
+ gallon:'gallons','half gallon':'half gallons',leaf:'leaves',stalk:'stalks',tray:'trays',quart:'quarts',pint:'pints',jar:'jars',bunch:'bunches',head:'heads',package:'packages',container:'containers',tub:'tubs',stick:'sticks',bar:'bars',roll:'rolls',block:'blocks',piece:'pieces'};
 const unitAfterName=new Set(['clove','fillet']);
 function pluralWord(word){
  const lower=word.toLowerCase();
@@ -180,7 +180,8 @@ function shoppingRequirements(meals,recipes,pantry,asOf){
   const recipe=recipeFor(meal,recipes);
   if(!recipe)throw Error('Choose a replacement recipe for '+meal.name+' before building shopping.');
   const date=neededOn(meal);
-  for(const portion of recipe.portions){
+  for(const listed of recipe.portions){
+   const portion={...listed,...tidyFood(listed.name,listed.unit)};
    const required=measuredAmount(portion)*meal.servings/recipe.servings;
    if(Number.isFinite(required)&&required>0)needs.push({portion,required,date});
   }
@@ -388,11 +389,11 @@ export function typicalKeepDays(name,unit){
 }
 
 // Plain text of the groceries still to buy, grouped by aisle, for pasting into a message or another app.
-export function shoppingListText(groceries=[]){
+export function shoppingListText(groceries=[],amountOf=item=>Number(item.amount)>0?`${item.amount} ${item.unit||'each'}`:''){
  const active=groceries.filter(item=>item?.name&&!item.done),aisles=new Map();
  for(const item of active){const aisle=item.aisle||aisleFor(item.name,item.unit);if(!aisles.has(aisle))aisles.set(aisle,[]);aisles.get(aisle).push(item);}
  return [...aisles].sort(([a],[b])=>a.localeCompare(b)).map(([aisle,items])=>aisle+'\n'+items.map(item=>{
-  const amount=Number(item.amount)>0?`${item.amount} ${item.unit||'each'}`:'',details=[amount,item.quantity].filter(Boolean).join(', ');
-  return '- '+item.name+(details?` (${details})`:'');
+  const details=[amountOf(item),item.quantity].filter(Boolean).join(', ');
+  return '- '+tidyFood(item.name,item.unit).name+(details?` (${details})`:'');
  }).join('\n')).join('\n\n');
 }

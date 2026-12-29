@@ -6,6 +6,7 @@ import {installShopping} from './shopping-ui.js';
 import {canLogPantry,installPantryLog} from './pantry-log-ui.js';
 import {installScanFoodLog,rememberScanned} from './scan-food-log.js';
 import {rememberedProduct} from './remembered-products.js';
+import {buyAgain as packageToBuy,buyingText,kitchenAmount,packFor} from './purchase-sizes.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {cleanPeople,taskColumn,taskColumns,taskOwner} from './task-people.js';
 import {installMealTools} from './meal-tools-ui.js';
@@ -16,10 +17,10 @@ import {normalizeBodyWeights,recordWeight,weightTrendHTML,installWeightTrend} fr
 import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings,freezeDays,portionPlan} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {basicFoodNames,basicFoodUnits,basicNutrition} from './food-nutrition.js';
-import {recipeIngredientNutrition,ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance} from './nutrition.js';
+import {recipeIngredientNutrition,ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,nutritionProvenance,tidyFood} from './nutrition.js';
 import {stableUUID,normalizedFood} from './planning.js';
 import {itemPicture,photosByFood} from './food-pictures.js';
-import {amountWithUnit,kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity,wholeToBuy,listName,ingredientLine} from './household-model.js';
+import {kinds,mealSlots,recipeFor,migrateMeals,plannedShoppingChanges,shoppingPreview,cookingPreview,applyChanges,fingerprint,itemSignature,reverseFoodChanges,advanceChore,useSoon,aisleFor,ingredientKey,quantity,listName,ingredientLine} from './household-model.js';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const paths={check:'m5 12.5 4.5 4.5L19 7',home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',calendar:'M4 5h16v16H4ZM8 2v6m8-6v6M4 10h16',tasks:'m3 6 2 2 4-4m3 2h9M3 14l2 2 4-4m3 2h9M12 21h9',meals:'M5 2v7m3-7v7M2 2v7q0 4 6 4V22M18 2v20m0-20q-6 5 0 11',shopping:'m2 3 3 1 3 13h11l3-10H6M9 21h.01M18 21h.01',edit:'m4 16 12-12 4 4L8 20H4ZM13 7l4 4',close:'m6 6 12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',settings:'M10 2h4l.5 3 2 1.2 2.8-1.1 2 3.5-2.3 2v2.8l2.3 2-2 3.5-2.8-1.1-2 1.2-.5 3h-4l-.5-3-2-1.2-2.8 1.1-2-3.5 2.3-2v-2.8l-2.3-2 2-3.5 2.8 1.1 2-1.2ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',theme:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',menu:'M3 6h18M3 12h18M3 18h18',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',plus:'M12 4v16M4 12h16',stock:'M3 12h17m-6-6 6 6-6 6',account:'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 22v-3a8 8 0 0 1 16 0v3'};
@@ -241,11 +242,12 @@ export function installHousehold(ctx){
  const shortDay=day=>{const text=friendlyDay(day,today()).replace(/^(Today|Tomorrow|Yesterday)$/,d=>d.toLowerCase());return Math.abs(parseDay(day)-parseDay(today()))<300*864e5?text.replace(/^\p{L}+, /u,'').replace(/, \d{4}$/,''):text;};
  // One line per item: tapping it opens the item, where every action lives (itemActions).
  function row(item,kind,note=''){
-  const amount=kind!=='tasks'&&item.amount!=null&&(kind==='pantry'||Number(item.amount)>0)?(kind==='pantry'&&!(Number(item.amount)>0)?'Used up':amountWithUnit(item.amount,item.unit).replace(/ each$/,'')):'';
-  const whole=kind==='groceries'&&!item.done&&wholeToBuy(item.amount,item.unit);
-  const details=[kind==='tasks'?friendlyDay(item.due,today()):'',whole?'Buy '+whole:'',item.quantity,item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+shortDay(item.expires):'',item.skipped?'Skipped':'',note].filter(Boolean).join(' · ');
+  // The list shows what to buy (1 half gallon) with what is needed underneath; the pantry shows what is left.
+  const buying=kind==='groceries'?buyingText(item,packFor(item,homeItems('pantry'))):null;
+  const amount=buying?buying.buy:kind!=='pantry'||item.amount==null?'':Number(item.amount)>0?kitchenAmount(item.amount,item.unit):'Used up';
+  const details=[kind==='tasks'?friendlyDay(item.due,today()):'',buying?.need&&!item.done?'Need '+buying.need:'',item.quantity,item.priority==='high'?'High priority':'',item.repeat&&item.repeat!=='none'?'Repeats '+item.repeat:'',item.expires?'Expires '+shortDay(item.expires):'',item.skipped?'Skipped':'',note].filter(Boolean).join(' · ');
   const buyAgain=kind==='pantry'&&!(Number(item.amount)>0)&&!isListed(item)?button('Buy again',`data-buy-again="${esc(item.id)}" aria-label="Buy again: ${esc(item.name)}"`,'text-button buy-again'):'';
-  return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:''}<button type="button" class="item-open" data-edit-item="${esc(item.id)}" data-kind="${kind}" title="Open ${esc(item.name)}">${kind==='tasks'?'':itemPicture(item,itemPhotos)}<span class="item-copy"><strong>${esc(kind==='tasks'?item.name:listName(item.name))}</strong>${item.pending?' <span class="pending-label">Waiting to sync</span>':''}${details?` <small>${esc(details)}</small>`:''}</span>${amount?` <span class="item-amount">${esc(amount)}</span>`:''}</button>${buyAgain}${kind==='tasks'?checklists.renderRow(item):''}</div>`;
+  return `<div class="list-row ${item.done?'done':''} ${kind==='tasks'&&!item.done&&item.due&&item.due<today()?'overdue':''}">${kind!=='pantry'?`<label class="checkbox-target"><input type="checkbox" aria-label="Complete ${esc(item.name)}" data-check="${esc(item.id)}" data-kind="${kind}" ${item.done?'checked':''}></label>`:''}<button type="button" class="item-open" data-edit-item="${esc(item.id)}" data-kind="${kind}" title="Open ${esc(item.name)}">${kind==='tasks'?'':itemPicture(item,itemPhotos)}<span class="item-copy"><strong>${esc(kind==='tasks'?item.name:listName(kind==='groceries'?tidyFood(item.name,item.unit).name:item.name))}</strong>${item.pending?' <span class="pending-label">Waiting to sync</span>':''}${details?` <small>${esc(details)}</small>`:''}</span>${amount?` <span class="item-amount">${esc(amount)}</span>`:''}</button>${buyAgain}${kind==='tasks'?checklists.renderRow(item):''}</div>`;
  }
  const isListed=item=>homeItems('groceries').some(row=>!row.done&&normalizedFood(row.name)===normalizedFood(item.name));
  // What can be done with an item, shown at the top of its editor. Each button keeps the data attribute its handler looks for.
@@ -748,7 +750,7 @@ export function installHousehold(ctx){
    const id=usedUp?.dataset.usedUp||buyAgain.dataset.buyAgain,item=homeItems('pantry').find(row=>row.id===id);if(!item)return;
    const name=listName(item.name),listed=isListed(item);
    const changes=usedUp?[{item:{...item,amount:0,expires:''}}]:[];
-   if(!listed)changes.push({item:{id:crypto.randomUUID(),kind:'groceries',name:item.name,amount:1,unit:item.unit||'each',done:false,aisle:aisleFor(item.name,item.unit)}});
+   if(!listed)changes.push({item:{id:crypto.randomUUID(),kind:'groceries',...packageToBuy(item),done:false,aisle:aisleFor(item.name,item.unit)}});
    if(!changes.length)return toast(`${name} is already on your shopping list.`);
    try{
     const result=await saveFoodChange(usedUp?'Used up '+name:'Buy '+name+' again',changes);

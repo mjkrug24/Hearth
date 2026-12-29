@@ -15,7 +15,7 @@ async function startTransfer(page,quantity=1){
  await page.locator('#transferPurchased').click();
  const dialog=page.locator('#previewDialog');
  await expect(dialog.getByLabel(`${bread} unit`)).toHaveValue('slice');
- await expect(dialog.getByLabel(`${bread} quantity`)).toHaveValue('');
+ await expect(dialog.getByLabel(`${bread} quantity`)).toHaveValue(String(20*quantity));
  await dialog.locator('.pantry-nutrition summary').first().click();
  return dialog;
 }
@@ -96,7 +96,7 @@ test('Putting away a half-used whole item stocks the whole item and names the bu
  await page.locator('#transferPurchased').click();
  const dialog=page.locator('#previewDialog'),onion=dialog.locator('.pantry-transfer',{hasText:'Onion'});
  await expect(onion.locator('strong')).toHaveText('Onion');
- await expect(onion).toContainText('Recipes need 0.5 each');
+ await expect(onion).toContainText('Recipes need ½');
  await expect(dialog.getByLabel('onion quantity')).toHaveValue('1');
  // The expiry date sits on its own short line, not stacked under a separate label.
  const field=onion.locator('.pantry-transfer-expiry'),input=field.locator('input');
