@@ -335,3 +335,19 @@
  #mediaWorkspace .media-link{min-height:164px;padding:24px 26px}
  #mediaWorkspace .media-label strong{font-size:23px}
 }
+
+/* Recipe window: the plan on the left, the recipe on the right with its ingredients beside the method. */
+@media(min-width:901px){
+ #recipeDialog{width:min(1240px,calc(100% - 64px))}
+ #recipeDialog[open]{display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr);grid-template-rows:repeat(6,auto) 1fr;column-gap:36px}
+ #recipeDialog>*{grid-column:1;min-width:0}
+ #recipeDialog>:is(.dialog-heading,#recipeIntent,#recipeLogFields){grid-column:1/-1}
+ #recipeDialog>#recipeDetails{grid-column:2;grid-row:3/span 5}
+ #recipeDialog>.dialog-actions{position:static;margin:8px 0 0;padding:0;border:0}
+ #recipeDialog>.dialog-actions button{flex:1}
+ #recipeDialog>.dialog-actions .dialog-spacer{display:none}
+ #recipeDialog #recipePlanFields{grid-template-columns:minmax(0,1fr);align-content:start}
+ #recipeDialog #recipeDetails>:first-child{margin-top:16px}
+ #recipeDialog .recipe-columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 32px}
+ #recipeDialog .recipe-hero,#recipeDialog .recipe-hero img{max-height:220px;height:220px}
+}

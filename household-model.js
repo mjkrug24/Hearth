@@ -230,13 +230,21 @@ export function plannedGroceryAmount(item){
  return Number.isFinite(amount)&&Number.isFinite(total)&&amount>0&&amount<=total?quantity(amount):0;
 }
 export function plannedShoppingChanges(meals,recipes,pantry,groceries,asOf=localDay()){
- const planned=uncookedPlans(meals,recipes);
+ // Clearing the whole shopping list marks the meals planned by then, so their ingredients stay off it.
+ const planned=uncookedPlans(meals,recipes).filter(meal=>!meal.shoppingCleared);
  return shoppingPreview(planned,recipes,pantry,groceries,asOf).filter(row=>row.amount>0).map(row=>{
   const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row));
   return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,unit:row.unit,
    amount:quantity((Number(existing?.amount)||0)+row.amount),planAmount:quantity((existing?plannedGroceryAmount(existing):0)+row.amount),
    done:false,aisle:existing?.aisle||aisleFor(row.name,row.unit)}};
  });
+}
+// Empties the shopping list or the pantry. Meals already planned stop adding their ingredients to a cleared
+// shopping list; planning another meal, or changing one, adds what that meal needs as usual.
+export function clearListChanges(kind,home,recipes){
+ const items=(home[kind]||[]).map(item=>({item,remove:true}));
+ if(!items.length||kind!=='groceries')return items;
+ return [...uncookedPlans(home.meals||[],recipes).filter(meal=>!meal.shoppingCleared).map(meal=>({item:{...meal,shoppingCleared:true}})),...items];
 }
 export function plannedGrocerySources(meals,recipes){
  const sources=new Map();

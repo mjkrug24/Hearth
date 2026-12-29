@@ -712,3 +712,8 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 .macro-trends>#macroWeek:empty{display:none}
 .macro-trends>:is(#macroWeek,.body-weight)>:first-child{margin-top:0;padding-top:0}
 @media(max-width:600px){.today-meal-heading .macro-day-controls{flex-wrap:nowrap}.today-meal-heading .macro-day-controls label{flex:0 1 136px;min-width:0}.macro-day-controls label input{width:100%;font-size:14px;padding:6px 8px}.today-meal-heading .day-steps h2{font-size:18px;white-space:normal}.today-meal-heading #macroDayToday{padding:6px 10px;min-height:40px;font-size:13px}}
+/* Empties a whole list: last in its card, quiet until pointed at. */
+.clear-list{margin-top:18px;padding-top:10px;border-top:1px solid var(--line);text-align:center}
+.clear-list .text-button{min-height:44px;padding:9px 16px;color:var(--muted)}
+.clear-list .text-button:hover,.clear-list .text-button:focus-visible{color:var(--danger)}
+@media print{.clear-list{display:none!important}}

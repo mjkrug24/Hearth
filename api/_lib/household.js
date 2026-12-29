@@ -21,11 +21,12 @@ export function validateItem(e,members){
  if(e.kind==='tasks'&&e.repeat&&e.repeat!=='none'&&!e.due)throw failure('A recurring chore needs a due date.');
  if(e.kind==='tasks'&&e.lastCompletedBy!=null&&(typeof e.lastCompletedBy!=='string'||e.lastCompletedBy.length>200))throw failure('Invalid last chore completion.');
  if(e.rotation&&(!Array.isArray(e.rotation)||e.rotation.some(m=>!members.includes(m))||new Set(e.rotation).size!==e.rotation.length))throw failure('Invalid chore rotation.');
- const details={};for(const key of ['assignedTo','priority','repeat','recipeId','recipeSnapshot','servings','amount','unit','nextId','expires','aisle','scheduledDue','seriesAnchor','rotation','skipped','planAmount','leftoverServings','leftoverSourceId','mealSlot','picture','person'])if(e[key]!==undefined)details[key]=e[key];
+ const details={};for(const key of ['assignedTo','priority','repeat','recipeId','recipeSnapshot','servings','amount','unit','nextId','expires','aisle','scheduledDue','seriesAnchor','rotation','skipped','planAmount','leftoverServings','leftoverSourceId','mealSlot','picture','person','shoppingCleared'])if(e[key]!==undefined)details[key]=e[key];
  for(const key of ['amount','servings'])if(details[key]!=null)details[key]=Number(details[key]);
  if(details.priority&&!['normal','high','low'].includes(details.priority))throw failure('Invalid task priority.');
  if(details.picture&&(!['groceries','pantry'].includes(e.kind)||!isItemPhoto(details.picture)))throw failure('Invalid item picture.');
  if(e.pack!=null&&['groceries','pantry'].includes(e.kind)){details.pack=validPack(e.pack);if(!details.pack)throw failure('Invalid package size.');}
+ if(details.shoppingCleared!==undefined&&(e.kind!=='meals'||typeof details.shoppingCleared!=='boolean'))throw failure('Invalid meal shopping choice.');
  if(details.person&&(typeof details.person!=='string'||details.person.length>40))throw failure('Invalid person.');
  if(details.unit&&String(details.unit).length>20)throw failure('Unit is too long.');
  if(details.aisle&&String(details.aisle).length>60)throw failure('Aisle is too long.');

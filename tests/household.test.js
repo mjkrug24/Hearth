@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {recipes} from '../recipes.js';
-import {recipeFor,migrateMeals,shoppingPreview,plannedShoppingChanges,shoppingReductions,cookingPreview,advanceChore,applyChanges,useSoon,fingerprint,reverseFoodChanges} from '../household-model.js';
+import {recipeFor,migrateMeals,shoppingPreview,plannedShoppingChanges,clearListChanges,shoppingReductions,cookingPreview,advanceChore,applyChanges,useSoon,fingerprint,reverseFoodChanges} from '../household-model.js';
 import {validateChanges} from '../api/_lib/household.js';
 const stock=(name,amount,unit='each',extra={})=>({id:crypto.randomUUID(),kind:'pantry',name,amount,unit,...extra});
 const recipe={id:'custom',name:'Dinner',servings:2,minutes:10,ingredients:['tomato'],portions:[{name:'tomato',amount:3,unit:'each'}],steps:['Cook.']};
@@ -156,4 +156,17 @@ test('Shopping, cooking and leftover groceries count covering names once',async(
  assert.deepEqual(listed.map(row=>[row.name,row.listed,row.amount]),[['pasta',0,8],['penne pasta',8,0]]);
  const shared=shoppingPreview([{recipeSnapshot:both,servings:2}],[],[stock('Penne pasta',12,'oz')],[]);
  assert.deepEqual(shared.map(row=>[row.name,row.owned,row.amount]),[['pasta',4,4],['penne pasta',8,0]]);
+});
+
+test('a cleared shopping list stays clear of meals planned by then, but not of later ones',()=>{
+ const recipe={id:'r',name:'Rice',servings:2,portions:[{name:'rice',amount:2,unit:'cup'}],ingredients:['rice'],steps:['Cook'],minutes:10};
+ const meal={id:'m',kind:'meals',name:'Rice',recipeId:'r',recipeSnapshot:recipe,servings:2,due:'2026-12-30'};
+ const home={meals:[meal,{...meal,id:'done',done:true}],pantry:[],recipes:[],tasks:[],groceries:[{id:'g',kind:'groceries',name:'milk',amount:1,unit:'each'}]};
+ const changes=clearListChanges('groceries',home,[]);
+ assert.deepEqual(changes.map(({item,remove})=>[item.id,!!remove]),[['m',false],['g',true]]);
+ const next=applyChanges(home,changes);
+ assert.deepEqual(plannedShoppingChanges(next.meals,[],[],next.groceries),[]);
+ assert.equal(plannedShoppingChanges([...next.meals,{...meal,id:'later'}],[],[],next.groceries)[0].item.amount,2);
+ assert.deepEqual(clearListChanges('pantry',{...home,pantry:[{id:'p',kind:'pantry'}]},[]).map(({item})=>item.id),['p']);
+ assert.deepEqual(clearListChanges('groceries',{...home,groceries:[]},[]),[]);
 });

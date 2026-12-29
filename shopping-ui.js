@@ -15,7 +15,7 @@ const today=()=>dateKey(new Date());
 // Phones and tablets share the list through the system share sheet; elsewhere it is copied.
 const canShare=()=>typeof navigator.share==='function'&&matchMedia('(pointer: coarse)').matches;
 
-export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,icon,toast,readProducts,saveProducts,readRules,saveRules,getScope,onOrderSaved}){
+export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,showPreview,renderRow,renderRegion,button,icon,toast,readProducts,saveProducts,readRules,saveRules,getScope,onOrderSaved,clearList}){
  const unitOptions=pantryUnitOptions();
  const findProduct=code=>rememberedProduct(code,readProducts());
  function remember(records){
@@ -125,6 +125,11 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
  $('#clearGroceries').insertAdjacentHTML('afterend',`<details class="meal-menu list-menu" id="groceryMenu"><summary aria-label="More shopping list actions">${icon('menu')}</summary><div>${button(canShare()?'Share list':'Copy list','id="copyGroceries"','text-button')}${button('Print','id="printGroceries" aria-label="Print the shopping list"','text-button')}</div></details>`);
  groceryList.innerHTML='<div id="activeGroceries"></div><details class="purchased hidden"><summary>Purchased</summary><div id="purchasedGroceries"></div></details><div id="groceryEmpty" class="empty empty-illustrated hidden"><img src="/images/empty-kitchen.jpg" class="empty-art" alt=""><p>No groceries on the list.</p></div>';
  const purchased=groceryList.querySelector('.purchased'),purchasedSummary=purchased.querySelector('summary');
+ // Each list ends with a button that empties it; it is out of the way of the everyday ones and asks first.
+ for(const [list,id,label,kind] of [[groceryList,'clearShoppingList','Clear shopping list','groceries'],[$('#pantryList'),'clearPantry','Clear pantry','pantry']]){
+  list.insertAdjacentHTML('afterend',`<div class="clear-list hidden">${button(label,`id="${id}"`,'text-button')}</div>`);
+  $('#'+id).onclick=()=>clearList(kind);
+ }
  let renderedScope;
  const staples=installStaples({homeItems,readRules,saveRules,showPreview,toast,getScope});
 
@@ -167,7 +172,9 @@ export function installShopping({homeItems,homeChange,saveGroceries,allRecipes,s
   renderRegion($('#activeGroceries'),aisles.map(a=>`<section class="list-group"><h3>${esc(a)}</h3>${shown.filter(i=>(i.aisle||aisleFor(i.name,i.unit))===a).map(i=>renderRow(i,'groceries',groceryNote(i))).join('')}</section>`).join(''),$('#activeGroceries'));
   renderRegion($('#purchasedGroceries'),settled.map(i=>renderRow(i,'groceries')).join(''),settled.length?purchasedSummary:groceryName);
   if(focusPurchased&&!settled.length&&groceryName.checkVisibility())groceryName.focus({preventScroll:true});
+  $('#clearShoppingList').parentElement.classList.toggle('hidden',!groceries.length);
   const pantry=homeItems('pantry'),query=$('#pantrySearch').value.trim().toLowerCase(),sort=$('#pantrySort').value;
+  $('#clearPantry').parentElement.classList.toggle('hidden',!pantry.length);
   $('.pantry-filters').classList.toggle('hidden',!pantry.length&&!query);
   const filtered=pantry.filter(item=>String(item.name).toLowerCase().includes(query)).sort((a,b)=>(sort==='expires'?(Number(a.amount<=0)-Number(b.amount<=0))||(isDateKey(a.expires)?a.expires:'9999-12-31').localeCompare(isDateKey(b.expires)?b.expires:'9999-12-31'):0)||a.name.localeCompare(b.name));
   const count=pantry.length?(query?filtered.length+' of '+pantry.length:pantry.length)+(pantry.length===1&&!query?' pantry item':' pantry items'):'';
