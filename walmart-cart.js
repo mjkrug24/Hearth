@@ -124,6 +124,19 @@ export function cartLink(lines){
  return totals.size?cartPage+[...totals].map(([item,count])=>`${item}_${count}`).join(','):'';
 }
 
+// On a computer Walmart opens in a smaller window over Hearth. Touch devices keep the ordinary link, which
+// can open the Walmart app, and so does a browser that blocks the window.
+function openWindow(address){
+ if(!matchMedia('(hover: hover) and (pointer: fine)').matches||screen.availWidth<900)return false;
+ const width=Math.min(1100,screen.availWidth-80),height=Math.min(860,screen.availHeight-80);
+ const left=Math.round(screenX+(outerWidth-width)/2),top=Math.round(screenY+(outerHeight-height)/2);
+ const shop=window.open(address,'hearth-walmart',`popup,width=${width},height=${height},left=${left},top=${top}`);
+ if(!shop)return false;
+ // Walmart's page gets no hold on this one. A window already showing Walmart refuses, and was cut off before.
+ try{shop.opener=null;}catch{/* Already Walmart's. */}
+ shop.focus();return true;
+}
+
 export function installWalmartCart({homeItems,ready,readProducts,saveProducts,getScope,openImport,importOrder,toast,listText}){
  // Dragged to the bookmarks bar once; after that a click on any order sends it here. Clicking it in Hearth only explains.
  const sendSteps=`<ol class="walmart-steps"><li>Once, on a computer: drag this button to your bookmarks bar. <a class="button walmart-bookmark" draggable="true">Send to Hearth</a></li><li>Open <a href="https://www.walmart.com/orders" target="_blank" rel="noopener noreferrer">a past order</a> on walmart.com and click the bookmark. The products open here.</li></ol>`;
@@ -134,7 +147,7 @@ export function installWalmartCart({homeItems,ready,readProducts,saveProducts,ge
   <section id="walmartMissing"><h3>Choose a product</h3><p class="muted">Find it at Walmart, then paste the product page's link. Hearth remembers it for next time.</p><div id="walmartMissingRows"></div></section>
   <section id="walmartMatched"><h3>Ready for your cart</h3><div id="walmartMatchedRows"></div></section>
   <div class="dialog-actions walmart-send"><a class="primary" id="walmartSend" target="_blank" rel="noopener noreferrer"></a></div>
-  <div id="walmartAfter" class="hidden"><p>Opened Walmart in a new tab. Check the cart there and pay as usual. Pressing the button again adds everything a second time.</p><p class="muted">If Walmart showed an error, one product may be unavailable. Send smaller groups to find it:</p><div id="walmartGroups"></div></div>
+  <div id="walmartAfter" class="hidden"><p><span id="walmartOpened"></span> Check the cart there and pay as usual. Pressing the button again adds everything a second time.</p><p class="muted">If Walmart showed an error, one product may be unavailable. Send smaller groups to find it:</p><div id="walmartGroups"></div></div>
   <p class="muted walmart-import-note">Order arrived? <button type="button" class="text-button" id="walmartImportLink">Import it into your pantry</button></p>
   <details id="walmartCopy"><summary>Copy the list instead</summary><textarea id="walmartList" rows="6" readonly aria-label="Your shopping list"></textarea><button type="button" class="button" id="copyWalmartList">Copy list</button><p id="walmartCopyStatus" role="status" aria-live="polite"></p></details></dialog>`);
  const dialog=document.querySelector('#walmartDialog'),$=selector=>dialog.querySelector(selector);
@@ -229,6 +242,13 @@ export function installWalmartCart({homeItems,ready,readProducts,saveProducts,ge
    changing.delete(item.id);counts.delete(item.id);render();
    (dialog.querySelector('[data-walmart-link]')||$('#walmartSend')).focus();
   }
+ });
+ // The cart and product searches, here and on a shopping item. Past orders stay in a tab: the bookmark needs its bookmarks bar.
+ document.addEventListener('click',event=>{
+  const shop=event.target.closest?.('a[href^="https://www.walmart.com/sc/cart/"],a[href^="https://www.walmart.com/search"]');
+  if(!shop||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  const opened=openWindow(shop.href);if(opened)event.preventDefault();
+  $('#walmartOpened').textContent=opened?'Walmart is open in its own window. Close it to come back here.':'Opened Walmart in a new tab.';
  });
  dialog.addEventListener('click',event=>{
   const change=event.target.closest('[data-walmart-change]');

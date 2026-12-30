@@ -35,10 +35,19 @@ test('Copied products and a pasted link fill one Walmart cart link',async({page}
  await expect(send).toHaveAttribute('href','https://www.walmart.com/sc/cart/addToCart?items=172844767_2,10534084_1');
  await expect(send).toHaveText('Add 2 items to Walmart cart ↗');
  await page.context().route('https://www.walmart.com/**',route=>route.fulfill({body:'cart'}));
- const [tab]=await Promise.all([page.waitForEvent('popup'),send.click()]);await tab.close();
+ await page.evaluate(()=>{const real=window.open;window.open=(...args)=>{window.asked=args;return real(...args);};});
+ const [tab]=await Promise.all([page.waitForEvent('popup'),send.click()]);
+ // On a computer it is a smaller window over Hearth, which stays where it was.
+ await tab.waitForURL('https://www.walmart.com/sc/cart/**');expect(await tab.evaluate(()=>window.opener)).toBeNull();
+ expect(await page.evaluate(()=>window.asked[2])).toMatch(/^popup,width=\d+,height=\d+/);
+ await expect(dialog).toBeVisible();await expect(page.locator('#walmartOpened')).toContainText('in its own window');await tab.close();
  await expect(page.locator('#walmartAfter')).toContainText('Pressing the button again adds everything a second time.');
  // Next time they are all remembered, and a choice can be changed.
  await page.reload();await page.locator('#shopWalmart').click();await expect(ready).toHaveText('3 of 3 items ready.');await expect(page.locator('#walmartTeach')).not.toHaveAttribute('open');
+ // Past orders need the bookmarks bar, so they open in an ordinary tab.
+ await page.evaluate(()=>{window.asked=null;const real=window.open;window.open=(...args)=>{window.asked=args;return real(...args);};});
+ await page.locator('#walmartTeach summary').click();const [past]=await Promise.all([page.waitForEvent('popup'),dialog.getByRole('link',{name:'a past order'}).click()]);await past.close();
+ expect(await page.evaluate(()=>window.asked)).toBeNull();
  await page.getByRole('button',{name:'Change the product for Eggs'}).click();
  await page.getByLabel('Walmart link for Eggs').fill('https://www.walmart.com/ip/Egglands-Best-12-Count/999999999');
  await expect(send).toHaveAttribute('href',/999999999_3/);
@@ -92,4 +101,20 @@ test('A bad address after # changes nothing',async({page})=>{
  await open(page);
  await page.evaluate(()=>{document.querySelector('#walmartDialog').close();location.hash='#walmart-order='+encodeURIComponent('[["x",1,"<img src=x onerror=alert(1)>"]]');});
  await expect(page.locator('#walmartOrderDialog')).toContainText('No products came through.');await expect(page.locator('#walmartOrderDialog .primary')).toBeDisabled();
+});
+test.describe('On a touch screen',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:1280,height:800}});
+ test('Walmart keeps its ordinary link',async({page})=>{
+  await open(page);await paste(page,'#walmartPaste',order,'eggs');
+  await page.context().route('https://www.walmart.com/**',route=>route.fulfill({contentType:'text/html',body:'cart'}));
+  const [tab]=await Promise.all([page.waitForEvent('popup'),page.locator('#walmartSend').tap()]);await tab.close();
+  await expect(page.locator('#walmartOpened')).toHaveText('Opened Walmart in a new tab.');
+ });
+});
+test('A blocked window falls back to a new tab',async({page})=>{
+ await open(page);await paste(page,'#walmartPaste',order,'eggs');
+ await page.context().route('https://www.walmart.com/**',route=>route.fulfill({contentType:'text/html',body:'cart'}));
+ await page.evaluate(()=>{window.open=()=>null;});
+ const [tab]=await Promise.all([page.waitForEvent('popup'),page.locator('#walmartSend').click()]);await tab.close();
+ await expect(page.locator('#walmartOpened')).toHaveText('Opened Walmart in a new tab.');
 });
