@@ -49,7 +49,7 @@ main{height:calc(100dvh - 68px)}
 #quickAddBtn,.topbar .quick-add{background:var(--brand);color:var(--on-action);border-radius:999px;padding:8px 16px}
 
 /* Page shell and headings. */
-#homeWorkspace,#mediaWorkspace{background:var(--page)}
+#homeWorkspace,#mediaWorkspace,#securityWorkspace{background:var(--page)}
 #homeWorkspace{padding:28px clamp(16px,4vw,48px) 56px}
 .home-heading{max-width:var(--content-width);margin:0 auto 22px;align-items:flex-end}
 .home-heading h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(30px,3.4vw,40px);font-weight:600;letter-spacing:-.8px;line-height:1.1;margin:0}
@@ -288,7 +288,7 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 @keyframes hearth-toast{from{opacity:0;transform:translate(-50%,8px)}}
 
 /* Pages and sections settle in when they are opened. */
-#calendarWorkspace:not(.hidden),#mediaWorkspace:not(.hidden),
+#calendarWorkspace:not(.hidden),#mediaWorkspace:not(.hidden),#securityWorkspace:not(.hidden),
 #homeWorkspace .home-grid>:not(.hidden),#homeWorkspace .home-heading,
 #dashboard:not(.hidden),#tasksPanel:not(.hidden){animation:hearth-enter var(--motion-slow) var(--ease-out) backwards}
 #homeWorkspace .home-grid>:nth-child(2){animation-delay:40ms}
@@ -824,3 +824,43 @@ dialog .people-list li{padding:0}
 .walmart-bookmark{text-decoration:none}
 .order-import-bookmark.hidden+#orderPaste{border-top:0;margin-top:0;padding-top:0}
 .order-import-bookmark.hidden+#orderPaste>summary{display:none}
+
+/* Security: the alarm first, then a picture from each camera. Sized to be read and pressed on the wall. */
+#securityWorkspace{flex:1;min-width:0;overflow:auto;padding:28px clamp(16px,3vw,40px) 48px}
+.security-page{max-width:1500px;margin:0 auto}
+#securityWorkspace .home-heading{max-width:none}
+.security-message{margin:0 0 16px;color:var(--muted)}.security-message:empty{display:none}
+.security-alarm{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px 28px;padding:22px 26px;margin:0 0 20px;border:2px solid transparent}
+.security-state{display:flex;align-items:center;gap:18px;min-width:0}
+.security-state strong{display:block;font:400 28px/1.2 var(--heading-font);color:var(--heading)}
+.security-state p{margin:4px 0 0;color:var(--muted)}
+.security-shield{flex:0 0 18px;height:18px;border-radius:50%;background:var(--muted)}
+.security-alarm[data-tone=on]{background:var(--brand-wash);border-color:var(--brand)}
+.security-alarm[data-tone=on] .security-shield{background:var(--brand)}
+.security-alarm[data-tone=on] p,.security-alarm[data-tone=alert] p{color:var(--text)}
+.security-alarm[data-tone=alert]{border-color:var(--danger)}
+.security-alarm[data-tone=alert] :is(strong){color:var(--danger)}
+.security-alarm[data-tone=alert] .security-shield{background:var(--danger)}
+.security-alarm[data-tone=unknown]{border:2px dashed var(--field-line)}
+.security-actions{display:flex;flex-wrap:wrap;gap:12px}
+.security-actions button{min-height:56px;min-width:140px;padding:12px 24px;font-size:17px}
+.security-cameras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px}
+.security-camera{display:block;width:100%;padding:0;overflow:hidden;text-align:left;color:var(--text);cursor:pointer}
+.security-frame{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:#20221a}
+.security-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.security-wait{color:#e8e4d4}
+.security-camera.stale img{opacity:.45}
+.security-camera-name{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 18px}
+.security-camera-name strong{font-size:17px;font-weight:600}.security-camera-name small{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.security-resume{display:block;margin:18px auto 0}
+#securityPin{width:min(360px,calc(100vw - 24px))}
+#securityPinInput{width:100%;box-sizing:border-box;min-height:56px;text-align:center;font-size:28px;letter-spacing:.35em}
+#securityPinError{min-height:1.5em;margin:8px 0}
+.security-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.security-keys button{min-height:64px;font-size:22px;padding:0}.security-keys .primary{font-size:16px}
+#securityCamera{width:min(1500px,calc(100vw - 32px));max-width:none}
+#securityCameraImage{display:block;width:100%;max-height:calc(100dvh - 190px);aspect-ratio:16/9;object-fit:contain;background:#20221a;border-radius:12px}
+#securityCameraNote{margin:10px 0 0;min-height:1.5em}
+@media(max-width:700px){.security-alarm{padding:18px}.security-actions{width:100%}.security-actions button{flex:1 1 0}.security-state strong{font-size:24px}}
+/* Phones have no room for the name beside Security and Media; the picture stands for it. */
+@media(max-width:480px){.topbar .brand{font-size:0;gap:0}}

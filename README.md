@@ -57,6 +57,21 @@ Media shortcuts are available immediately. Request status and Continue Watching 
 
 Store both tokens as server secrets. Requests open their media pages, and Continue Watching opens the corresponding Plex detail page. Each feed handles service outages independently. [Requests API](https://docs.seerr.dev/api/get-all-requests/) · [Plex API](https://developer.plex.tv/pms/) · [Finding a Plex token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)
 
+## Security
+
+The Security page arms and disarms UniFi Protect and shows camera pictures, through Home Assistant. Hearth's server holds the Home Assistant key and only touches the alarms and cameras listed here. Until every required value is set, the page says it isn't connected. In Vercel, mark the token and PIN as sensitive, set these for Production only, and redeploy.
+
+| Key | Value |
+| --- | --- |
+| `HOME_ASSISTANT_URL` | The HTTPS address, such as the Nabu Casa remote address |
+| `HOME_ASSISTANT_TOKEN` | A long-lived access token for a separate, non-administrator Home Assistant user |
+| `SECURITY_PIN` | 4 to 10 digits, asked for when disarming |
+| `SECURITY_OWNER_EMAIL` | The email used to sign in to Hearth. Defaults to `MEDIA_OWNER_EMAIL` |
+| `SECURITY_ALARMS` | Names and entities, such as `Away=alarm_control_panel.nvr_away, Night=alarm_control_panel.nvr_night` |
+| `SECURITY_CAMERAS` | Names and entities, such as `Front Doorbell=camera.front_doorbell` |
+
+Wrong PINs lock disarming for five minutes after five tries. The count is kept by each running copy of the server, so it slows guessing and does not replace the Hearth sign-in. `/api/security` shares the `/api/media` function because the hosting plan allows twelve.
+
 ## Calendars
 
 - All accessible Google calendars are listed, grouped by ownership and colored using Google calendar metadata. Visibility persists on the device; hiding all calendars shows no events. Each calendar's color control appears on row hover or keyboard focus; it stays visible on touch devices.

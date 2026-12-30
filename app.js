@@ -15,6 +15,7 @@ import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
 import {pb as pocketbase} from './pocketbase.js';
 import {loadAccountBackend} from './account-backend.js';
 import {installMedia} from './media-ui.js';
+import {installSecurity} from './security-ui.js';
 import {syncDetailsMarkup} from './sync-details.js';
 const {provider,client:pb,emailAuth=false}=await loadAccountBackend(pocketbase);
 const hosted=provider!=='pocketbase';
@@ -102,6 +103,12 @@ async function api(url,options={}){
 }
 const post=(url,body,method='POST')=>api(url,{method,body:JSON.stringify(body)});
 const media=installMedia({account:hostedAccountId,request:signal=>api('/api/media',{signal})});
+// Security answers with pictures as well as JSON, so it takes the response itself.
+const security=installSecurity({account:hostedAccountId,visible:()=>state.app==='security',toast,request:async(url,options)=>{
+ const response=await pb.hearthRequest(url,{cache:'no-store',credentials:'same-origin',...options});
+ if(response.ok)return response;
+ throw Object.assign(new Error((await response.json().catch(()=>null))?.error||'Hearth can’t reach the alarm. Use the UniFi Protect app.'),{status:response.status});
+}});
 function notice(message=''){$('#calendarNotice').textContent=message;$('#calendarNotice').classList.toggle('hidden',!message);}
 // Household identity is independent of the connected Google calendar.
 let householdStore=null,unsubscribeHousehold=null,lastSettingsStore=null,lastSettingsView=null;
@@ -853,10 +860,10 @@ document.addEventListener('pointerdown',e=>{
  };
  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',cancel);
 });
-window.addEventListener('online',async()=>{if(state.app==='media')media.load();await initConnection();await flushQueue();});
+window.addEventListener('online',async()=>{if(state.app==='media')media.load();else if(state.app==='security')security.load();await initConnection();await flushQueue();});
 if(provider==='supabase')window.addEventListener('storage',event=>{
  if((event.key===pb.storageKey||event.key===null)&&pb.isAuthenticated()&&!calendarCacheKey()){
-  media.clear();resetCalendar();$('#shareDialog').close();$('#eventDialog').close();updateCalendarActions();render();renderDashboard();
+  media.clear();security.clear();resetCalendar();$('#shareDialog').close();$('#eventDialog').close();updateCalendarActions();render();renderDashboard();
  }
 });
 window.addEventListener('offline',()=>{state.verified=false;renderSyncDetails();toast('Offline · your changes will wait to sync');});
@@ -887,7 +894,7 @@ async function loadSharing(){
 
 async function finishHearthSignIn(){
  localStorage.removeItem('hearth-guest');sessionStorage.removeItem('hearth-guest');
- if(state.app==='media')media.load();
+ if(state.app==='media')media.load();else if(state.app==='security')security.load();
  hideAuthOverlay();updatePocketBaseUI();setupPocketBaseSubscriptions();await loadPocketBaseData();
  if(hostedCalendar)await initConnection();
 }
@@ -945,7 +952,7 @@ $('#pbDisconnectBtn').onclick=()=>{
   $('#syncStatus').textContent='Sign in to see your calendars';
  }
  pb.logout();leaveHousehold();$('#settingsDialog').close();$('#accountDialog').close();
- media.clear();
+ media.clear();security.clear();
  if(hosted)updateCalendarActions();
  if(hostedCalendar)post('/api/google/status',{},'DELETE').catch(()=>{});
  localStorage.removeItem('hearth-guest');
@@ -1115,7 +1122,7 @@ function finishHostedPasswordRecovery(){
 }
 let householdUI=installHousehold({
  state,settings,read,write,homeItems,homeChange,allRecipes,outbox,post,enqueue,flushQueue,cacheAccount,loadHome,toast,person,chip,displayEvents,planningEvents,openCustomRecipeModal,openEvent,sync,renderCalendar:render,centerCalendar:()=>month.reset(),syncSettingsToPocketBase,householdBatch,focusReference,availableFocus,
- loadMedia:media.load,
+ loadMedia:media.load,loadSecurity:security.load,clearSecurity:security.clear,
  householdScope:()=>householdStore?.data.household?.id,
  householdOperationPending:id=>householdStore?.data.queue.some(op=>op.operationId===id),
  householdOperationResult:id=>householdStore?.acknowledged.get(id),
@@ -1169,4 +1176,4 @@ if(hostedRecovery){
  showAuthOverlay();
  if(callbackError||provider==='unavailable')$('#authError').textContent=callbackError||'Hosted sign-in is unavailable. You can keep using Hearth on this device.';
 }
-updatePocketBaseUI();initConnection();if(state.app==='media')media.load();
+updatePocketBaseUI();initConnection();if(state.app==='media')media.load();else if(state.app==='security')security.load();
