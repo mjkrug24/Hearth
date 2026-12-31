@@ -17,3 +17,5 @@ export class Outbox{
   }}finally{this.running=false;}
  }
 }
+// What browsers call a request that never reached the server.
+export const unreachable=message=>/Failed to fetch|NetworkError|Load failed/.test(message||'');

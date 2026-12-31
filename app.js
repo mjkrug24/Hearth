@@ -10,7 +10,7 @@ import {buildBackup,backupFileName,downloadJSON,readBackup,restorePlan,restoreSu
 import {createMonthView} from './calendar-month.js';
 import {dateKey,parseDay,addDays,clock,pad,escapeHTML as esc,safeColor,normalizeEvent,occursOn,eventsByDay,layoutEvents,isDateKey,shiftEnd,dateRange} from './calendar-model.js';
 import {recipes,withNutrition} from './recipes.js';
-import {Outbox} from './offline.js';
+import {Outbox,unreachable} from './offline.js';
 import {overlaps,shiftedEvent,expandLocal,mergePending} from './planning.js';
 import {pb as pocketbase} from './pocketbase.js';
 import {loadAccountBackend} from './account-backend.js';
@@ -328,7 +328,7 @@ async function sync(){
     if(remote.warnings?.length){notice(remote.warnings.join(' '));state.lastError=remote.warnings.join(' ');}render();renderDashboard();
   }catch(error){
    if(sequence!==syncSequence)return;
-   $('#syncStatus').textContent='Sync failed — retry';notice(error.message);
+   $('#syncStatus').textContent='Sync failed — retry';notice(unreachable(error.message)?'Can’t reach Hearth online. Check this device’s internet. Showing saved events; some may be missing.':error.message);
    if(error.status===401){
     if(hosted){
      const key=calendarCacheKey();if(key)localStorage.removeItem(key);
@@ -874,9 +874,18 @@ if('serviceWorker' in navigator){
  // new version whenever it returns to the foreground (at most every 30 minutes).
  const hadController=!!navigator.serviceWorker.controller;let reloading=false,lastCheck=Date.now();
  navigator.serviceWorker.register('/sw.js').then(registration=>{
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastCheck>30*60e3){lastCheck=Date.now();registration.update().catch(()=>{});}});
+  const check=()=>{if(document.visibilityState==='visible'&&Date.now()-lastCheck>30*60e3){lastCheck=Date.now();registration.update().catch(()=>{});}};
+  document.addEventListener('visibilitychange',check);
+  // A wall display never leaves the foreground, and may have been offline when a version came out.
+  setInterval(check,60e3);window.addEventListener('online',()=>{lastCheck=0;check();});
  }).catch(()=>{});
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloading)$('#updateBar').classList.remove('hidden');});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloading){updateWaiting=true;$('#updateBar').classList.remove('hidden');}});
+ // Nobody may tap Reload on a wall display, so it takes the new version once it has been left alone for
+ // ten minutes with nothing open or half typed.
+ let updateWaiting=false,lastTouch=Date.now();const wall=matchMedia('(pointer:coarse) and (min-width:1200px)');
+ for(const type of ['pointerdown','keydown','wheel'])addEventListener(type,()=>{lastTouch=Date.now();},{passive:true,capture:true});
+ const typing=()=>$$('input:not([type]),input[type=text],input[type=search],textarea').some(field=>field.checkVisibility()&&field.value!==field.defaultValue);
+ setInterval(()=>{if(!updateWaiting||reloading||!wall.matches||!navigator.onLine||Date.now()-lastTouch<10*60e3||$('dialog[open]')||typing())return;reloading=true;location.reload();},60e3);
  $('#reloadApp').onclick=()=>{reloading=true;location.reload();};
  $('#dismissUpdate').onclick=()=>$('#updateBar').classList.add('hidden');
 }
@@ -900,7 +909,7 @@ async function finishHearthSignIn(){
 }
 function loginError(error){
  const message=error?.message||'';
- if(!/Failed to fetch|NetworkError/.test(message))return message||'Authentication failed. Try again.';
+ if(!unreachable(message))return message||'Authentication failed. Try again.';
  return hosted?'Could not reach hosted Hearth. Check your connection and try again.':'Could not reach server. Verify your PocketBase URL (e.g. https://ebook.krugcloud.com).';
 }
 

@@ -135,7 +135,7 @@ test('one hosted Google sign-in loads calendars and household sync',async({page,
  await page.reload();
  await expect(page.locator('#groceryList')).toContainText('Olive oil');
  await expect(page.locator('#pbAccountText')).toHaveText('owner');
- await expect(page.locator('#homeStatus')).toContainText('Sync needs attention');
+ await expect(page.locator('#homeStatus')).toContainText('Offline · showing what’s saved here');
  await page.locator('[data-app=calendar]').click();
  await expect(page.locator('.event-chip').filter({hasText:'Fixture meeting'})).toBeVisible();
  await page.click('#pbAccountBtn');

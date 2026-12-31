@@ -366,6 +366,9 @@
  .card-heading{margin-bottom:10px}
  #homeWorkspace>.section-tabs{margin-bottom:10px}
 
+ /* A sync problem shares the header's gap instead of taking a row from every page. */
+ #homeWorkspace#homeWorkspace:not([data-screen=home])>.home-heading>.storage-badge{position:fixed;top:54px;right:var(--page-gutter);z-index:2;height:16px;min-height:0;margin:0;padding:0;font-size:12px;line-height:16px}
+
  /* Home: the date shares its line with the sync note; a meal and its buttons take one row. */
  #homeWorkspace[data-screen=home] .home-heading{align-items:center;margin-bottom:10px}
  #homeWorkspace[data-screen=home] .home-heading .storage-badge{margin-bottom:0}
