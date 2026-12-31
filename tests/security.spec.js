@@ -89,3 +89,18 @@ test('Fits every screen and passes accessibility checks',async({page,baseURL})=>
   }
  }
 });
+
+test.describe('On a wide screen',()=>{
+ test.use({hasTouch:true,isMobile:true});
+ test('The cameras fill the page without scrolling',async({page,baseURL})=>{
+  await open(page,baseURL);
+  for(const [width,height] of [[1487,847],[1280,672],[1920,1080]]){
+   await page.setViewportSize({width,height});await expect(page.locator('.security-camera img:visible')).toHaveCount(3);
+   const area=await page.locator('#securityCameras').boundingBox(),tiles=await Promise.all([0,1,2].map(n=>page.locator('.security-camera').nth(n).boundingBox())),below=height-area.y-area.height;
+   expect(below).toBeGreaterThanOrEqual(0);expect(below).toBeLessThan(40);
+   expect(tiles[0].height).toBeGreaterThan(tiles[1].height*2);expect(tiles[2].y).toBeGreaterThan(tiles[1].y+tiles[1].height);
+   expect(await page.locator('#securityWorkspace').evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+   if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/fill-${width}.png`});
+  }
+ });
+});
