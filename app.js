@@ -16,6 +16,7 @@ import {pb as pocketbase} from './pocketbase.js';
 import {loadAccountBackend} from './account-backend.js';
 import {installMedia} from './media-ui.js';
 import {installSecurity} from './security-ui.js';
+import {installAlarmVoice} from './alarm-voice.js';
 import {syncDetailsMarkup} from './sync-details.js';
 const {provider,client:pb,emailAuth=false}=await loadAccountBackend(pocketbase);
 const hosted=provider!=='pocketbase';
@@ -104,11 +105,13 @@ async function api(url,options={}){
 const post=(url,body,method='POST')=>api(url,{method,body:JSON.stringify(body)});
 const media=installMedia({account:hostedAccountId,request:signal=>api('/api/media',{signal})});
 // Security answers with pictures as well as JSON, so it takes the response itself.
-const security=installSecurity({account:hostedAccountId,visible:()=>state.app==='security',toast,request:async(url,options)=>{
+const securityRequest=async(url,options)=>{
  const response=await pb.hearthRequest(url,{cache:'no-store',credentials:'same-origin',...options});
  if(response.ok)return response;
  throw Object.assign(new Error((await response.json().catch(()=>null))?.error||'Hearth can’t reach the alarm. Use the UniFi Protect app.'),{status:response.status});
-}});
+};
+const security=installSecurity({account:hostedAccountId,visible:()=>state.app==='security',toast,request:securityRequest,onAlarms:alarms=>alarmVoice.hear(alarms)});
+const alarmVoice=installAlarmVoice({account:hostedAccountId,request:securityRequest,read,write,toast});
 function notice(message=''){$('#calendarNotice').textContent=message;$('#calendarNotice').classList.toggle('hidden',!message);}
 // Household identity is independent of the connected Google calendar.
 let householdStore=null,unsubscribeHousehold=null,lastSettingsStore=null,lastSettingsView=null;
@@ -212,7 +215,7 @@ async function saveHouseholdChange(collection,label,changes,expected=null){
 const householdBatch=(label,changes,expected=null)=>saveHouseholdChange('items',label,changes,expected);
 async function uploadDeviceDataToPocketBase(){if(!householdStore)throw Error('Sign in first.');await loadPocketBaseData();const local=read('hearth-home',{}),existing=householdStore.view('items');const changes=kinds.flatMap(k=>(local[k]||[]).filter(i=>!existing.some(x=>x.id===i.id)).map(i=>({item:{...i,kind:k,assignedTo:state.members.includes(i.assignedTo)?i.assignedTo:'',rotation:(i.rotation||[]).filter(m=>state.members.includes(m))}})));for(let i=0;i<changes.length;i+=200)await householdBatch('Import device data',changes.slice(i,i+200));toast(changes.length?'Device lists imported; matching IDs were kept.':'These device lists are already imported.');}
 
-function updatePocketBaseUI(){
+function updatePocketBaseUI(){alarmVoice.sync();
  const isAuth=pb.isAuthenticated()&&!hostedRecovery;
  const accountText=$('#pbAccountText'),accountBtn=$('#pbAccountBtn');
  if(accountText){
@@ -863,7 +866,7 @@ document.addEventListener('pointerdown',e=>{
 window.addEventListener('online',async()=>{if(state.app==='media')media.load();else if(state.app==='security')security.load();await initConnection();await flushQueue();});
 if(provider==='supabase')window.addEventListener('storage',event=>{
  if((event.key===pb.storageKey||event.key===null)&&pb.isAuthenticated()&&!calendarCacheKey()){
-  media.clear();security.clear();resetCalendar();$('#shareDialog').close();$('#eventDialog').close();updateCalendarActions();render();renderDashboard();
+  media.clear();security.clear();alarmVoice.sync();resetCalendar();$('#shareDialog').close();$('#eventDialog').close();updateCalendarActions();render();renderDashboard();
  }
 });
 window.addEventListener('offline',()=>{state.verified=false;renderSyncDetails();toast('Offline · your changes will wait to sync');});
@@ -961,7 +964,7 @@ $('#pbDisconnectBtn').onclick=()=>{
   $('#syncStatus').textContent='Sign in to see your calendars';
  }
  pb.logout();leaveHousehold();$('#settingsDialog').close();$('#accountDialog').close();
- media.clear();security.clear();
+ media.clear();security.clear();alarmVoice.sync();
  if(hosted)updateCalendarActions();
  if(hostedCalendar)post('/api/google/status',{},'DELETE').catch(()=>{});
  localStorage.removeItem('hearth-guest');

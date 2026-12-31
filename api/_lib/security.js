@@ -49,10 +49,15 @@ const ask=(config,path,options={})=>fetch(config.root+'/api/'+path,{
  body:options.body?JSON.stringify(options.body):undefined
 });
 async function readState(config,entity){
- try{const response=await ask(config,'states/'+entity);return response.ok?String((await response.json())?.state??''):'';}
- catch{return '';}
+ try{const response=await ask(config,'states/'+entity);const body=response.ok?await response.json():null,since=Date.parse(body?.last_changed);
+  return {state:String(body?.state??''),age:Number.isFinite(since)?Math.max(0,Math.round((Date.now()-since)/1000)):null};}
+ catch{return {state:'',age:null};}
 }
-const readAlarms=config=>Promise.all(config.alarms.map(async({name,entity},id)=>({id,name,state:alarmState(await readState(config,entity))})));
+const readAlarms=config=>Promise.all(config.alarms.map(async({name,entity},id)=>{
+ const {state:value,age}=await readState(config,entity),state=alarmState(value);
+ // How long a countdown has been running, in seconds, so Hearth can say how much of it is left.
+ return {id,name,state,...['arming','pending'].includes(state)&&age!=null?{age}:{}};
+}));
 
 async function picture(config,id,res){
  const camera=/^\d{1,2}$/.test(id)?config.cameras[Number(id)]:null;

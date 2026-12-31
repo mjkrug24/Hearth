@@ -860,6 +860,9 @@ dialog .people-list li{padding:0}
 .security-camera-name{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 18px}
 .security-camera-name strong{font-size:17px;font-weight:600}.security-camera-name small{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .security-resume{display:block;margin:18px auto 0}
+.security-voice{display:flex;align-items:center;gap:12px;width:fit-content;min-height:48px;margin:18px 0 0;font-size:15px;cursor:pointer}.security-voice input{width:20px;height:20px;margin:0}
+#alarmVoiceWake{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:44;min-height:48px;padding:0 22px;border-radius:999px;background:var(--text);color:var(--bg);box-shadow:var(--shadow)}
+@media(max-width:700px){#alarmVoiceWake{bottom:calc(88px + env(safe-area-inset-bottom))}}
 #securityPin{width:min(360px,calc(100vw - 24px))}
 #securityPinInput{width:100%;box-sizing:border-box;min-height:56px;text-align:center;font-size:28px;letter-spacing:.35em}
 #securityPinError{min-height:1.5em;margin:8px 0}

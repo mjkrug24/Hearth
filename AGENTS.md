@@ -13,7 +13,7 @@ Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js`
 | Home, tasks, Quick Add | `household-ui.js`, `task-people.js`, `today-board.js`, `quick-add.js`, `household-model.js` | `household-ui.spec.js`, `task-columns.spec.js`, `new-workflows.spec.js` |
 | Calendar, Google connection | `app.js`, `calendar-month.js`, `calendar-model.js`, `planning.js`, `api/google/`, `api/oauth/` | `ui.spec.js`, `supabase-flow.spec.js` |
 | Accounts, storage, sync, backups | `app.js`, `account-backend.js`, `household-store.js`, `offline.js`, `settings-merge.js`, `sync-details.js`, `backup.js` | `sync-recovery.spec.js`, `supabase-flow.spec.js`, `backup.spec.js` |
-| Security (alarm, cameras) | `security-ui.js`, `live-video.js`, `api/_lib/security.js` (served by `api/media.js`) | `security.spec.js` |
+| Security (alarm, cameras) | `security-ui.js`, `live-video.js`, `alarm-voice.js` (spoken warnings), `api/_lib/security.js` (served by `api/media.js`) | `security.spec.js` |
 | Media | `media-ui.js`, `api/media.js` | `media.spec.js` |
 
 `styles.css` covers the shell and Calendar. `warm.css` covers household screens and the shared theme. `calm.css` loads last and holds the current look: theme tokens, navigation, cards, and the Today page.

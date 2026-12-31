@@ -14,12 +14,13 @@ export function summary(alarms){
  return {tone:'off',title:'Disarmed',detail:'The alarm is off.',on:false};
 }
 
-export function installSecurity({account,request,visible,toast}){
+export function installSecurity({account,request,visible,toast,onAlarms}){
  const $=selector=>document.querySelector(selector),page=$('#securityWorkspace');
  page.innerHTML=`<div class="security-page"><div class="home-heading"><h1 id="securityTitle">Security</h1></div>
   <p id="securityMessage" class="security-message" role="status"></p>
   <section id="securityAlarm" class="card security-alarm hidden" aria-label="Alarm"><div class="security-state" role="status"><span class="security-shield" aria-hidden="true"></span><div><strong id="securityStateTitle"></strong><p id="securityStateDetail"></p></div></div><div class="security-actions" id="securityActions"></div></section>
   <section id="securityCameras" class="security-cameras" aria-label="Cameras"></section>
+  <label class="check security-voice"><input type="checkbox" id="alarmVoice"> <span>Say alarm warnings out loud on this device</span></label>
   <button type="button" class="button security-resume hidden" id="securityResume">Cameras paused. Tap to resume</button></div>`;
  document.body.insertAdjacentHTML('beforeend',`<dialog id="securityPin" aria-labelledby="securityPinTitle"><form><div class="dialog-heading"><h2 id="securityPinTitle">Enter PIN to disarm</h2><button type="button" class="icon" data-close aria-label="Close PIN">×</button></div><input id="securityPinInput" type="password" inputmode="none" autocomplete="off" maxlength="10" pattern="[0-9]{4,10}" required aria-label="PIN"><p id="securityPinError" class="error" role="alert"></p><div class="security-keys">${[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" class="button" data-key="${n}">${n}</button>`).join('')}<button type="button" class="button" data-key="back" aria-label="Delete last digit">⌫</button><button type="button" class="button" data-key="0">0</button><button class="primary">Disarm</button></div></form></dialog>
  <dialog id="securityCamera" aria-labelledby="securityCameraTitle"><div class="dialog-heading"><h2 id="securityCameraTitle"></h2><button type="button" class="icon" data-close aria-label="Close camera">×</button></div><div id="securityCameraView"><img id="securityCameraImage" alt=""><video id="securityCameraVideo" muted autoplay playsinline disablepictureinpicture hidden></video></div><p id="securityCameraNote" class="muted" role="status"></p></dialog>`);
@@ -61,7 +62,7 @@ export function installSecurity({account,request,visible,toast}){
    if(id!==run)return;
    if(result.status==='setup'){say('Security isn’t connected yet. Add Home Assistant’s details in Hearth’s server settings.');return;}
    // An answer asked for before a button was pressed is already out of date.
-   if(seen===change&&!busy){alarms=result.alarms;say('');draw();}
+   if(seen===change&&!busy){alarms=result.alarms;say('');draw();onAlarms?.(alarms);}
    if(drawCameras(result.cameras))for(const camera of cameras)start(camera);
    soon=alarms.some(alarm=>['arming','pending'].includes(alarm.state));
   }catch(error){
@@ -131,7 +132,7 @@ export function installSecurity({account,request,visible,toast}){
   busy=true;change++;draw();
   try{
    const result=await request('/api/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal}).then(response=>response.json());
-   alarms=result.alarms;return true;
+   alarms=result.alarms;onAlarms?.(alarms);return true;
   }finally{busy=false;change++;if(account()&&visible()){draw();checkIn(1200);}}
  }
  $('#securityActions').onclick=async event=>{

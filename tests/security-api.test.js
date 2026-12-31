@@ -6,7 +6,7 @@ import {alarmState,checkPin,namedEntities,securityConfig} from '../api/_lib/secu
 const project='https://hearth.example.test',house='https://house.example.test',owner='owner@example.test';
 const away='alarm_control_panel.nvr_away',night='alarm_control_panel.nvr_night';
 let person=0;
-function setup(t,{states={[away]:'disarmed',[night]:'disarmed'},email=owner,confirmed='2025-01-01',env={},broken=false}={}){
+function setup(t,{states={[away]:'disarmed',[night]:'disarmed'},email=owner,confirmed='2025-01-01',env={},broken=false,changed}={}){
  const values={HEARTH_BACKEND:'supabase',SUPABASE_URL:project,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',HOME_ASSISTANT_URL:house+'/',HOME_ASSISTANT_TOKEN:'house-token',
   SECURITY_PIN:'4826',SECURITY_OWNER_EMAIL:owner,SECURITY_ALARMS:`Away=${away}, Night=${night}`,SECURITY_CAMERAS:'Front Doorbell=camera.front_door',...env};
  for(const [name,value] of Object.entries(values)){const previous=process.env[name];process.env[name]=value;t.after(()=>{if(previous===undefined)delete process.env[name];else process.env[name]=previous;});}
@@ -16,7 +16,7 @@ function setup(t,{states={[away]:'disarmed',[night]:'disarmed'},email=owner,conf
   if(target.origin===project)return options.headers.Authorization==='Bearer valid-session'?Response.json({id,email,email_confirmed_at:confirmed}):new Response('',{status:401});
   assert.equal(target.origin,house);assert.equal(options.headers.Authorization,'Bearer house-token');
   if(broken)throw Error('offline');
-  if(target.pathname.startsWith('/api/states/'))return Response.json({state:states[target.pathname.slice(12)],attributes:{secret:'x'}});
+  if(target.pathname.startsWith('/api/states/'))return Response.json({state:states[target.pathname.slice(12)],attributes:{secret:'x'},last_changed:changed});
   if(target.pathname==='/api/camera_proxy/camera.front_door')return new Response('jpeg',{headers:{'Content-Type':'image/jpeg'}});
   const body=JSON.parse(options.body);calls.push([target.pathname.split('/').pop(),body.entity_id]);
   for(const entity of [body.entity_id].flat())states[entity]=target.pathname.endsWith('alarm_disarm')?'disarmed':'arming';
@@ -108,4 +108,9 @@ test('Live video is refused for other cameras, bad requests and other people, an
  assert.equal((await send({action:'live',camera:0},{authorization:''})).code,401);assert.deepEqual(seen,[]);
  const none=await send({action:'live',camera:0,offer:'v=0 offer'});assert.equal(none.code,502);assert.deepEqual(none.body,{error:'No live video from this camera.'});
  socket(t,[],{accept:false});assert.equal((await send({action:'live',camera:0})).code,502);
+});
+test('A countdown comes with how long it has been running',async t=>{
+ setup(t,{states:{[away]:'pending',[night]:'disarmed'},changed:new Date(Date.now()-7000).toISOString()});
+ const [first,second]=(await send()).body.alarms;
+ assert.equal(first.state,'pending');assert(first.age>=7&&first.age<=8);assert.equal('age' in second,false);
 });
