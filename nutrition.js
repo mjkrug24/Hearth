@@ -206,3 +206,19 @@ export function mealFit(recipe,targets,consumed){
  const reason=strongest?`${Math.round(values[strongest])} g ${strongest} of ${Math.round(remaining[strongest])} g left`:'Daily targets reached';
  return {score,reason};
 }
+
+// What a serving would leave of someone's day: "820 kcal, 62 g protein, 110 g carbs left · 5 g fat over".
+export function mealEffect(recipe,targets,consumed,calories){
+ if(!recipe?.macros||!targets)return '';
+ const serving=recipeMacros(recipe),left=[],over=[];
+ const add=(amount,unit)=>{const value=Math.round(amount);(value<0?over:left).push(`${Math.abs(value).toLocaleString('en-US')} ${unit}`);};
+ add(macroCalories(targets)-calories-macroCalories(serving),'kcal');
+ for(const name of macroNames)add(Number(targets[name])-Number(consumed[name]||0)-serving[name],'g '+name);
+ return [left.length?left.join(', ')+' left':'',over.length?over.join(', ')+' over':''].filter(Boolean).join(' · ');
+}
+
+// One fit for everyone sharing a meal: the average score, so a recipe that suits both people comes first.
+export function sharedMealFit(recipe,days){
+ const fits=days.flatMap(day=>{const fit=mealFit(recipe,day.targets,day.consumed);return fit?[{...fit,label:day.label}]:[];});
+ return fits.length?{score:fits.reduce((sum,fit)=>sum+fit.score,0)/fits.length,reason:fits.length===1?fits[0].reason:'',fits}:null;
+}

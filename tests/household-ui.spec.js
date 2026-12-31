@@ -226,7 +226,7 @@ test('Food logs can be corrected, repeated on another day, and restored after re
  expect(logs.find(row=>row.date===day).macros).toEqual({protein:7.5,carbs:1.5,fat:6});
  await go(page,'Home');await expect(page.locator('#homeMacroSummary')).toContainText('7.5');
  await page.setViewportSize({width:390,height:844});await go(page,'Meals');await page.locator('[data-meal-view=recipes]').click();
- await expect(page.locator('[data-meal-view=recipes]')).toHaveAttribute('aria-selected','true');await expect(page.locator('#recipesPanel h2')).toBeInViewport();
+ await expect(page.locator('[data-meal-view=recipes]')).toHaveAttribute('aria-selected','true');await expect(page.locator('#addRecipeBtn')).toBeInViewport();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 

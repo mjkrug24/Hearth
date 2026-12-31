@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,nutritionDescription,recipeIngredientNutrition} from '../nutrition.js';
+import {normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealFit,mealEffect,sharedMealFit,nutritionDescription,recipeIngredientNutrition} from '../nutrition.js';
 import {hasIngredient,normalizeCustomRecipe} from '../recipes.js';
 
 const targets={protein:100,carbs:100,fat:40};
@@ -111,4 +111,14 @@ test('ingredient lookup treats punctuation in label names literally',()=>{
  assert.equal(hasIngredient([{name:'cereal [brand'}],'cereal [brand'),true);
  assert.equal(hasIngredient([{name:'cereal X brand'}],'cereal . brand'),false);
  assert.equal(hasIngredient([{name:'constructor'}],'constructor'),true);
+});
+
+test('a serving’s effect lists what is left and what goes over, and a shared fit averages everyone',()=>{
+ const meal={macros:{protein:20,carbs:30,fat:10}},consumed={protein:50,carbs:80,fat:10};
+ assert.equal(mealEffect(meal,targets,consumed,610),'260 kcal, 30 g protein, 20 g fat left · 10 g carbs over');
+ assert.equal(mealEffect(meal,null,consumed,610),'');assert.equal(mealEffect({},targets,consumed,610),'');
+ const days=[{label:'Mike',targets,consumed},{label:'Emilee',targets,consumed:{protein:0,carbs:0,fat:0}}],fits=days.map(day=>mealFit(meal,day.targets,day.consumed));
+ assert.equal(sharedMealFit(meal,days).score,(fits[0].score+fits[1].score)/2);
+ assert.equal(sharedMealFit(meal,days.slice(0,1)).reason,fits[0].reason);
+ assert.equal(sharedMealFit(meal,[]),null);
 });

@@ -736,6 +736,11 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 .who-ate label span{display:flex;align-items:center;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;font-size:15px;font-weight:600;color:var(--muted)}
 .who-ate input:checked+span{background:var(--brand-wash);border-color:var(--brand);color:var(--brand)}
 .who-ate input:focus-visible+span{outline:2px solid var(--brand);outline-offset:2px}
+.recipe-for:not(.hidden){display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0}
+#recipeForLabel{font-size:14px;color:var(--muted)}
+.recipe-heading-actions{margin-left:auto}
+.recipe-button .recipe-effect{margin-top:6px}
+.recipe-effect b{color:var(--text)}
 .who-ate-each{margin:8px 0 0;font-size:13px}
 .people-list{list-style:none;margin:0 0 10px;padding:0}
 .people-list li{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}
