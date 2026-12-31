@@ -860,7 +860,14 @@ dialog .people-list li{padding:0}
 .security-camera-name{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 18px}
 .security-camera-name strong{font-size:17px;font-weight:600}.security-camera-name small{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .security-resume{display:block;margin:18px auto 0}
-.security-voice{display:flex;align-items:center;gap:12px;width:fit-content;min-height:48px;margin:18px 0 0;font-size:15px;cursor:pointer}.security-voice input{width:20px;height:20px;margin:0}
+.security-voice{display:flex;align-items:center;gap:12px;width:fit-content;min-height:48px;margin:18px 0 0;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer}
+.security-voice:has(:checked){color:var(--brand)}
+/* A switch rather than a tick box: it takes effect at once. */
+.security-voice input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:52px;height:30px;min-height:0;margin:0;padding:0;border:2px solid var(--field-line);border-radius:999px;background:var(--card);cursor:pointer}
+.security-voice input::before{content:'';position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--field-line);transition:transform var(--motion-base) var(--ease-out),background-color var(--motion-fast)}
+.security-voice input:checked{background:var(--brand);border-color:var(--brand)}
+.security-voice input:checked::before{background:var(--on-action);transform:translateX(22px)}
+@media(forced-colors:active){.security-voice input::before{background:ButtonText}.security-voice input:checked::before{background:Highlight}}
 #alarmVoiceWake{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:44;min-height:48px;padding:0 22px;border-radius:999px;background:var(--text);color:var(--bg);box-shadow:var(--shadow)}
 @media(max-width:700px){#alarmVoiceWake{bottom:calc(88px + env(safe-area-inset-bottom))}}
 #securityPin{width:min(360px,calc(100vw - 24px))}

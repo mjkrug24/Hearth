@@ -15,7 +15,7 @@ const last=page=>expect.poll(async()=>(await said(page)).at(-1),{timeout:12000})
 test('With announcements on, the alarm speaks on any page',async({page,baseURL})=>{
  test.setTimeout(75000);const house=await open(page,baseURL);
  await page.getByRole('button',{name:'Security',exact:true}).click();
- await page.getByRole('checkbox',{name:'Say alarm warnings out loud on this device'}).check();
+ await page.getByRole('switch',{name:'Spoken alerts'}).check();
  await last(page).toBe('Alarm announcements are on.');
  await page.getByRole('button',{name:'Arm Away'}).click();await last(page).toBe('Away alarm is turning on. You have 60 seconds to leave.');
  await page.locator('[data-app=home]').click();
@@ -32,7 +32,7 @@ test('With announcements on, the alarm speaks on any page',async({page,baseURL})
 test('It is off until chosen, and asks for a tap after the page reloads',async({page,baseURL})=>{
  const house=await open(page,baseURL),wake=page.locator('#alarmVoiceWake');
  await expect(wake).toBeHidden();await page.getByRole('button',{name:'Security',exact:true}).click();
- const box=page.getByRole('checkbox',{name:'Say alarm warnings out loud on this device'});
+ const box=page.getByRole('switch',{name:'Spoken alerts'});
  await expect(box).not.toBeChecked();await page.getByRole('button',{name:'Arm Away'}).click();await expect(page.locator('#securityStateTitle')).toHaveText('Arming…');expect(await said(page)).toEqual([]);
  house.alarms[0].state='disarmed';await box.check();await page.reload();
  await expect(wake).toBeVisible();await wake.click();await expect(wake).toBeHidden();
