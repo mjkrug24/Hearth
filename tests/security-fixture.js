@@ -25,7 +25,9 @@ export function sampleHouse(){
   if(house.fail)return route.fulfill({status:502,json:{error:house.fail}});
   if(camera!=null){house.pictures++;return house.dark.has(Number(camera))?route.fulfill({status:502,json:{error:'No picture from this camera.'}}):route.fulfill(samplePicture(Number(camera)));}
   if(request.method()==='POST'){
-   const body=request.postDataJSON();house.sent.push(body);
+   const body=request.postDataJSON();
+   if(body.action==='live')return house.live?house.live(route,body):route.fulfill({status:502,json:{error:'No live video from this camera.'}});
+   house.sent.push(body);
    if(body.action==='arm')house.alarms[body.alarm].state='arming';
    else if(body.pin!=='4826')return route.fulfill({status:403,json:{error:'That PIN isn’t right.'}});
    else for(const alarm of house.alarms)alarm.state='disarmed';
@@ -33,4 +35,25 @@ export function sampleHouse(){
   return route.fulfill({json:{status:'ready',alarms:house.alarms,cameras:house.cameras}});
  };
  return house;
+}
+
+// Plays the house's side of a live camera inside the page: a moving drawing sent over a real connection.
+export function liveCameras(page,house,{dark=[]}={}){
+ house.offers=[];
+ house.live=async(route,{camera,offer})=>{
+  if(!offer)return route.fulfill({json:{iceServers:[]}});
+  house.offers.push(camera);
+  if(dark.includes(camera))return route.fulfill({status:502,json:{error:'No live video from this camera.'}});
+  const reply=await page.evaluate(async({camera,offer})=>{
+   const canvas=document.createElement('canvas'),paint=canvas.getContext('2d');canvas.width=640;canvas.height=360;let n=0;
+   const drawing=setInterval(()=>{paint.fillStyle=`hsl(${n+=4} 40% 45%)`;paint.fillRect(0,0,640,360);},50);
+   const house=new RTCPeerConnection();(window.houses??=[])[camera]={stop(){clearInterval(drawing);house.close();}};
+   for(const track of canvas.captureStream(20).getTracks())house.addTrack(track);
+   const candidates=[];house.onicecandidate=({candidate})=>{if(candidate)candidates.push(candidate.toJSON());};
+   await house.setRemoteDescription({type:'offer',sdp:offer});await house.setLocalDescription(await house.createAnswer());
+   await new Promise(resolve=>setTimeout(resolve,500));
+   return {answer:house.localDescription.sdp,candidates};
+  },{camera,offer});
+  return route.fulfill({json:reply});
+ };
 }

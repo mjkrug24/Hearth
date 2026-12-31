@@ -849,7 +849,7 @@ dialog .people-list li{padding:0}
 .security-cameras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:18px}
 .security-camera{display:block;width:100%;padding:0;overflow:hidden;text-align:left;color:var(--text);cursor:pointer}
 .security-frame{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:#20221a}
-.security-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.security-frame :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .security-wait{color:#e8e4d4}
 .security-camera.stale img{opacity:.45}
 .security-camera-name{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 18px}
@@ -861,7 +861,8 @@ dialog .people-list li{padding:0}
 .security-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .security-keys button{min-height:64px;font-size:22px;padding:0}.security-keys .primary{font-size:16px}
 #securityCamera{width:min(1500px,calc(100vw - 32px));max-width:none}
-#securityCameraImage{display:block;width:100%;max-height:calc(100dvh - 190px);aspect-ratio:16/9;object-fit:contain;background:#20221a;border-radius:12px}
+:is(#securityCameraImage,#securityCameraVideo){display:block;width:100%;max-height:calc(100dvh - 190px);aspect-ratio:16/9;object-fit:contain;background:#20221a;border-radius:12px}
+#securityCameraView>[hidden]{display:none}
 #securityCameraNote{margin:10px 0 0;min-height:1.5em}
 @media(max-width:700px){.security-alarm{padding:18px}.security-actions{width:100%}.security-actions button{flex:1 1 0}.security-state strong{font-size:24px}}
 /* Phones have no room for the name beside Security and Media; the picture stands for it. */

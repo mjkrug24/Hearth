@@ -79,3 +79,33 @@ test('Missing or unsafe settings leave the page unconnected',async t=>{
  assert.deepEqual(namedEntities('A=camera.a, bad, =camera.b, C=camera.c/../x','camera'),[{name:'A',entity:'camera.a'}]);
  assert.equal(securityConfig({HOME_ASSISTANT_URL:'https://u:p@house.example.test'}).root,'');
 });
+
+// Home Assistant's socket: asks for the key, then answers one command with the given messages.
+function socket(t,replies,{accept=true}={}){
+ const seen=[];
+ const real=globalThis.WebSocket;t.after(()=>{globalThis.WebSocket=real;});
+ globalThis.WebSocket=class{
+  constructor(url){seen.push(url);this.say({type:'auth_required'});}
+  say(message){setImmediate(()=>this.onmessage({data:JSON.stringify(message)}));}
+  close(){seen.push('closed');}
+  send(text){const message=JSON.parse(text);seen.push(message);if(message.type==='auth')this.say({type:accept?'auth_ok':'auth_invalid'});else for(const reply of replies)this.say(reply);}
+ };
+ return seen;
+}
+test('Live video: the page gets the introduction and nothing about the house',async t=>{
+ setup(t);let seen=socket(t,[{id:1,type:'result',success:true,result:{configuration:{iceServers:[{urls:'stun:relay.example.test'}]}}}]);
+ assert.deepEqual((await send({action:'live',camera:0})).body,{iceServers:[{urls:'stun:relay.example.test'}]});assert.equal(seen[0],'wss://house.example.test/api/websocket');
+ assert.deepEqual(seen[1],{type:'auth',access_token:'house-token'});
+ seen=socket(t,[{id:1,type:'result',success:true,result:null},{id:1,type:'event',event:{type:'session',session_id:'s'}},{id:1,type:'event',event:{type:'answer',answer:'v=0 answer'}},{id:1,type:'event',event:{type:'candidate',candidate:{candidate:'c1',sdpMLineIndex:0}}}]);
+ const {code,body}=await send({action:'live',camera:0,offer:'v=0 offer'});
+ assert.equal(code,200);assert.deepEqual(body,{answer:'v=0 answer',candidates:[{candidate:'c1',sdpMLineIndex:0}]});
+ assert.deepEqual(seen[2],{id:1,type:'camera/webrtc/offer',entity_id:'camera.front_door',offer:'v=0 offer'});assert.equal(seen.at(-1),'closed');
+});
+test('Live video is refused for other cameras, bad requests and other people, and says so when there is none',async t=>{
+ setup(t);const seen=socket(t,[{id:1,type:'result',success:true},{id:1,type:'event',event:{type:'error',code:'x',message:'secret'}}]);
+ for(const camera of [1,-1,'0','camera.front_door',undefined])assert.equal((await send({action:'live',camera})).code,404);
+ for(const offer of ['',7,'hello','v=0'+'x'.repeat(60001)])assert.equal((await send({action:'live',camera:0,offer})).code,400);
+ assert.equal((await send({action:'live',camera:0},{authorization:''})).code,401);assert.deepEqual(seen,[]);
+ const none=await send({action:'live',camera:0,offer:'v=0 offer'});assert.equal(none.code,502);assert.deepEqual(none.body,{error:'No live video from this camera.'});
+ socket(t,[],{accept:false});assert.equal((await send({action:'live',camera:0})).code,502);
+});

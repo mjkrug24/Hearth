@@ -1,6 +1,7 @@
 import {escapeHTML as esc} from './calendar-model.js';
+import {watchLive} from './live-video.js';
 
-const every=5000,settling=2000,pictureEvery=10000,closeEvery=3000,restAfter=10*60e3;
+const every=5000,settling=2000,pictureEvery=10000,closeEvery=3000,liveAgain=60e3,restAfter=10*60e3;
 // What the page says for each state. An alarm Hearth can't read is never described as off.
 export function summary(alarms){
  const by=state=>alarms.find(alarm=>alarm.state===state);
@@ -21,12 +22,12 @@ export function installSecurity({account,request,visible,toast}){
   <section id="securityCameras" class="security-cameras" aria-label="Cameras"></section>
   <button type="button" class="button security-resume hidden" id="securityResume">Cameras paused. Tap to resume</button></div>`;
  document.body.insertAdjacentHTML('beforeend',`<dialog id="securityPin" aria-labelledby="securityPinTitle"><form><div class="dialog-heading"><h2 id="securityPinTitle">Enter PIN to disarm</h2><button type="button" class="icon" data-close aria-label="Close PIN">×</button></div><input id="securityPinInput" type="password" inputmode="none" autocomplete="off" maxlength="10" pattern="[0-9]{4,10}" required aria-label="PIN"><p id="securityPinError" class="error" role="alert"></p><div class="security-keys">${[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" class="button" data-key="${n}">${n}</button>`).join('')}<button type="button" class="button" data-key="back" aria-label="Delete last digit">⌫</button><button type="button" class="button" data-key="0">0</button><button class="primary">Disarm</button></div></form></dialog>
- <dialog id="securityCamera" aria-labelledby="securityCameraTitle"><div class="dialog-heading"><h2 id="securityCameraTitle"></h2><button type="button" class="icon" data-close aria-label="Close camera">×</button></div><img id="securityCameraImage" alt=""><p id="securityCameraNote" class="muted" role="status"></p></dialog>`);
+ <dialog id="securityCamera" aria-labelledby="securityCameraTitle"><div class="dialog-heading"><h2 id="securityCameraTitle"></h2><button type="button" class="icon" data-close aria-label="Close camera">×</button></div><div id="securityCameraView"><img id="securityCameraImage" alt=""><video id="securityCameraVideo" muted autoplay playsinline disablepictureinpicture hidden></video></div><p id="securityCameraNote" class="muted" role="status"></p></dialog>`);
  const pinDialog=$('#securityPin'),pinInput=$('#securityPinInput'),cameraDialog=$('#securityCamera');
  for(const dialog of [pinDialog,cameraDialog])dialog.querySelector('[data-close]').onclick=()=>dialog.close();
 
  let run=0,controller=null,timers=[],alarms=[],cameras=[],busy=false,change=0,next=0,touched=Date.now(),open=null;
- const pictures=new Map();
+ const pictures=new Map(),lives=new Map();let relays=null;
  const showing=id=>id===run&&visible()&&document.visibilityState==='visible';
  function later(work,wait){const id=run,timer=setTimeout(()=>{timers=timers.filter(other=>other!==timer);if(id===run)work();},wait);timers.push(timer);}
 
@@ -44,7 +45,7 @@ export function installSecurity({account,request,visible,toast}){
  }
  function drawCameras(list){
   if(JSON.stringify(list)===JSON.stringify(cameras))return false;
-  forget();cameras=list;
+  endLives();forget();cameras=list;
   $('#securityCameras').innerHTML=cameras.map(camera=>`<button type="button" class="card security-camera" data-camera="${camera.id}"><span class="security-frame"><img alt="" hidden><span class="security-wait">Loading…</span></span><span class="security-camera-name"><strong>${esc(camera.name)}</strong><small></small></span></button>`).join('');
   return true;
  }
@@ -54,14 +55,14 @@ export function installSecurity({account,request,visible,toast}){
  async function check(){
   const id=run,seen=change;
   if(!showing(id))return;
-  let soon=false;
+  rest();let soon=false;
   try{
    const result=await request('/api/security',{signal:controller.signal}).then(response=>response.json());
    if(id!==run)return;
    if(result.status==='setup'){say('Security isn’t connected yet. Add Home Assistant’s details in Hearth’s server settings.');return;}
    // An answer asked for before a button was pressed is already out of date.
    if(seen===change&&!busy){alarms=result.alarms;say('');draw();}
-   if(drawCameras(result.cameras))for(const camera of cameras)look(camera);
+   if(drawCameras(result.cameras))for(const camera of cameras)start(camera);
    soon=alarms.some(alarm=>['arming','pending'].includes(alarm.state));
   }catch(error){
    if(id!==run)return;
@@ -77,24 +78,53 @@ export function installSecurity({account,request,visible,toast}){
  }
  // Each camera asks for its next picture only after the last one arrives, so a slow camera never piles up requests.
  async function look(camera){
-  const id=run;if(!showing(id)||resting())return;
+  const id=run;if(!showing(id)||resting()||lives.get(camera.id)?.stream)return;
   const tile=$(`[data-camera="${camera.id}"]`);
   try{
-   const url=await fetchPicture(camera);if(id!==run||!tile?.isConnected)return URL.revokeObjectURL(url);
+   const url=await fetchPicture(camera);if(id!==run||!tile?.isConnected||lives.get(camera.id)?.stream)return URL.revokeObjectURL(url);
    const image=tile.querySelector('img'),old=pictures.get(camera.id);
    image.src=url;image.hidden=false;pictures.set(camera.id,url);tile.querySelector('.security-wait').hidden=true;tile.classList.remove('stale');
    tile.querySelector('small').textContent=clock();if(old)URL.revokeObjectURL(old);
   }catch{
-   if(id!==run||!tile?.isConnected)return;
+   if(id!==run||!tile?.isConnected||lives.get(camera.id)?.stream)return;
    tile.classList.add('stale');const wait=tile.querySelector('.security-wait');
-   if(pictures.has(camera.id))tile.querySelector('small').textContent='Not updating';else wait.textContent='No picture';
+   if(pictures.has(camera.id))tile.querySelector('small').textContent='Not updating';else{wait.textContent='No picture';wait.hidden=false;}
   }
   later(()=>look(camera),pictureEvery);
  }
+ // Live video where the camera has it. Pictures show until it starts, and again if it stops.
+ async function live(camera){
+  const id=run;if(!showing(id)||resting()||lives.has(camera.id)||!window.RTCPeerConnection)return;
+  const entry={};lives.set(camera.id,entry);
+  const ask=body=>request('/api/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'live',camera:camera.id,...body}),signal:controller.signal}).then(response=>response.json());
+  const again=()=>{if(lives.get(camera.id)===entry)lives.delete(camera.id);if(id===run)later(()=>live(camera),liveAgain);};
+  try{
+   const {iceServers}=await(relays??=ask({}));if(id!==run||lives.get(camera.id)!==entry)return;
+   entry.watch=watchLive({iceServers,ask,
+    onLive(video,stream){
+     const tile=$(`[data-camera="${camera.id}"]`);if(!tile)return;
+     entry.stream=stream;video.setAttribute('aria-hidden','true');tile.querySelector('.security-frame').append(video);
+     tile.classList.remove('stale');tile.querySelector('.security-wait').hidden=true;tile.querySelector('small').textContent='Live';
+     if(open?.camera.id===camera.id)enlarge(stream);
+    },
+    onEnd(){
+     const was=entry.stream;again();if(id!==run)return;
+     if(open?.camera.id===camera.id)enlarge(null);
+     if(was){look(camera);if(open?.camera.id===camera.id)closer(open);}
+    }});
+  }catch{relays=null;again();}
+ }
+ function endLives(){for(const entry of lives.values())entry.watch?.close();lives.clear();relays=null;}
+ function start(camera){look(camera);live(camera);}
+ function enlarge(stream){
+  const video=$('#securityCameraVideo');video.srcObject=stream;video.hidden=!stream;$('#securityCameraImage').hidden=!!stream;
+  if(stream){video.play().catch(()=>{});$('#securityCameraNote').textContent='Live';}
+ }
  const clock=()=>new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',second:'2-digit'});
- // Pictures stop after ten minutes without a touch. The alarm itself keeps updating.
+ // Pictures and video stop after ten minutes without a touch. The alarm itself keeps updating.
  function resting(){const rest=Date.now()-touched>restAfter;$('#securityResume').classList.toggle('hidden',!rest);return rest;}
- function touch(){const rested=!$('#securityResume').classList.contains('hidden');touched=Date.now();if(rested&&!resting())for(const camera of cameras)look(camera);}
+ function rest(){if(!resting()||!lives.size)return;if(open)enlarge(null);endLives();for(const small of page.querySelectorAll('.security-camera small'))small.textContent='Paused';for(const tile of page.querySelectorAll('.security-camera'))tile.querySelector('.security-wait').hidden=!tile.querySelector('img').hidden;}
+ function touch(){const rested=!$('#securityResume').classList.contains('hidden');touched=Date.now();if(rested&&!resting()){for(const camera of cameras)start(camera);if(open)closer(open);}}
  for(const target of [page,cameraDialog,pinDialog])for(const type of ['pointerdown','keydown'])target.addEventListener(type,touch);
 
  async function send(body){
@@ -128,20 +158,20 @@ export function installSecurity({account,request,visible,toast}){
   const tile=event.target.closest('[data-camera]'),camera=cameras.find(row=>row.id===Number(tile?.dataset.camera));if(!camera)return;
   const image=$('#securityCameraImage');$('#securityCameraTitle').textContent=camera.name;$('#securityCameraNote').textContent='';
   image.alt=camera.name;if(pictures.has(camera.id))image.src=tile.querySelector('img').src;else image.removeAttribute('src');
-  open={camera,url:null};cameraDialog.showModal();closer(open);
+  open={camera,url:null};const stream=lives.get(camera.id)?.stream;enlarge(stream||null);cameraDialog.showModal();closer(open);
  };
  async function closer(view){
-  if(open!==view||!showing(run)||resting())return;
+  if(open!==view||!showing(run)||resting()||lives.get(view.camera.id)?.stream)return;
   try{
-   const url=await fetchPicture(view.camera);if(open!==view)return URL.revokeObjectURL(url);
+   const url=await fetchPicture(view.camera);if(open!==view||lives.get(view.camera.id)?.stream)return URL.revokeObjectURL(url);
    $('#securityCameraImage').src=url;if(view.url)URL.revokeObjectURL(view.url);view.url=url;$('#securityCameraNote').textContent='Updated '+clock();
-  }catch{if(open===view)$('#securityCameraNote').textContent='Not updating. Trying again…';}
+  }catch{if(open===view&&!lives.get(view.camera.id)?.stream)$('#securityCameraNote').textContent='Not updating. Trying again…';}
   later(()=>closer(view),closeEvery);
  }
- cameraDialog.addEventListener('close',()=>{if(open?.url)URL.revokeObjectURL(open.url);open=null;$('#securityCameraImage').removeAttribute('src');});
+ cameraDialog.addEventListener('close',()=>{if(open?.url)URL.revokeObjectURL(open.url);open=null;enlarge(null);$('#securityCameraImage').removeAttribute('src');});
 
  function stop(){
-  run++;controller?.abort();clearTimeout(next);for(const timer of timers)clearTimeout(timer);timers=[];
+  run++;controller?.abort();clearTimeout(next);for(const timer of timers)clearTimeout(timer);timers=[];endLives();
   for(const dialog of [pinDialog,cameraDialog])if(dialog.open)dialog.close();
  }
  // Nothing from the house stays in the page after leaving it or signing out.

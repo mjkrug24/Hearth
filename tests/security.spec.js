@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {sampleHouse,signedIn} from './security-fixture.js';
+import {liveCameras,sampleHouse,signedIn} from './security-fixture.js';
 
 async function open(page,baseURL,house=sampleHouse()){
  await signedIn(page,baseURL,{security:house.answer});await page.goto('/');
@@ -36,6 +36,20 @@ test('Cameras show pictures, open larger, and stop on leaving the page',async({p
  await large.getByRole('button',{name:'Close camera'}).click();
  await page.locator('[data-app=home]').click();await expect(tiles).toHaveCount(0);
  const seen=house.pictures;await page.waitForTimeout(11000);expect(house.pictures).toBe(seen);
+});
+test('Cameras play live, a camera without live video keeps its pictures, and one that stops goes back to them',async({page,baseURL})=>{
+ const house=sampleHouse();liveCameras(page,house,{dark:[2]});await open(page,baseURL,house);
+ const tiles=page.locator('.security-camera');
+ for(const n of [0,1]){await expect(tiles.nth(n).locator('small')).toHaveText('Live',{timeout:15000});await expect(tiles.nth(n).locator('video')).toBeVisible();}
+ const time=()=>tiles.nth(0).locator('video').evaluate(video=>video.currentTime),before=await time();await expect.poll(time).toBeGreaterThan(before+1);
+ await expect(tiles.nth(2).locator('img')).toBeVisible();await expect(tiles.nth(2).locator('video')).toHaveCount(0);await expect(tiles.nth(2).locator('small')).toContainText(':');
+ // Opened larger, the same video plays on.
+ await tiles.nth(0).click();const large=page.locator('#securityCameraVideo');await expect(large).toBeVisible();await expect.poll(()=>large.evaluate(video=>video.videoWidth)).toBeGreaterThan(0);
+ await expect(page.locator('#securityCameraNote')).toHaveText('Live');await page.getByRole('button',{name:'Close camera'}).click();
+ await page.evaluate(()=>window.houses[1].stop());
+ await expect(tiles.nth(1).locator('small')).toContainText(':',{timeout:30000});await expect(tiles.nth(1).locator('video')).toHaveCount(0);await expect(tiles.nth(1).locator('img')).toBeVisible();
+ await expect(tiles.nth(0).locator('small')).toHaveText('Live');expect(house.offers.sort()).toEqual([0,1,2]);
+ await page.locator('[data-app=home]').click();await expect(page.locator('#securityWorkspace video')).toHaveCount(0);
 });
 test('Pictures rest after ten minutes without a touch; the alarm keeps updating',async({page,baseURL})=>{
  await page.clock.install({time:new Date('2026-09-15T14:00:00Z')});

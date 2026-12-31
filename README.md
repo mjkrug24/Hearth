@@ -70,6 +70,8 @@ The Security page arms and disarms UniFi Protect and shows camera pictures, thro
 | `SECURITY_ALARMS` | Names and entities, such as `Away=alarm_control_panel.nvr_away, Night=alarm_control_panel.nvr_night` |
 | `SECURITY_CAMERAS` | Names and entities, such as `Front Doorbell=camera.front_doorbell` |
 
+Cameras play live where Home Assistant offers WebRTC for them, and otherwise show a new picture every ten seconds. Hearth's server makes the introduction (`live-video.js` in the page, `live` in `api/_lib/security.js`); the video goes from the house to the page directly, or through Nabu Casa's relay when away. It pauses after ten minutes without a touch. Browsers play H.264 most reliably, so a camera that connects but shows only pictures may be sending another format.
+
 Wrong PINs lock disarming for five minutes after five tries. The count is kept by each running copy of the server, so it slows guessing and does not replace the Hearth sign-in. `/api/security` shares the `/api/media` function because the hosting plan allows twelve.
 
 ## Calendars

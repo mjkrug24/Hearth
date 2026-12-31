@@ -65,6 +65,47 @@ async function picture(config,id,res){
  res.setHeader('Content-Type',type);res.statusCode=200;return res.end(image);
 }
 
+// Live video goes straight from the house to the page. Home Assistant only introduces the two, over a socket this
+// opens with the key and closes once the introductions are made; the video carries on without it.
+const waitFor=8000,quietFor=500,maxOffer=60_000;
+function askSocket(config,command,onEvent){
+ return new Promise((resolve,reject)=>{
+  const socket=new WebSocket(config.root.replace(/^http/,'ws')+'/api/websocket');let quiet=null;
+  const finish=(error,value)=>{clearTimeout(limit);clearTimeout(quiet);try{socket.close();}catch{/* Already closed. */}if(error)reject(error);else resolve(value);};
+  const limit=setTimeout(()=>finish(Error('timeout')),waitFor);
+  socket.onerror=()=>finish(Error('socket'));socket.onclose=()=>finish(Error('closed'));
+  socket.onmessage=({data})=>{
+   let message;try{message=JSON.parse(data);}catch{return finish(Error('unreadable'));}
+   if(message.type==='auth_required')return socket.send(JSON.stringify({type:'auth',access_token:config.token}));
+   if(message.type==='auth_ok')return socket.send(JSON.stringify({id:1,...command}));
+   if(message.type==='auth_invalid'||message.type==='result'&&!message.success)return finish(Error('refused'));
+   if(message.type==='result'&&!onEvent)return finish(null,message.result);
+   if(message.type!=='event'||!onEvent)return;
+   try{const done=onEvent(message.event);if(done){clearTimeout(quiet);quiet=setTimeout(()=>finish(null,done),quietFor);}}
+   catch(error){finish(error);}
+  };
+ });
+}
+async function live(config,{camera:id,offer}){
+ const camera=Number.isInteger(id)?config.cameras[id]:null;
+ if(!camera)throw failure('No such camera.',404);
+ try{
+  if(offer===undefined){
+   const answer=await askSocket(config,{type:'camera/webrtc/get_client_config',entity_id:camera.entity});
+   return {iceServers:answer?.configuration?.iceServers||[]};
+  }
+  if(typeof offer!=='string'||!offer.startsWith('v=0')||offer.length>maxOffer)throw failure('Unknown request.',400);
+  const reply={answer:'',candidates:[]};
+  // Ways to connect follow the answer one by one; half a second of silence means that was all of them.
+  return await askSocket(config,{type:'camera/webrtc/offer',entity_id:camera.entity,offer},event=>{
+   if(event.type==='error')throw Error('refused');
+   if(event.type==='answer')reply.answer=event.answer;
+   if(event.type==='candidate')reply.candidates.push(event.candidate);
+   return reply.answer?reply:null;
+  });
+ }catch(error){throw error.status?error:failure('No live video from this camera.',502);}
+}
+
 async function change(config,user,body){
  const {action,alarm:id,pin}=body&&typeof body==='object'?body:{};
  const before=await readAlarms(config);
@@ -95,6 +136,7 @@ export default async function handler(req,res){
  if(!user.email_confirmed_at||String(user.email||'').toLowerCase()!==config.owner)return res.status(403).json({error:'Security is only available to the household’s main account.'});
  try{
   if(req.method==='GET'&&req.query?.camera!=null)return await picture(config,String(req.query.camera),res);
+  if(req.method==='POST'&&req.body?.action==='live')return res.status(200).json(await live(config,req.body));
   const alarms=req.method==='POST'?await change(config,user,req.body):await readAlarms(config);
   return res.status(200).json({status:'ready',alarms,cameras:config.cameras.map(({name},id)=>({id,name}))});
  }catch(error){
