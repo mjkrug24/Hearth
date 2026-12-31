@@ -354,3 +354,110 @@
  #recipeDialog .recipe-columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 32px}
  #recipeDialog .recipe-hero,#recipeDialog .recipe-hero img{max-height:220px;height:220px}
 }
+
+/* Short touch screens (a 21" 1080p wall display gives the page about 1280 by 670): the same layout with less
+   air around it, so each page shows its content instead of its form. Buttons keep a finger's size. */
+@media(pointer:coarse) and (min-width:1200px) and (max-height:760px){
+ :root{--page-gutter:24px;--gap:14px}
+ .topbar{height:60px;padding-block:8px}
+ main{height:calc(100dvh - 60px)}
+ :is(#homeWorkspace,#mediaWorkspace,#securityWorkspace){padding:10px var(--page-gutter) 20px}
+ .card{padding:16px 18px}
+ .card-heading{margin-bottom:10px}
+ #homeWorkspace>.section-tabs{margin-bottom:10px}
+
+ /* Home: the date shares its line with the sync note; a meal and its buttons take one row. */
+ #homeWorkspace[data-screen=home] .home-heading{align-items:center;margin-bottom:10px}
+ #homeWorkspace[data-screen=home] .home-heading .storage-badge{margin-bottom:0}
+ .home-heading h1{font-size:28px}
+ #dashboard .today-main{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+ .today-section,.summary-card{padding:14px 16px}
+ .today-section h2{margin-bottom:8px}
+ .timeline-item{grid-template-columns:56px minmax(0,1fr);gap:24px;padding:5px 0}
+ .timeline-item:before{left:63px;top:15px}
+ .day-timeline:before{left:67px}
+ .day-timeline .dinner-preview{margin:0;padding:8px 10px;gap:12px}
+ .day-timeline .dinner-thumb{width:48px;height:48px}
+ .todo-list .todo-task{min-height:44px;padding:8px 0}
+ #dashboard .today-section>.today-actions{padding-top:6px}
+ .shop-list>li{padding:5px 0}
+ .summary-people{gap:6px}
+ .summary-people section+section{padding-top:6px}
+ #homeMacroSummary .macro-rings{grid-template-columns:minmax(0,80px) repeat(3,minmax(0,54px))}
+ @container today-plan (min-width:420px){
+  #dashboard .day-timeline .dinner-preview{align-items:center}
+  #dashboard .day-timeline .dinner-preview>div{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center}
+  #dashboard .day-timeline .dinner-preview .meal-flow{display:contents}
+  #dashboard .day-timeline .dinner-preview>div>*,#dashboard .day-timeline .dinner-preview .meal-flow>*{grid-column:1}
+  #dashboard .day-timeline .dinner-preview .meal-stage{margin:2px 0 0}
+  #dashboard .day-timeline .dinner-preview .meal-flow-actions{grid-column:2;grid-row:1/span 3}
+  #dashboard .day-timeline .dinner-preview .meal-flow-actions>.primary{flex:none;padding:8px 14px}
+ }
+
+ /* Calendar: all five weeks fit. "+N more" sits beside the day's number, which leaves its line for an event. */
+ #calendarWorkspace{margin:2px var(--page-gutter) 12px 0}
+ #calendarWorkspace .toolbar{padding:8px 14px 6px}
+ #calendarFooter{display:none}
+ .month-infinite .weekdays{height:26px}
+ #calendarWorkspace .month-infinite .day-cell{position:relative;padding:2px 4px}
+ #calendarWorkspace .month-infinite .day-num{min-height:26px;height:26px}
+ #calendarWorkspace .month-infinite .day-cell:not(.month-start) .day-num{width:26px}
+ #calendarWorkspace .month-infinite :is(.event-chip,.cal-task){margin:2px 0}
+ #calendarWorkspace .month-infinite .more-events{position:absolute;top:2px;right:1px;width:auto;min-height:26px;margin:0;padding:0 3px;font-size:12px}
+ /* "Dec 1" is wide enough to meet it in a narrow column. */
+ #calendarWorkspace .month-infinite .month-start:has(.more-events) .day-num{margin-left:2px}
+ #sidebar{padding-top:4px}
+ #sidebar .mini{margin-bottom:10px}
+
+ /* Tasks: the two extras share a line until one is opened. */
+ #tasksPanel #taskForm{margin-top:0}
+ #tasksPanel #taskForm>details.task-options{grid-column:1;border:0;padding:0}
+ #tasksPanel #taskForm>details.task-options~details.task-options{grid-column:2/-1}
+ #tasksPanel #taskForm:has(>details[open])>details.task-options{grid-column:1/-1}
+ #tasksPanel .task-filter{margin-top:0}
+ #taskList{margin-top:10px}
+
+ /* Meals. */
+ #homeWorkspace #mealTodayPanel{gap:var(--gap)}
+ #homeWorkspace #mealTodayPanel>.today-meal-heading{margin-top:-56px}
+ #todayMealsColumn .today-meals{gap:10px}
+ .today-meals>.planned-meal{padding:14px 16px}
+ .macro-people{gap:12px;margin-top:0}
+ #homeWorkspace[data-screen=meals] .week-plan>p.muted{display:none}
+ #homeWorkspace[data-screen=meals] #mealWeekSummary{margin:4px 0 0}
+ #homeWorkspace[data-screen=meals] #mealWeekGrid{gap:8px;margin-top:10px}
+ #homeWorkspace[data-screen=meals] .meal-day{gap:8px;padding:8px}
+ #homeWorkspace[data-screen=meals] .meal-day .planned-meal{position:relative;padding:8px}
+ .meal-day .planned-meal-photo{aspect-ratio:2/1;margin-bottom:6px}
+ /* The menu sits on the photo's corner instead of taking a row of its own. */
+ .meal-day .planned-meal.has-photo .meal-menu{position:absolute;top:10px;right:10px;margin:0}
+ .meal-day .planned-meal.has-photo .meal-menu>summary{border-color:transparent}
+ #homeWorkspace[data-screen=meals] .recipe-filters{flex-wrap:nowrap;margin:12px 0 14px}
+ #homeWorkspace[data-screen=meals] .recipe-filters input[type=search]{flex:1 1 200px;min-width:0}
+ #homeWorkspace[data-screen=meals] .recipe-filters select{min-width:140px}
+ #homeWorkspace[data-screen=meals] .recipe-filters label.check{padding:0 14px 0 10px}
+ #homeWorkspace[data-screen=meals] #recipeList .recipe-art{aspect-ratio:16/8}
+ #homeWorkspace[data-screen=meals] #recipeList>.recipe-button>span:nth-child(2){padding:10px 14px 14px}
+
+ /* Shopping: amounts and labels appear once an item has a name, as on phones, so the lists start higher. */
+ #groceryForm:has([name=name]:placeholder-shown) .grocery-options,
+ #pantryForm:has(>input[name=name]:placeholder-shown)>:is(input[name=amount],select[name=unit],.compact-field,.pantry-nutrition){display:none}
+ .shopping-tools{gap:8px}
+ .shopping-tools .button{padding-inline:12px;font-size:14px}
+
+ /* Media: each service on one line, so what is ready and half watched needs no scrolling. */
+ #mediaWorkspace .home-heading,#mediaWorkspace .media-activity-heading{align-self:center;margin-bottom:10px}
+ #mediaWorkspace .media-link{grid-template-rows:auto;align-items:center;gap:12px;min-height:76px;padding:12px 14px}
+ #mediaWorkspace .media-label{grid-column:2;grid-row:1;align-self:center;gap:0}
+ #mediaWorkspace .media-label strong{font-size:18px}
+ #mediaWorkspace .media-label>span{font-size:13px}
+ #mediaWorkspace .media-open{padding-top:0;align-self:start}
+ #mediaWorkspace .media-feeds{margin-top:var(--gap)}
+ #mediaWorkspace .media-feed{padding:14px 16px 16px}
+ #mediaWorkspace .media-feed ul{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+
+ /* Security: the alarm and a full row of cameras on one screen. */
+ .security-alarm{padding:14px 18px;margin-bottom:var(--gap)}
+ .security-camera{padding:0}
+ .security-cameras{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:var(--gap)}
+}

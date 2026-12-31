@@ -247,6 +247,8 @@ dialog::backdrop{background:#1d241f59;backdrop-filter:blur(3px)}
 .month.month-infinite{display:block;height:auto;min-height:0;position:relative}
 .month-infinite .weekdays{position:sticky;top:0;z-index:3;height:32px;background:var(--card);border-bottom:1px solid var(--line)}
 .month-infinite .month-grid{grid-auto-rows:110px}
+/* fitCells moves what does not fit behind "+N more", so a day never scrolls; Android draws thick bars for boxes that can. */
+.month-infinite .day-cell{overflow:hidden}
 .month-infinite .day-cell.month-start{box-shadow:inset 0 2px 0 var(--brand)}
 .month-infinite .day-cell.month-start .day-num{width:auto;padding-inline:8px;border-radius:999px;font-weight:700;white-space:nowrap}
 .month-infinite .day-num.dim{color:var(--muted);font-weight:400}
