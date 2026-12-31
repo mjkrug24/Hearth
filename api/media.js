@@ -1,5 +1,6 @@
 import {verifiedHearthUser} from './_lib/hosted-auth.js';
 import security from './_lib/security.js';
+import notify from './_lib/notify.js';
 
 const requestSite='https://request.krugcloud.com';
 const plexWeb='https://app.plex.tv/desktop';
@@ -85,7 +86,8 @@ async function watching(env,signal){
 }
 
 export default async function handler(req,res){
- // Security shares this function: the hosting plan allows twelve.
+ // Security and notifications share this function: the hosting plan allows twelve.
+ if(req.query?.hearthNotify==='1')return notify(req,res);
  if(req.query?.hearthSecurity==='1')return security(req,res);
  res.setHeader('Cache-Control','private, no-store');
  res.setHeader('Vary','Authorization');

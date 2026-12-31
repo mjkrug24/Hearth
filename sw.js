@@ -20,3 +20,19 @@ self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET'||url.origin!==location.origin||url.search||!ASSETS.includes(url.pathname))return;
  e.respondWith(fetch(e.request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));}return response;}).catch(()=>caches.match(e.request)));
 });
+// Notifications from Hearth's server (api/_lib/notify.js). Browsers insist that each one received is shown.
+self.addEventListener('push',e=>{
+ let message={};try{message=e.data?.json()||{};}catch{/* Shown as a plain notice. */}
+ const {title='Hearth',body='',tag,url='/',urgent=false}=message;
+ e.waitUntil(self.registration.showNotification(title,{body,tag,renotify:!!tag,requireInteraction:!!urgent,icon:'/icon-192.png',data:{url},...urgent?{vibrate:[300,150,300,150,300]}:{}}));
+});
+self.addEventListener('notificationclick',e=>{
+ e.notification.close();
+ const target=new URL(e.notification.data?.url||'/',location.origin);if(target.origin!==location.origin)return;
+ e.waitUntil((async()=>{
+  const open=(await self.clients.matchAll({type:'window'})).find(client=>new URL(client.url).pathname==='/');
+  if(!open)return self.clients.openWindow(target.href);
+  // The page moves itself, so nothing half typed is lost to a reload.
+  await open.focus();open.postMessage({hearthOpen:target.hash});
+ })());
+});

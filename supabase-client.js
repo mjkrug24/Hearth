@@ -289,6 +289,7 @@ export class SupabaseClient{
  snapshot({signal}={}){return this.rpc('hearth_snapshot',{},signal);}
  apply(operation,{signal}={}){return this.rpc('hearth_apply',{p_operation:operation},signal);}
  saveSettings(request,{signal}={}){return this.rpc('hearth_save_settings',{p_request:request},signal);}
+ pushDevice(request){return this.rpc('hearth_push_device',{p_request:request});}
  invite(){return this.rpc('hearth_invite');}
  join(code){return this.rpc('hearth_join',{p_code:code});}
 

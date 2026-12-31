@@ -53,7 +53,7 @@ async function readState(config,entity){
   return {state:String(body?.state??''),age:Number.isFinite(since)?Math.max(0,Math.round((Date.now()-since)/1000)):null};}
  catch{return {state:'',age:null};}
 }
-const readAlarms=config=>Promise.all(config.alarms.map(async({name,entity},id)=>{
+export const readAlarms=config=>Promise.all(config.alarms.map(async({name,entity},id)=>{
  const {state:value,age}=await readState(config,entity),state=alarmState(value);
  // How long a countdown has been running, in seconds, so Hearth can say how much of it is left.
  return {id,name,state,...['arming','pending'].includes(state)&&age!=null?{age}:{}};

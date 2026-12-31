@@ -31,6 +31,7 @@
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",
     "@zxing/library": "0.21.3",
-    "tesseract.js": "6.0.1"
+    "tesseract.js": "6.0.1",
+    "web-push": "^3.6.7"
   }
 }

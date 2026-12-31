@@ -9,6 +9,7 @@ const {PGlite}=await import(process.env.HEARTH_PGLITE_MODULE
 const db=new PGlite();
 const migration=await readFile(new URL('../supabase/migrations/20261204000000_hearth.sql',import.meta.url),'utf8');
 const importMigration=await readFile(new URL('../supabase/migrations/20261204000001_import.sql',import.meta.url),'utf8');
+const notifyMigration=await readFile(new URL('../supabase/migrations/20261231000000_notifications.sql',import.meta.url),'utf8');
 const importTest=await readFile(new URL('../tests/supabase-import.sql',import.meta.url),'utf8');
 const users=['owner','partner','stranger','unverified'].map((name,index)=>({name,id:`00000000-0000-4000-8000-00000000000${index+1}`}));
 const [owner,partner,stranger,unverified]=users;
@@ -29,6 +30,7 @@ try{
  await db.exec(migration);
  await db.exec(importMigration);
  await db.exec(importTest);
+ await db.exec(notifyMigration);
 
  const actingAs=(user,statement,values=[])=>db.transaction(async tx=>{
   await tx.exec(user?'set local role authenticated':'set local role anon');
@@ -109,7 +111,50 @@ try{
  const expiry=await invite(owner);
  await db.query("update hearth_private.invites set expires_at=now()-interval '1 hour' where code=$1",[expiry.code]);
  await assert.rejects(join(stranger,expiry.code),{code:'PT400'});
- console.log('PASS: Supabase PostgreSQL schema, membership, private records, atomic rollback, revision conflicts, save receipts, and PocketBase import.');
+
+ // Notifications: only the holder of the schedule's key gets work, each thing once, and only for the right people.
+ const phone=n=>({endpoint:'https://fcm.googleapis.com/fcm/send/phone-'+n,p256dh:'p'.repeat(87),auth:'a'.repeat(22),alarm:true,daily:true,zone:'America/Chicago'});
+ const push=(user,request)=>rpc(user,'hearth_push_device($1::jsonb)',[JSON.stringify(request)]);
+ const {rows:[{secret,hour,today,tomorrow,later}]}=await db.query(`select secret,extract(hour from now() at time zone 'America/Chicago')::int as hour,(now() at time zone 'America/Chicago')::date::text as today,
+  ((now() at time zone 'America/Chicago')::date+1)::text as tomorrow,((now() at time zone 'America/Chicago')::date+2)::text as later from hearth_private.notify_config`);
+ assert.match(secret,/^[a-f0-9]{64}$/);
+ const notify=(request,key=secret)=>rpc(null,'hearth_notify($1,$2::jsonb)',[key,JSON.stringify(request)]);
+ await assert.rejects(notify({action:'work'},'0'.repeat(64)),{code:'PT403'});
+ await assert.rejects(rpc(null,'hearth_notify(null,$1::jsonb)',['{"action":"work"}']),{code:'PT403'});
+ await assert.rejects(actingAs(owner,'select secret from hearth_private.notify_config'),{code:'42501'});
+ await assert.rejects(actingAs(null,'select endpoint from hearth_private.push_devices'),{code:'42501'});
+ await assert.rejects(push(null,{action:'status'}),{code:'42501'});
+ assert.deepEqual(await push(owner,{action:'status'}),{key:null,device:null});
+ assert.equal((await notify({action:'keys',publicKey:'first',privateKey:'one'})).keys.publicKey,'first');
+ assert.equal((await notify({action:'keys',publicKey:'second',privateKey:'two'})).keys.publicKey,'first');
+ for(const bad of [{endpoint:'https://evil.example.com/x'},{endpoint:'https://fcm.googleapis.com.evil.example/x'},{endpoint:'http://fcm.googleapis.com/x'},{zone:'Nowhere/City'},{hour:3},{alarm:'yes'},{auth:null}])
+  await assert.rejects(push(owner,{action:'save',hour:8,...phone(1),...bad}),{code:'PT400'},JSON.stringify(bad));
+ const at=Math.min(21,Math.max(4,hour));
+ assert.deepEqual(await push(owner,{action:'save',hour:at,...phone(1)}),{key:'first',device:{alarm:true,daily:true,hour:at}});
+ await push(partner,{action:'save',hour:at,...phone(2)});
+ // Someone else can neither see nor remove a device.
+ assert.equal((await push(partner,{action:'remove',endpoint:phone(1).endpoint})).device,null);
+ assert.ok((await push(owner,{action:'status',endpoint:phone(1).endpoint})).device);
+ const add=(id,data)=>db.query('insert into hearth_private.items (household_id,client_id,data) values ($1,$2,$3)',[ownerHome.id,id,JSON.stringify(data)]);
+ await add('t1',{kind:'tasks',name:'Trash',due:today,done:false,person:'Mike'});await add('t2',{kind:'tasks',name:'Done already',due:today,done:true});
+ await add('t3',{kind:'tasks',name:'Later',due:later});await add('t4',{kind:'tasks',name:'No date',due:''});
+ await add('f1',{kind:'pantry',name:'Salmon',expires:tomorrow,amount:2});await add('f2',{kind:'pantry',name:'Finished',expires:today,amount:0});await add('f3',{kind:'pantry',name:'Rice',expires:later,amount:1});
+ const work=await notify({action:'work',owner:owner.name+'@EXAMPLE.com'});
+ assert.equal(work.greetings.length,2);assert.equal(work.watchAlarm,true);
+ if(hour>=4&&hour<=23){
+  assert.equal(work.mornings.length,2);
+  assert.deepEqual(work.mornings[0].tasks,[{name:'Trash',due:today,person:'Mike'}]);assert.deepEqual(work.mornings[0].food,[{name:'Salmon',expires:tomorrow}]);
+ }
+ const again=await notify({action:'work',owner:'owner@example.com'});
+ assert.deepEqual([again.greetings,again.mornings],[[],[]]);
+ const alarm=state=>notify({action:'alarms',owner:'owner@example.com',alarms:[{name:'Away',state},{name:'Night',state:'disarmed'}]});
+ assert.deepEqual((await alarm('armed')).started,[]);
+ const going=await alarm('triggered');assert.deepEqual(going.started,['Away']);assert.deepEqual(going.devices.map(d=>d.endpoint),[phone(1).endpoint]);
+ // Still going off, or briefly unreadable, isn't news; going off again after being disarmed is.
+ for(const state of ['triggered','unknown','triggered'])assert.deepEqual((await alarm(state)).started,[]);
+ await alarm('disarmed');assert.deepEqual((await alarm('triggered')).started,['Away']);
+ await notify({action:'gone',endpoints:[phone(2).endpoint]});assert.equal((await push(partner,{action:'status',endpoint:phone(2).endpoint})).device,null);
+ console.log('PASS: Supabase PostgreSQL schema, membership, private records, atomic rollback, revision conflicts, save receipts, PocketBase import, and notifications.');
 }finally{
  await db.close();
 }

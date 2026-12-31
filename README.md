@@ -74,6 +74,19 @@ Cameras play live where Home Assistant offers WebRTC for them, and otherwise sho
 
 Wrong PINs lock disarming for five minutes after five tries. The count is kept by each running copy of the server, so it slows guessing and does not replace the Hearth sign-in. `/api/security` shares the `/api/media` function because the hosting plan allows twelve.
 
+## Notifications
+
+Each phone or computer turns notifications on for itself in **Settings → Notifications**: when the alarm goes off, and a morning summary of tasks due and food to use today or tomorrow. On an iPhone, Hearth must be added to the Home Screen first. They need hosted Supabase and no Vercel variables.
+
+- The database wakes `/api/notify` every 30 seconds with `pg_cron` and `pg_net`, only while a device wants notifications. The key it sends is made inside the database (`hearth_private.notify_config`), and so is the pair that signs notifications, on first use. The address it calls is in `20261231000001_notification_schedule.sql`; change it there if Hearth moves.
+- Alarm notices use the same Home Assistant settings as Security, go to devices signed in as `SECURITY_OWNER_EMAIL`, and can be up to a minute late. They add to UniFi Protect's own alerts and don't replace them.
+- Everything is marked as sent in the same step that hands it out, so it arrives once. Phones that no longer accept notifications are removed.
+- `/api/notify` shares the `/api/media` function because the hosting plan allows twelve.
+
+## Clock screen
+
+**Settings → Clock screen** shows a clock, the month and the next events after a device has been left alone. It is off until chosen, separately on each device, keeps that device's screen on, dims from 10 PM to 6 AM, and gives way when the alarm needs attention on a device with Spoken alerts on.
+
 ## Calendars
 
 - All accessible Google calendars are listed, grouped by ownership and colored using Google calendar metadata. Visibility persists on the device; hiding all calendars shows no events. Each calendar's color control appears on row hover or keyboard focus; it stays visible on touch devices.

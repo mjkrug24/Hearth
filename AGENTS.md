@@ -14,6 +14,8 @@ Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js`
 | Calendar, Google connection | `app.js`, `calendar-month.js`, `calendar-model.js`, `planning.js`, `api/google/`, `api/oauth/` | `ui.spec.js`, `supabase-flow.spec.js` |
 | Accounts, storage, sync, backups | `app.js`, `account-backend.js`, `household-store.js`, `offline.js`, `settings-merge.js`, `sync-details.js`, `backup.js` | `sync-recovery.spec.js`, `supabase-flow.spec.js`, `backup.spec.js` |
 | Security (alarm, cameras) | `security-ui.js`, `live-video.js`, `alarm-voice.js` (spoken warnings), `api/_lib/security.js` (served by `api/media.js`) | `security.spec.js` |
+| Notifications | `notifications-ui.js`, `sw.js`, `api/_lib/notify.js` (served by `api/media.js`), `supabase/migrations/20261231*` | `notifications.spec.js` |
+| Clock screen on an idle device | `idle-screen.js` | `idle-screen.spec.js` |
 | Media | `media-ui.js`, `api/media.js` | `media.spec.js` |
 
 `styles.css` covers the shell and Calendar. `warm.css` covers household screens and the shared theme. `calm.css` loads last and holds the current look: theme tokens, navigation, cards, and the Today page.

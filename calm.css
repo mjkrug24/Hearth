@@ -863,11 +863,12 @@ dialog .people-list li{padding:0}
 .security-voice{display:flex;align-items:center;gap:12px;width:fit-content;min-height:48px;margin:18px 0 0;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer}
 .security-voice:has(:checked){color:var(--brand)}
 /* A switch rather than a tick box: it takes effect at once. */
-.security-voice input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:52px;height:30px;min-height:0;margin:0;padding:0;border:2px solid var(--field-line);border-radius:999px;background:var(--card);cursor:pointer}
-.security-voice input::before{content:'';position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--field-line);transition:transform var(--motion-base) var(--ease-out),background-color var(--motion-fast)}
-.security-voice input:checked{background:var(--brand);border-color:var(--brand)}
-.security-voice input:checked::before{background:var(--on-action);transform:translateX(22px)}
-@media(forced-colors:active){.security-voice input::before{background:ButtonText}.security-voice input:checked::before{background:Highlight}}
+input[role=switch]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:52px;height:30px;min-height:0;margin:0;padding:0;border:2px solid var(--field-line);border-radius:999px;background:var(--card);cursor:pointer}
+input[role=switch]::before{content:'';position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--field-line);transition:transform var(--motion-base) var(--ease-out),background-color var(--motion-fast)}
+input[role=switch]:checked{background:var(--brand);border-color:var(--brand)}
+input[role=switch]:checked::before{background:var(--on-action);transform:translateX(22px)}
+input[role=switch]:disabled{opacity:.5;cursor:default}
+@media(forced-colors:active){input[role=switch]::before{background:ButtonText}input[role=switch]:checked::before{background:Highlight}}
 #alarmVoiceWake{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:44;min-height:48px;padding:0 22px;border-radius:999px;background:var(--text);color:var(--bg);box-shadow:var(--shadow)}
 @media(max-width:700px){#alarmVoiceWake{bottom:calc(88px + env(safe-area-inset-bottom))}}
 #securityPin{width:min(360px,calc(100vw - 24px))}
@@ -882,3 +883,42 @@ dialog .people-list li{padding:0}
 @media(max-width:700px){.security-alarm{padding:18px}.security-actions{width:100%}.security-actions button{flex:1 1 0}.security-state strong{font-size:24px}}
 /* Phones have no room for the name beside Security and Media; the picture stands for it. */
 @media(max-width:480px){.topbar .brand{font-size:0;gap:0}}
+
+/* Settings with a switch or a choice at the end of the line. */
+#settingsDialog .switch-row{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px;min-height:48px;margin:0;font-size:15px;cursor:pointer}
+#settingsDialog .switch-row.hidden{display:none}
+#settingsDialog .switch-row select{width:auto;min-width:130px}
+#idlePreview{margin-bottom:8px}
+
+/* The clock and calendar shown when a device is left alone (idle-screen.js). Read from across the room. */
+.idle-screen{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:clamp(24px,5vw,96px);
+ padding:clamp(20px,4vmin,56px) clamp(24px,5vw,88px);overflow:hidden;background:var(--page);color:var(--text);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;animation:hearth-fade .6s ease-out}
+.idle-screen[hidden]{display:none}
+.idle-screen:focus{outline:none}
+.idle-screen>*{transform:translate(var(--drift-x,0),var(--drift-y,0))}
+.idle-screen :is(p,ul,h2){margin:0;padding:0}
+/* Sized by its own column, so 12:59 PM fits as well as 1:11. */
+.idle-now{min-width:0;container-type:inline-size}
+.idle-time{font:400 min(28cqw,34vh)/1 var(--heading-font);color:var(--heading);white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
+.idle-time small{margin-left:.18em;font-size:.26em;letter-spacing:0;color:var(--muted)}
+.idle-date{margin-top:.35em!important;font-size:clamp(20px,min(2.5vw,5vh),48px);line-height:1.25;color:var(--muted)}
+.idle-events{display:grid;gap:clamp(6px,1.3vh,14px);margin-top:clamp(16px,4vh,44px)!important;list-style:none}
+.idle-events li{display:grid;grid-template-columns:clamp(110px,11vw,210px) minmax(0,1fr);align-items:baseline;gap:14px;padding-left:14px;border-left:5px solid var(--event,var(--brand));font-size:clamp(16px,min(1.5vw,3vh),28px);line-height:1.35}
+.idle-events span{color:var(--muted);font-size:.85em}
+.idle-events strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+.idle-events .idle-none{display:block;padding:0;border:0;color:var(--muted)}
+.idle-month h2{margin-bottom:.5em;font:400 clamp(24px,min(2.6vw,5vh),52px)/1.2 var(--heading-font);color:var(--heading)}
+.idle-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(2px,.6vh,8px);text-align:center;font-size:clamp(16px,min(1.9vw,3.8vh),38px);font-variant-numeric:lining-nums tabular-nums}
+.idle-grid b{padding-bottom:.4em;font-size:.6em;font-weight:600;color:var(--muted)}
+.idle-grid div{display:grid;justify-items:center;gap:.2em;padding:.18em 0 .3em}
+.idle-grid div>span{display:grid;place-items:center;width:1.9em;height:1.9em;border-radius:50%}
+.idle-grid .today>span{background:var(--brand);color:var(--on-action);font-weight:600}
+.idle-grid .past>span{color:var(--muted)}
+.idle-grid .other{opacity:.45}
+.idle-grid i{display:flex;gap:4px;height:.28em}
+.idle-grid u{width:.28em;height:.28em;border-radius:50%;background:var(--event,var(--brand))}
+/* At night: dark whatever the theme, and dim. */
+.idle-screen.night{--page:#0d0e09;--text:#9a9684;--muted:#76735f;--heading:#a9ad8c;--brand:#6f7752;--on-action:#0d0e09}
+.idle-screen.night u{filter:brightness(.7)}
+@media(max-aspect-ratio:1/1){.idle-screen{grid-template-columns:minmax(0,1fr);align-content:space-evenly}.idle-time{font-size:min(28cqw,22vh)}}
+@media(max-height:560px){.idle-events li:nth-child(n+4){display:none}}

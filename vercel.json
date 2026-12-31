@@ -6,7 +6,8 @@
     { "source": "/auth/google/callback", "destination": "/api/oauth/callback" },
     { "source": "/api/household/batch", "destination": "/api/household?hearthBatch=1" },
     { "source": "/api/food-lookup", "destination": "/api/recipe-import?hearthFoodLookup=1" },
-    { "source": "/api/security", "destination": "/api/media?hearthSecurity=1" }
+    { "source": "/api/security", "destination": "/api/media?hearthSecurity=1" },
+    { "source": "/api/notify", "destination": "/api/media?hearthNotify=1" }
   ],
   "headers": [
     {

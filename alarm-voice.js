@@ -26,7 +26,7 @@ export function announcement(before,alarm){
  return alarm.state==='disarmed'?`${alarm.name} alarm is off.`:'';
 }
 
-export function installAlarmVoice({account,request,read,write,toast}){
+export function installAlarmVoice({account,request,read,write,toast,onUrgent}){
  const key='hearth-alarm-voice',synth=window.speechSynthesis,box=document.querySelector('#alarmVoice'),wake=document.querySelector('#alarmVoiceWake');
  let last=new Map(),next=0,heard=0,wait=pace.off,controller=null,warning=0,repeat=0,refused=false,who=null;
  const on=()=>read(key,false)===true,active=()=>on()&&!!account()&&document.visibilityState==='visible';
@@ -49,6 +49,7 @@ export function installAlarmVoice({account,request,read,write,toast}){
   heard=Date.now();if(!active())return;
   const known=alarms.filter(alarm=>alarm.state!=='unknown'),changed=known.filter(alarm=>alarm.state!==last.get(alarm.id));
   const news=changed.map(alarm=>({alarm,text:announcement(last.get(alarm.id),alarm)})).filter(item=>item.text).sort((a,b)=>(urgent[b.alarm.state]??-1)-(urgent[a.alarm.state]??-1))[0];
+  if(known.some(alarm=>['pending','triggered'].includes(alarm.state)))onUrgent?.();
   for(const alarm of known)last.set(alarm.id,alarm.state);
   wait=known.some(alarm=>alarm.state in delays)?pace.counting:alarms.every(alarm=>alarm.state==='disarmed')?pace.off:pace.on;
   if(changed.length){
