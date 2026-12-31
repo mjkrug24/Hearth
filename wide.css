@@ -466,7 +466,7 @@
 }
 
 /* Security: the cameras take all the height the alarm leaves, so nothing on the screen sits empty.
-   Three cameras show the first one large with the others stacked beside it. Pictures are never cropped. */
+   Three cameras show the first one large with the others stacked beside it. */
 @media(min-width:901px){
  #securityWorkspace:not(.hidden){display:flex;flex-direction:column;padding:20px var(--page-gutter) 24px}
  .security-page{flex:1 0 auto;display:grid;width:100%;max-width:none;
