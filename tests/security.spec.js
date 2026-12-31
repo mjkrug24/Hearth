@@ -92,13 +92,22 @@ test('Fits every screen and passes accessibility checks',async({page,baseURL})=>
 
 test.describe('On a wide screen',()=>{
  test.use({hasTouch:true,isMobile:true});
- test('The cameras fill the page without scrolling',async({page,baseURL})=>{
-  await open(page,baseURL);
-  for(const [width,height] of [[1487,847],[1280,672],[1920,1080]]){
+ test('Cameras of any shape show their whole picture, without bars, in the space there is',async({page,baseURL})=>{
+  const house=sampleHouse(),shapes=[[1280,960],[1280,720],[1280,720]];
+  const answer=house.answer;house.answer=route=>{
+   const camera=new URL(route.request().url()).searchParams.get('camera');if(camera==null)return answer(route);
+   const [width,height]=shapes[camera];return route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#9fb4bd"/><circle cx="50%" cy="50%" r="${height/2}" fill="#6d7355"/></svg>`});
+  };
+  await open(page,baseURL,house);
+  for(const [width,height] of [[1407,840],[1280,672],[1920,1080]]){
    await page.setViewportSize({width,height});await expect(page.locator('.security-camera img:visible')).toHaveCount(3);
-   const area=await page.locator('#securityCameras').boundingBox(),tiles=await Promise.all([0,1,2].map(n=>page.locator('.security-camera').nth(n).boundingBox())),below=height-area.y-area.height;
-   expect(below).toBeGreaterThanOrEqual(0);expect(below).toBeLessThan(40);
-   expect(tiles[0].height).toBeGreaterThan(tiles[1].height*2);expect(tiles[2].y).toBeGreaterThan(tiles[1].y+tiles[1].height);
+   await expect.poll(()=>page.locator('#securityCameras').evaluate(el=>el.style.getPropertyValue('--ratio-0'))).toBe('1.3333');
+   const area=await page.locator('#securityCameras').boundingBox(),tiles=await Promise.all([0,1,2].map(n=>page.locator('.security-camera').nth(n).boundingBox()));
+   for(const [n,[w,h]] of shapes.entries())expect(Math.abs(tiles[n].width/tiles[n].height-w/h),`${width} camera ${n}`).toBeLessThan(.02);
+   expect(Math.abs(tiles[2].y+tiles[2].height-tiles[0].y-tiles[0].height)).toBeLessThan(2);
+   const across=tiles[1].x+tiles[1].width-tiles[0].x;
+   expect(across).toBeLessThanOrEqual(area.width+1);expect(tiles[0].height).toBeLessThanOrEqual(area.height+1);
+   expect(area.width-across<2||area.height-tiles[0].height<2).toBe(true);
    expect(await page.locator('#securityWorkspace').evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
    if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/fill-${width}.png`});
   }

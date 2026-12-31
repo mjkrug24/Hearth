@@ -50,6 +50,11 @@ export function installSecurity({account,request,visible,toast,onAlarms}){
   $('#securityCameras').innerHTML=cameras.map(camera=>`<button type="button" class="card security-camera" data-camera="${camera.id}"><span class="security-frame"><img alt="" hidden><span class="security-wait">Loading…</span></span><span class="security-camera-name"><strong>${esc(camera.name)}</strong><small></small></span></button>`).join('');
   return true;
  }
+ // Each tile takes its picture's own shape, so nothing is cropped and no bars show.
+ function shape(tile,width,height){
+  if(!width||!height)return;const ratio=(width/height).toFixed(4),list=$('#securityCameras');
+  tile.style.setProperty('--ratio',ratio);list.style.setProperty('--ratio-'+[...list.children].indexOf(tile),ratio);
+ }
  function forget(){for(const url of pictures.values())URL.revokeObjectURL(url);pictures.clear();}
  function say(text){if($('#securityMessage').textContent!==text)$('#securityMessage').textContent=text;}
 
@@ -84,7 +89,7 @@ export function installSecurity({account,request,visible,toast,onAlarms}){
   try{
    const url=await fetchPicture(camera);if(id!==run||!tile?.isConnected||lives.get(camera.id)?.stream)return URL.revokeObjectURL(url);
    const image=tile.querySelector('img'),old=pictures.get(camera.id);
-   image.src=url;image.hidden=false;pictures.set(camera.id,url);tile.querySelector('.security-wait').hidden=true;tile.classList.remove('stale');
+   image.onload=()=>{if(tile.isConnected&&!lives.get(camera.id)?.stream)shape(tile,image.naturalWidth,image.naturalHeight);};image.src=url;image.hidden=false;pictures.set(camera.id,url);tile.querySelector('.security-wait').hidden=true;tile.classList.remove('stale');
    tile.querySelector('small').textContent=clock();if(old)URL.revokeObjectURL(old);
   }catch{
    if(id!==run||!tile?.isConnected||lives.get(camera.id)?.stream)return;
@@ -105,6 +110,7 @@ export function installSecurity({account,request,visible,toast,onAlarms}){
     onLive(video,stream){
      const tile=$(`[data-camera="${camera.id}"]`);if(!tile)return;
      entry.stream=stream;video.setAttribute('aria-hidden','true');tile.querySelector('.security-frame').append(video);
+     const fit=()=>{if(tile.isConnected)shape(tile,video.videoWidth,video.videoHeight);};video.addEventListener('loadedmetadata',fit);video.addEventListener('resize',fit);fit();
      tile.classList.remove('stale');tile.querySelector('.security-wait').hidden=true;tile.querySelector('small').textContent='Live';
      if(open?.camera.id===camera.id)enlarge(stream);
     },
