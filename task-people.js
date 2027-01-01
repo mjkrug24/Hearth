@@ -29,3 +29,11 @@ export function taskColumn(task,columns){
 }
 // The fields that put a task in a column. Someone without an account can't take turns in a rotation.
 export const taskOwner=id=>id.startsWith(nameKey)?{assignedTo:'',person:id.slice(nameKey.length),rotation:[]}:{assignedTo:id,person:''};
+// Who finished a chore last, by name; '' when only the account is known. People without an account use someone
+// else's, so a chore in such a person's column is theirs when it was finished from an account other than a member's own.
+export function completedByName(email,task,columns,members=[]){
+ const own=task?.person&&columns.find(column=>column.id&&same(column.label,task.person));
+ if(own&&!members.some(member=>member===own.id&&member!==email))return own.label;
+ const label=columns.find(column=>column.id&&column.id===email)?.label||'';
+ return label==='Me'?'':label;
+}

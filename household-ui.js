@@ -8,7 +8,7 @@ import {installScanFoodLog,rememberScanned} from './scan-food-log.js';
 import {rememberedProduct} from './remembered-products.js';
 import {buyAgain as packageToBuy,buyingText,kitchenAmount,packFor} from './purchase-sizes.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
-import {cleanPeople,taskColumn,taskColumns,taskOwner} from './task-people.js';
+import {completedByName,cleanPeople,taskColumn,taskColumns,taskOwner} from './task-people.js';
 import {caloriesLeft,macroRings} from './macro-rings.js';
 import {entriesOf,forPerson,nameList,nutritionPeople,targetsOf,whoAteField,withTargets} from './nutrition-people.js';
 import {installMealTools} from './meal-tools-ui.js';
@@ -834,7 +834,7 @@ export function installHousehold(ctx){
   saveRules:rules=>savePantryPreference('staple-rules','stapleRules',rules)});
  const whoField=(id,before)=>whoAteField({id,before,people:eaters,current:currentPerson});
  const manualWho=whoField('macroManualWho',$('#macroManualError')),recipeWho=whoField('recipeLogWho',$('#recipeLogError')),entryWho=whoField('macroEntryWho',$('#macroEntryError'));
- const checklists=installTaskChecklists({homeItems,scope:activityKey,save:item=>batch('Update chore checklist',[{item}]),person,render:renderTasks,toast});
+ const checklists=installTaskChecklists({homeItems,scope:activityKey,save:item=>batch('Update chore checklist',[{item}]),person:(email,item)=>completedByName(email,item,taskPeople(),members())||person(email),render:renderTasks,toast});
  const pantryLog=installPantryLog({homeItems,scope:activityKey,saveStock:saveFoodChange,toast,saveLog:logFood,whoField});
  const savedProducts=()=>read('hearth-remembered-products-'+state.homeAccount,[]);
  const scanFood=installScanFoodLog({scope:activityKey,findProduct:code=>rememberedProduct(code,savedProducts()),

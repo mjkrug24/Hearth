@@ -52,7 +52,7 @@ export function installTaskChecklists({homeItems,scope,save,person,render,toast}
 
  function renderRow(item){
   const steps=taskChecklist(item);
-  const handoff=typeof item.lastCompletedBy==='string'&&item.lastCompletedBy?`Last completed by ${person(item.lastCompletedBy)}`:'';
+  const handoff=typeof item.lastCompletedBy==='string'&&item.lastCompletedBy?`Last completed by ${person(item.lastCompletedBy,item)}`:'';
   if(!steps.length)return handoff?`<p class="chore-handoff muted">${esc(handoff)}</p>`:'';
   const done=steps.filter(step=>step.done).length,disabled=item.done||pending.has(lockKey(scope(),item.id));
   return `<details class="task-checklist" data-task-checklist="${esc(item.id)}">
