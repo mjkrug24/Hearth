@@ -113,13 +113,14 @@ test('Recipes show how a serving would affect each person picked',async({page})=
   localStorage.setItem('hearth-people-targets-device',JSON.stringify({Emilee:{protein:12,carbs:150,fat:50}}));
  });
  await setup(page,{people:['Emilee','Ellie']});await page.locator('#mealTab-recipes').click();
- const panel=page.locator('#recipesPanel'),who=page.locator('#recipeFor'),card=panel.locator(`[data-recipe="${recipe.id}"]`),effects=card.locator('.recipe-effect');
+ const panel=page.locator('#recipesPanel'),who=page.locator('#recipeFor'),card=panel.locator(`[data-recipe="${recipe.id}"]`),effects=card.locator('.serving-rings');
  await expect(panel.getByText('Meals for your macros')).toHaveCount(0);
  await expect(who.getByRole('checkbox',{name:'Me',exact:true})).toBeChecked();await expect(effects).toHaveCount(1);
  await pick(who,'Emilee');
  await expect(effects).toHaveCount(2);
- await expect(effects.nth(0)).toContainText(`Me after a serving: `);await expect(effects.nth(0)).toContainText(`${Math.round(180-recipe.macros.protein)} g protein`);
- await expect(effects.nth(1)).toContainText(new RegExp(`Emilee after a serving: .*${Math.round(recipe.macros.protein-12)} g protein.* over`));
+ await expect(effects.nth(0)).toHaveAttribute('aria-label',new RegExp(`Me after a serving: .*${Math.round(180-recipe.macros.protein)} g protein`));await expect(effects.nth(0).locator('.serving-ring')).toHaveCount(4);
+ await expect(effects.nth(1)).toHaveAttribute('aria-label',new RegExp(`Emilee after a serving: .*${Math.round(recipe.macros.protein-12)} g protein.* over`));
+ await expect(effects.nth(1).locator('.serving-ring').nth(1)).toContainText(`${Math.round(recipe.macros.protein-12)} g over`);
  await expect(page.locator('#recipeRecommendationHint')).toContainText('Me and Emilee');
  await expect(who.getByRole('checkbox',{name:'Emilee'})).toBeFocused();
  // The choice stays on this device, and the food log keeps its own person.
@@ -129,7 +130,7 @@ test('Recipes show how a serving would affect each person picked',async({page})=
  await pick(who,'Ellie');await expect(effects).toHaveCount(2);
  await expect(page.locator('#recipeRecommendationHint')).toContainText('Ellie has no macro targets yet.');
  for(const name of ['Me','Emilee','Ellie'])await pick(who,name);
- await expect(effects).toHaveCount(0);await expect(page.locator('#recipeRecommendationHint')).toContainText('Pick who is eating');
+ await expect(effects).toHaveCount(1);await expect(card.locator('.ring-fill')).toHaveCount(0);await expect(page.locator('#recipeRecommendationHint')).toContainText('Pick who is eating');
  await pick(who,'Ellie');await page.locator('#recipeSetTargets').click();
  await expect(page.locator('#macroPersonTabs').getByRole('button',{name:'Ellie'})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#macroTargetProtein')).toBeFocused();

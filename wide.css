@@ -145,7 +145,6 @@
  #homeWorkspace[data-screen=meals] #recipeList>.recipe-button>span:nth-child(2){padding:14px 16px 18px}
  #homeWorkspace[data-screen=meals] #recipeList>.recipe-button strong{font-size:16px;line-height:1.35;margin-bottom:6px}
  #homeWorkspace[data-screen=meals] #recipeList>.recipe-button small{margin-top:2px}
- #homeWorkspace[data-screen=meals] #recipeList>.recipe-button .macro-fit{margin-top:8px}
  #homeWorkspace[data-screen=meals] #recipeList>.recipe-button>svg{display:none}
  #homeWorkspace[data-screen=meals] #recipeList>.empty{grid-column:1/-1}
 

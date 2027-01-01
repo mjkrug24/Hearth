@@ -9,7 +9,7 @@ import {rememberedProduct} from './remembered-products.js';
 import {buyAgain as packageToBuy,buyingText,kitchenAmount,packFor} from './purchase-sizes.js';
 import {installTaskChecklists} from './task-checklist-ui.js';
 import {completedByName,cleanPeople,taskColumn,taskColumns,taskOwner} from './task-people.js';
-import {caloriesLeft,macroRings} from './macro-rings.js';
+import {caloriesLeft,macroRings,servingRings} from './macro-rings.js';
 import {entriesOf,forPerson,nameList,nutritionPeople,targetsOf,whoAteField,withTargets} from './nutrition-people.js';
 import {installMealTools} from './meal-tools-ui.js';
 import {dayNutrition,weekNutrition,repeatWeekPlan} from './meal-week.js';
@@ -19,7 +19,7 @@ import {normalizeBodyWeights,recordWeight,weightTrendHTML,installWeightTrend} fr
 import {clearDayPlan,remainingLeftovers,prepPortions,reservedServings,prepBatchIssue,mealPrepPlan,mealPrepSettings,freezeDays,portionPlan} from './leftovers.js';
 import {settingsEqual} from './settings-merge.js';
 import {basicFoodNames,basicFoodUnits,basicNutrition} from './food-nutrition.js';
-import {recipeIngredientNutrition,ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,mealEffect,sharedMealFit,nutritionDescription,nutritionProvenance,tidyFood} from './nutrition.js';
+import {recipeIngredientNutrition,ingredientUnits,macroNames,normalizeMacros,normalizeMacroLogs,recipeMacros,macroCalories,dayCalories,dayMacros,remainingMacros,sharedMealFit,nutritionDescription,nutritionProvenance,tidyFood} from './nutrition.js';
 import {unreachable} from './offline.js';
 import {stableUUID,normalizedFood} from './planning.js';
 import {itemPicture,photosByFood} from './food-pictures.js';
@@ -422,10 +422,10 @@ export function installHousehold(ctx){
   renderRegion($('#recipeFor .who-ate-people'),several?people.map(person=>`<label><input type="checkbox" id="recipeFor-${esc(person.id)}" value="${esc(person.id)}" ${days.some(day=>day.id===person.id)?'checked':''}><span>${esc(person.label)}</span></label>`).join(''):'',$('#recipeSearch'));
   const friendly=friendlyDay(date,today()),when=/^(Today|Tomorrow|Yesterday)$/.test(friendly)?friendly.toLowerCase():friendly;
   const left=day=>{const remaining=remainingMacros(day.targets,day.consumed);return macroNames.every(name=>remaining[name]===0)?null:`${Math.round(remaining.protein)} g protein, ${Math.round(remaining.carbs)} g carbs, and ${Math.round(remaining.fat)} g fat`;};
-  const text=[];
+  const text=[],key='In the rings, dark is one serving and pale is already eaten.';
   if(!days.length)text.push('Pick who is eating to see how each recipe fits their macros.');
-  else if(ready.length===1){const amounts=left(ready[0]);text.push(amounts?`Suggestions use ${several&&ready[0].id?ready[0].label+'’s':'your'} remaining ${amounts} for ${when}.`:'Daily macro targets reached.');}
-  else if(ready.length)text.push(`Suggestions balance what ${nameList(ready.map(day=>day.label))} have left for ${when}. Each recipe shows what one serving would leave them.`);
+  else if(ready.length===1){const amounts=left(ready[0]);text.push(amounts?`Suggestions use ${several&&ready[0].id?ready[0].label+'’s':'your'} remaining ${amounts} for ${when}.`:'Daily macro targets reached.',key);}
+  else if(ready.length)text.push(`Suggestions balance what ${nameList(ready.map(day=>day.label))} have left for ${when}.`,key);
   if(without.length)text.push(several?`${nameList(without.map(day=>day.label))} ${without.length>1||without[0].label==='Me'?'have':'has'} no macro targets yet.`:'Set daily targets for macro suggestions.');
   $('#recipeRecommendationHint').textContent=text.join(' ');
   $('#recipeSetTargets').classList.toggle('hidden',!without.length);$('#recipeSetTargets').dataset.person=without[0]?.id||'';
@@ -444,7 +444,7 @@ export function installHousehold(ctx){
  // Why a recipe matches Use soon: "today", "tomorrow", "Thu, Sep 17" or "date passed".
  const soonWhen=key=>key<dateKey(new Date())?'date passed':friendlyDay(key).replace(/^(Today|Tomorrow)$/,word=>word.toLowerCase());
  function recipeCards(prefix='recipe',target='#recipeList',picking=false){const q=$('#'+prefix+'Search').value.toLowerCase().trim(),max=Number($('#'+prefix+'Time').value),fav=favorites(),pantry=homeItems('pantry').filter(i=>i.amount>0),groceries=homeItems('groceries'),soon=useSoon(pantry);
-  const several=eaters().length>1,days=recipePeople().map(person=>personDay(person,picking?pickerDay:macroDate())).filter(day=>day.targets),hasNeed=days.some(day=>macroNames.some(name=>remainingMacros(day.targets,day.consumed)[name]>0));
+  const days=recipePeople().map(person=>personDay(person,picking?pickerDay:macroDate())).filter(day=>day.targets),hasNeed=days.some(day=>macroNames.some(name=>remainingMacros(day.targets,day.consumed)[name]>0));
   if(prefix==='recipe'){const count=hiddenRecipes().length;$('#recipeRestore').classList.toggle('hidden',!count);$('#restoreRecipes').textContent=`Restore ${count} deleted ${count===1?'recipe':'recipes'}`;}
   const list=visibleRecipes().map(recipe=>{
    const r={...recipe,macros:safeRecipeMacros(recipe)};
@@ -459,7 +459,7 @@ export function installHousehold(ctx){
    const pantryFit=b.owned/Math.max(1,b.needed)-a.owned/Math.max(1,a.needed);
    return hasNeed&&(b.fit?.score??-Infinity)-(a.fit?.score??-Infinity)||pantryFit;
   });
-  renderRegion($(target),list.map((r,index)=>`<button class="recipe-button" ${picking?'data-pick':'data-recipe'}="${esc(r.id)}"><span class="recipe-art">${r.image?`<img src="${esc(r.image)}" alt="" class="recipe-thumb" loading="lazy">`:icon('meals')}</span><span><strong>${esc(r.name)} ${r.custom?'<span class="custom-badge">Custom</span>':''}</strong><small class="recipe-meta">${r.minutes} min · ${r.servings} servings${r.macros?' · '+macroCalories(r.macros)+' kcal each':''}${fav.includes(r.id)?' · Favorite':''}</small>${r.macros?`<small class="recipe-macros">${Math.round(r.macros.protein)} g protein · ${Math.round(r.macros.carbs)} g carbs · ${Math.round(r.macros.fat)} g fat</small>`:''}<small class="recipe-stock">${r.owned===r.needed?'Everything at home':`${r.owned} of ${r.needed} ingredients at home`}${r.listed?` · ${r.listed} on your list`:''}</small>${r.soonItems.length?`<small class="recipe-soon">Use soon: ${r.soonItems.slice(0,2).map(item=>esc(item.name)+' ('+esc(soonWhen(item.expires))+')').join(', ')}${r.soonItems.length>2?` and ${r.soonItems.length-2} more`:''}</small>`:''}${hasNeed&&index<3&&r.fit?.score>0?`<small class="macro-fit">Good fit${esc(r.fit.reason?' · '+r.fit.reason:' for '+nameList(r.fit.fits.filter(fit=>fit.score>0).map(fit=>fit.label)))}</small>`:''}${r.macros?days.map(day=>`<small class="recipe-effect"><b>${several?esc(day.label)+' after a serving':'After a serving'}:</b> ${esc(mealEffect(r,day.targets,day.consumed,day.calories))}</small>`).join(''):''}</span>${icon('next')}</button>`).join('')||'<p class="empty">No matching recipes.</p>',$('#'+prefix+'Search'));
+  renderRegion($(target),list.map((r,index)=>`<button class="recipe-button" ${picking?'data-pick':'data-recipe'}="${esc(r.id)}"><span class="recipe-art">${r.image?`<img src="${esc(r.image)}" alt="" class="recipe-thumb" loading="lazy">`:icon('meals')}</span><span><strong>${esc(r.name)} ${r.custom?'<span class="custom-badge">Custom</span>':''}</strong><small class="recipe-meta">${r.minutes} min · ${countText(r.servings)}${fav.includes(r.id)?' · Favorite':''}</small>${r.macros?(days.length?days.map(day=>servingRings(r.macros,day,days.length>1?day.label:'')):[servingRings(r.macros)]).join(''):''}<small class="recipe-stock">${hasNeed&&index<3&&r.fit?.score>0?`<b class="macro-fit">Good fit${esc(r.fit.fits.length>1?' for '+nameList(r.fit.fits.filter(fit=>fit.score>0).map(fit=>fit.label)):'')}</b> · `:''}${r.owned===r.needed?'Everything at home':`${r.owned} of ${r.needed} at home`}${r.listed?` · ${r.listed} on your list`:''}</small>${r.soonItems.length?`<small class="recipe-soon">Use soon: ${r.soonItems.slice(0,2).map(item=>esc(item.name)+' ('+esc(soonWhen(item.expires))+')').join(', ')}${r.soonItems.length>2?` and ${r.soonItems.length-2} more`:''}</small>`:''}</span>${icon('next')}</button>`).join('')||'<p class="empty">No matching recipes.</p>',$('#'+prefix+'Search'));
  }
  const locksCookedRecipe=meal=>!!meal?.leftoverSourceId||remainingLeftovers(meal)!==null;
  const countText=count=>count+' '+(count===1?'serving':'servings');
