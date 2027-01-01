@@ -10,7 +10,7 @@ const date=s=>!s||/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(+new Date(s+'T0
 export function validateItem(e,members){
  if(!e||!uuid.test(e.id)||!['tasks','groceries','pantry','meals','recipes'].includes(e.kind)||typeof e.name!=='string'||!e.name.trim()||e.name.length>200)throw failure('Invalid household item.');
  if(e.assignedTo&&!members.includes(e.assignedTo))throw failure('Choose a household member for the task.');
- if(e.repeat&&!['none','daily','weekly','monthly'].includes(e.repeat))throw failure('Invalid chore repeat.');
+ if(e.repeat&&!['none','daily','weekly','biweekly','monthly'].includes(e.repeat))throw failure('Invalid chore repeat.');
  for(const key of ['due','expires','scheduledDue','seriesAnchor'])if(!date(e[key]))throw failure('Invalid '+key+' date.');
  for(const key of ['amount','servings'])if(e[key]!=null&&(!Number.isFinite(Number(e[key]))||Number(e[key])<0||Number(e[key])>(key==='servings'?20:100000)))throw failure('Invalid '+key+'.');
  if(e.kind==='meals'&&!(Number(e.servings)>=1))throw failure('Choose at least one serving.');

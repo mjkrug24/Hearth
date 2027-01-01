@@ -27,7 +27,7 @@ function validate(item,events){
   if(!events&&!['tasks','groceries','pantry','meals','recipes'].includes(item.kind))throw new BadRequestError('Invalid item kind.');
   for(const k of ['amount','servings'])if(item[k]!=null&&(!Number.isFinite(Number(item[k]))||Number(item[k])<0||Number(item[k])>100000))throw new BadRequestError('Invalid quantity.');
   for(const k of ['due','expires','scheduledDue','seriesAnchor'])if(item[k]&&(!/^\d{4}-\d{2}-\d{2}$/.test(item[k])||!Number.isFinite(Date.parse(item[k]))))throw new BadRequestError('Invalid date.');
-  if(item.repeat&&!['none','daily','weekdays','weekly','monthly'].includes(item.repeat))throw new BadRequestError('Invalid repeat.');
+  if(item.repeat&&!['none','daily','weekdays','weekly',...events?[]:['biweekly'],'monthly'].includes(item.repeat))throw new BadRequestError('Invalid repeat.');
   if(item.kind==='tasks'&&item.repeat&&item.repeat!=='none'&&!item.due)throw new BadRequestError('A recurring chore needs a due date.');
   if(item.kind==='meals'&&(!(item.servings>=1)||item.servings>20))throw new BadRequestError('Choose 1–20 servings.');
   if(item.kind==='recipes'||item.recipeSnapshot){const r=item.kind==='recipes'?item:item.recipeSnapshot;if(!Array.isArray(r.portions)||!r.portions.length||!Array.isArray(r.steps)||!r.steps.length||!(r.servings>=1))throw new BadRequestError('Recipe ingredients and steps are required.');if(r.portions.some(p=>!p.name||!p.unit||!Number.isFinite(p.amount)||p.amount<=0))throw new BadRequestError('Invalid recipe ingredient.');}

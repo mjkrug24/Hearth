@@ -3,6 +3,7 @@ export function nextDue(due,repeat){
  const d=parseDay(due);if(!Number.isFinite(+d)||repeat==='none')return '';
  if(repeat==='daily')return dateKey(addDays(d,1));
  if(repeat==='weekly')return dateKey(addDays(d,7));
+ if(repeat==='biweekly')return dateKey(addDays(d,14));
  if(repeat==='monthly'){const result=new Date(d.getFullYear(),d.getMonth()+1,1);result.setDate(Math.min(d.getDate(),new Date(result.getFullYear(),result.getMonth()+1,0).getDate()));return dateKey(result);}return '';
 }
 export function overlaps(a,b){

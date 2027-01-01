@@ -11,6 +11,8 @@ test('expandLocal includes an overnight occurrence spilling into the requested r
 test('nextDue advances the repeat and clamps month ends',()=>{
  assert.equal(nextDue('2026-09-15','daily'),'2026-09-16');
  assert.equal(nextDue('2026-09-15','weekly'),'2026-09-22');
+ assert.equal(nextDue('2026-12-31','biweekly'),'2027-01-14');
+ assert.equal(nextDue('2027-03-08','biweekly'),'2027-03-22');
  assert.equal(nextDue('2026-01-31','monthly'),'2026-02-28');
  assert.equal(nextDue('2026-01-15','monthly'),'2026-02-15');
  assert.equal(nextDue('2026-09-15','none'),'');
