@@ -63,11 +63,16 @@ test('a recipe opens with its button, ingredients and first steps in view',async
  expect(await inView(page.locator('#planRecipe'))).toBe(true);
  for(const item of await dialog.locator('.recipe-columns section').first().locator('li').all())expect(await inView(item)).toBe(true);
  expect(await inView(dialog.locator('.recipe-columns ol>li').nth(1))).toBe(true);
+ // The photo is large, under the title on the left, and there is only one.
+ const photo=await page.locator('#recipePhoto').boundingBox(),details=await page.locator('#recipeDetails').boundingBox();
+ expect(photo.width).toBeGreaterThan(350);expect(photo.height).toBeGreaterThan(290);expect(photo.x+photo.width).toBeLessThan(details.x);await expect(page.locator('.recipe-hero')).toBeHidden();
+ if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/recipe-screen.png'});
  // The tabs share the title's row without touching it or the close button.
  const [title,tabs,close]=await Promise.all(['#recipeTitle','#recipeIntent','#recipeDialog .dialog-heading [data-close]'].map(s=>page.locator(s).boundingBox()));
  expect(title.x+title.width).toBeLessThanOrEqual(tabs.x);expect(tabs.x+tabs.width).toBeLessThanOrEqual(close.x);
  // With meal prep open the form is longer than the screen; its button stays at the bottom.
  await page.locator('#recipePrep>summary').click();await page.waitForTimeout(200);expect(await inView(page.locator('#planRecipe'))).toBe(true);
  if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/r-prep.png'});
+ await page.locator('#recipeIntent').getByText('Cook',{exact:true}).click();if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/r-cook.png'});
  await page.locator('#recipeIntent').getByText('Log eaten',{exact:true}).click();await page.locator('#logRecipeBtn').scrollIntoViewIfNeeded();expect(await inView(page.locator('#logRecipeBtn'))).toBe(true);
 });

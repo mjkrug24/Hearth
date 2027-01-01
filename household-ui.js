@@ -202,6 +202,8 @@ export function installHousehold(ctx){
  $('#recipeDialog .form-grid').id='recipePlanFields';
  $('#recipeDate').closest('label').insertAdjacentHTML('afterend','<label>Meal slot<select id="recipeSlot">'+mealSlots.map(slot=>`<option value="${slot}">${slot[0].toUpperCase()+slot.slice(1)}</option>`).join('')+'</select></label>');
  $('#recipeTitle').parentElement.after(Object.assign(document.createElement('nav'),{id:'recipeIntent',className:'section-tabs'}));$('#recipeIntent').setAttribute('aria-label','Recipe action');
+ // Only the wall display shows this one (wide.css); everywhere else the photo stays with the ingredients.
+ $('#recipeIntent').after(Object.assign(document.createElement('div'),{id:'recipePhoto',className:'recipe-photo'}));
  $('#recipeIntent').innerHTML=[['plan','Plan'],['cook','Cook'],['log','Log eaten']].map(([intent,label])=>button(label,`data-recipe-intent="${intent}" aria-pressed="false"`)).join('');
  $('#recipeLogServings').value='1';$('#recipeLogServings').required=true;$('#recipeLogDate').required=true;
  const recipeOptions=document.createElement('details');recipeOptions.id='recipeOptions';recipeOptions.className='recipe-options';recipeOptions.innerHTML='<summary>Recipe options</summary><div class="recipe-options-actions"></div>';$('#recipeDialog .dialog-actions').before(recipeOptions);for(const id of ['favoriteRecipe','printRecipe','editRecipeBtn','deleteRecipeBtn','addIngredients','cookMeal'])recipeOptions.lastElementChild.append($('#'+id));
@@ -626,6 +628,7 @@ export function installHousehold(ctx){
   const macros=values?'<p class="recipe-macro-summary">'+esc(nutritionSummary(values,recipe))+'</p>':'<p class="muted">'+esc(nutritionDescription(recipe))+'. Enter values when you log a portion.</p>';
   const source=recipeSourceUrl(recipe.sourceUrl);
   const sourceLink=source?`<p><a href="${esc(source)}" target="_blank" rel="noopener noreferrer">Original recipe</a></p>`:'';
+  $('#recipePhoto').innerHTML=recipe.image?'<img src="'+esc(recipe.image)+'" alt="">':'';
   $('#recipeDetails').innerHTML=macros+sourceLink+'<details id="recipeMethod" '+(recipeIntent==='cook'||(expanded??wideRecipe.matches)?'open':'')+'><summary>Ingredients & method ('+count+' servings)</summary>'+(recipe.image?'<div class="recipe-hero"><img src="'+esc(recipe.image)+'" alt=""></div>':'')+(recipe.imagePage?'<p class="recipe-image-credit"><a href="'+esc(recipe.imagePage)+'" target="_blank" rel="noopener noreferrer">Photo: '+esc(recipe.imageCredit||'Wikimedia Commons')+'</a></p>':'')+'<div class="recipe-columns"><section><h3>Ingredients for '+count+'</h3><ul>'+ingredientItems(recipe,count)+'</ul></section><section><h3>Method</h3><p class="muted">Directions describe the original '+recipe.servings+' servings.</p><ol>'+recipe.steps.map(step=>'<li>'+esc(step)+'</li>').join('')+'</ol></section></div></details>';
   if(recipeIntent==='plan'&&!selectedMeal?.done){
    const stock=shoppingPreview([{recipeSnapshot:recipe,servings:count,due:$('#recipeDate').value}],[],homeItems('pantry'),homeItems('groceries'));
