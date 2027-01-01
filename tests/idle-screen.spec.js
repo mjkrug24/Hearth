@@ -10,15 +10,15 @@ async function start(page,{time='2026-09-15T14:07:20-05:00',minutes=5}={}){
  await page.route('**/api/google/status',r=>r.fulfill({json:{configured:false,connected:false}}));
  await page.goto('/');await expect(page.locator('#homeWorkspace')).toBeVisible();
 }
-test('Left alone, a device shows the time, the month and what is next; one tap only wakes it',async({page})=>{
+test('Left alone, a device shows the time, the month and dots for events; one tap only wakes it',async({page})=>{
  await page.setViewportSize({width:1280,height:672});await start(page);
  const screen=page.locator('#idleScreen');await expect(screen).toBeHidden();
  await page.clock.runFor(4*60e3);await expect(screen).toBeHidden();
  await page.clock.runFor(70e3);await expect(screen).toBeVisible();
  await expect(page.locator('#idleTime')).toHaveText('2:12PM');await expect(page.locator('#idleDate')).toHaveText('Tuesday, September 15');
- // What is over is left out, and so is anything more than a week away.
- await expect(page.locator('#idleEvents strong')).toHaveText(['Fair','Dentist','Soccer']);
- await expect(page.locator('#idleEvents span')).toHaveText(['Today','3:30 PM','Tomorrow · 6 PM']);
+ // Days with events get dots, and the screen never says what they are.
+ await expect(page.locator('.idle-grid .today u')).toHaveCount(3);
+ for(const name of ['Fair','Dentist','Soccer'])await expect(screen).not.toContainText(name);
  await expect(page.locator('.idle-grid .today')).toHaveText('15');
  await page.clock.runFor(61e3);await expect(page.locator('#idleTime')).toHaveText('2:13PM');
  expect(await page.evaluate(()=>window.wakes)).toBeGreaterThan(0);
@@ -39,7 +39,7 @@ for(const [name,width,height] of [['wall',1280,672],['wide',1920,1080],['tablet'
   if(night)await page.clock.setSystemTime(new Date('2026-09-15T22:58:30-05:00'));
   await page.clock.runFor(6*60e3);await expect(page.locator('#idleScreen')).toBeVisible();
   await expect(page.locator('#idleScreen')).toHaveClass(night?/night/:/idle-screen$/);
-  const out=await page.locator('#idleScreen').evaluate(el=>[...el.querySelectorAll('#idleTime,#idleDate,#idleEvents li,#idleMonth')].filter(e=>e.checkVisibility()).filter(e=>{const r=e.getBoundingClientRect();return r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1;}).map(e=>e.id||e.textContent));
+  const out=await page.locator('#idleScreen').evaluate(el=>[...el.querySelectorAll('#idleTime,#idleDate,#idleMonth')].filter(e=>e.checkVisibility()).filter(e=>{const r=e.getBoundingClientRect();return r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1;}).map(e=>e.id||e.textContent));
   expect(out).toEqual([]);
   // The time is one line of text, so it is measured by its words rather than its box.
   expect(await page.locator('#idleTime').evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const words=range.getBoundingClientRect(),month=document.querySelector('#idleMonth').getBoundingClientRect();return words.right<=month.left||words.bottom<=month.top;})).toBe(true);

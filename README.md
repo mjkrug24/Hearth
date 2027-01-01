@@ -85,7 +85,7 @@ Each phone or computer turns notifications on for itself in **Settings → Notif
 
 ## Clock screen
 
-**Settings → Clock screen** shows a clock, the month and the next events after a device has been left alone. It is off until chosen, separately on each device, keeps that device's screen on, dims from 10 PM to 6 AM, and gives way when the alarm needs attention on a device with Spoken alerts on.
+**Settings → Clock screen** shows a clock and the month, with dots on days that have events, after a device has been left alone. Event names never show. It is off until chosen, separately on each device, keeps that device's screen on, dims from 10 PM to 6 AM, and gives way when the alarm needs attention on a device with Spoken alerts on.
 
 ## Calendars
 

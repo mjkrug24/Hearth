@@ -907,17 +907,12 @@ input[role=switch]:disabled{opacity:.5;cursor:default}
 .idle-screen[hidden]{display:none}
 .idle-screen:focus{outline:none}
 .idle-screen>*{transform:translate(var(--drift-x,0),var(--drift-y,0))}
-.idle-screen :is(p,ul,h2){margin:0;padding:0}
+.idle-screen :is(p,h2){margin:0;padding:0}
 /* Sized by its own column, so 12:59 PM fits as well as 1:11. */
 .idle-now{min-width:0;container-type:inline-size}
 .idle-time{font:400 min(28cqw,34vh)/1 var(--heading-font);color:var(--heading);white-space:nowrap;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
 .idle-time small{margin-left:.18em;font-size:.26em;letter-spacing:0;color:var(--muted)}
 .idle-date{margin-top:.35em!important;font-size:clamp(20px,min(2.5vw,5vh),48px);line-height:1.25;color:var(--muted)}
-.idle-events{display:grid;gap:clamp(6px,1.3vh,14px);margin-top:clamp(16px,4vh,44px)!important;list-style:none}
-.idle-events li{display:grid;grid-template-columns:clamp(110px,11vw,210px) minmax(0,1fr);align-items:baseline;gap:14px;padding-left:14px;border-left:5px solid var(--event,var(--brand));font-size:clamp(16px,min(1.5vw,3vh),28px);line-height:1.35}
-.idle-events span{color:var(--muted);font-size:.85em}
-.idle-events strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
-.idle-events .idle-none{display:block;padding:0;border:0;color:var(--muted)}
 .idle-month h2{margin-bottom:.5em;font:400 clamp(24px,min(2.6vw,5vh),52px)/1.2 var(--heading-font);color:var(--heading)}
 .idle-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(2px,.6vh,8px);text-align:center;font-size:clamp(16px,min(1.9vw,3.8vh),38px);font-variant-numeric:lining-nums tabular-nums}
 .idle-grid b{padding-bottom:.4em;font-size:.6em;font-weight:600;color:var(--muted)}
@@ -931,4 +926,4 @@ input[role=switch]:disabled{opacity:.5;cursor:default}
 /* At night it keeps the app's own colours, light or dark, and only dims. */
 .idle-screen.night{filter:brightness(.7)}
 @media(max-aspect-ratio:1/1){.idle-screen{grid-template-columns:minmax(0,1fr);align-content:space-evenly}.idle-time{font-size:min(28cqw,22vh)}}
-@media(max-height:560px){.idle-events li:nth-child(n+4){display:none}}
+@media(max-height:560px){
