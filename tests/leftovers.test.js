@@ -76,7 +76,10 @@ test('Meal prep reserves portions from an uncooked batch without adding shopping
  assert.equal(reservedServings(sunday,home.meals),5);
  assert.equal(prepServingsAvailable(sunday,home.meals),1);
  // Shopping still buys the six-serving batch once: two servings per recipe batch, so three times the tomatoes.
- const shopping=plannedShoppingChanges(home.meals,[recipe],[],[]);
+ const shopping=plannedShoppingChanges(home.meals,[recipe],[],[],'2026-12-13');
+ // Cooked a day late, it is still needed for the lunches; once they have passed too, it isn't.
+ assert.equal(plannedShoppingChanges(home.meals,[recipe],[],[],'2026-12-14')[0].item.amount,6);
+ assert.deepEqual(plannedShoppingChanges(home.meals,[recipe],[],[],'2026-12-19'),[]);
  assert.equal(shopping.length,1);
  assert.equal(shopping[0].item.amount,6);
  assert.throws(()=>planPrepPortions(sunday,{days:['2026-12-19','2026-12-20'],servings:1,mealSlot:'lunch',ids:['a','b'],meals:home.meals}),/need 2 servings, but only 1 is available/);

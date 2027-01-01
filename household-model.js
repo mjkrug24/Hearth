@@ -224,15 +224,18 @@ export function shoppingPreview(meals,recipes,pantry,groceries,asOf=localDay()){
   return {...portion,required:display(required),owned:display(owned),listed:display(listed),amount:display(Math.max(0,required-owned-listed)),warning};
  });
 }
-// Pool demand across uncooked plans so pantry stock is only counted once.
-const uncookedPlans=(meals,recipes)=>meals.filter(meal=>!meal.done&&recipeFor(meal,recipes));
+// Pool demand across uncooked plans so pantry stock is only counted once. A meal whose day has passed without being
+// marked cooked isn't waiting to be shopped for, and doesn't hold food back from the meals still to come. A batch
+// running late still counts while planned portions wait for it.
+const uncookedPlans=(meals,recipes,asOf='')=>meals.filter(meal=>!meal.done&&recipeFor(meal,recipes)&&
+ (!isDateKey(meal.due)||meal.due>=asOf||meals.some(portion=>portion.leftoverSourceId&&portion.leftoverSourceId===meal.id&&portion.due>=asOf)));
 export function plannedGroceryAmount(item){
  const amount=Number(item.planAmount),total=Number(item.amount);
  return Number.isFinite(amount)&&Number.isFinite(total)&&amount>0&&amount<=total?quantity(amount):0;
 }
 export function plannedShoppingChanges(meals,recipes,pantry,groceries,asOf=localDay()){
  // Clearing the whole shopping list marks the meals planned by then, so their ingredients stay off it.
- const planned=uncookedPlans(meals,recipes).filter(meal=>!meal.shoppingCleared);
+ const planned=uncookedPlans(meals,recipes,asOf).filter(meal=>!meal.shoppingCleared);
  return shoppingPreview(planned,recipes,pantry,groceries,asOf).filter(row=>row.amount>0).map(row=>{
   const existing=groceries.find(item=>!item.done&&foodKey(item)===foodKey(row));
   return {item:{...existing,id:existing?.id||crypto.randomUUID(),kind:'groceries',name:row.name,unit:row.unit,
@@ -247,9 +250,9 @@ export function clearListChanges(kind,home,recipes){
  if(!items.length||kind!=='groceries')return items;
  return [...uncookedPlans(home.meals||[],recipes).filter(meal=>!meal.shoppingCleared).map(meal=>({item:{...meal,shoppingCleared:true}})),...items];
 }
-export function plannedGrocerySources(meals,recipes){
+export function plannedGrocerySources(meals,recipes,asOf=localDay()){
  const sources=new Map();
- for(const meal of uncookedPlans(meals,recipes)){
+ for(const meal of uncookedPlans(meals,recipes,asOf)){
   for(const portion of recipeFor(meal,recipes).portions){
    const key=ingredientKey(portion);
    if(!sources.has(key))sources.set(key,new Set());
@@ -259,7 +262,7 @@ export function plannedGrocerySources(meals,recipes){
  return sources;
 }
 export function shoppingReductions(meals,recipes,pantry,groceries,asOf=localDay()){
- const needs=shoppingRequirements(uncookedPlans(meals,recipes),recipes,pantry,asOf);
+ const needs=shoppingRequirements(uncookedPlans(meals,recipes,asOf),recipes,pantry,asOf);
  const surplus=new Map();
  // A grocery that covers a planned ingredient under another name shares that ingredient's surplus.
  const needKey=item=>{

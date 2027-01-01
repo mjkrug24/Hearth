@@ -57,7 +57,7 @@ test('Shopping and cooking use compatible quantities in the original pantry unit
  const expired=cookingPreview(meal,[],[chicken],'2026-09-17');
  assert.deepEqual(expired.rows,[]);
  assert.match(expired.warnings.join(' '),/past its date was skipped/);
- assert.equal(plannedShoppingChanges([meal],[],[chicken],[],'2026-09-17')[0].item.amount,1);
+ assert.equal(plannedShoppingChanges([{...meal,due:'2026-09-17'}],[],[chicken],[],'2026-09-17')[0].item.amount,1);
 });
 
 test('Shopping allocates dated lots once and reviews surplus across compatible units',()=>{
@@ -165,8 +165,8 @@ test('a cleared shopping list stays clear of meals planned by then, but not of l
  const changes=clearListChanges('groceries',home,[]);
  assert.deepEqual(changes.map(({item,remove})=>[item.id,!!remove]),[['m',false],['g',true]]);
  const next=applyChanges(home,changes);
- assert.deepEqual(plannedShoppingChanges(next.meals,[],[],next.groceries),[]);
- assert.equal(plannedShoppingChanges([...next.meals,{...meal,id:'later'}],[],[],next.groceries)[0].item.amount,2);
+ assert.deepEqual(plannedShoppingChanges(next.meals,[],[],next.groceries,'2026-12-30'),[]);
+ assert.equal(plannedShoppingChanges([...next.meals,{...meal,id:'later'}],[],[],next.groceries,'2026-12-30')[0].item.amount,2);
  assert.deepEqual(clearListChanges('pantry',{...home,pantry:[{id:'p',kind:'pantry'}]},[]).map(({item})=>item.id),['p']);
  assert.deepEqual(clearListChanges('groceries',{...home,groceries:[]},[]),[]);
 });

@@ -11,6 +11,7 @@ const migration=await readFile(new URL('../supabase/migrations/20261204000000_he
 const importMigration=await readFile(new URL('../supabase/migrations/20261204000001_import.sql',import.meta.url),'utf8');
 const notifyMigration=await readFile(new URL('../supabase/migrations/20261231000000_notifications.sql',import.meta.url),'utf8');
 const biweeklyMigration=await readFile(new URL('../supabase/migrations/20270101000000_every_other_week.sql',import.meta.url),'utf8');
+const pinMigration=await readFile(new URL('../supabase/migrations/20270101000001_pin_attempts.sql',import.meta.url),'utf8');
 const importTest=await readFile(new URL('../tests/supabase-import.sql',import.meta.url),'utf8');
 const users=['owner','partner','stranger','unverified'].map((name,index)=>({name,id:`00000000-0000-4000-8000-00000000000${index+1}`}));
 const [owner,partner,stranger,unverified]=users;
@@ -33,6 +34,7 @@ try{
  await db.exec(importTest);
  await db.exec(notifyMigration);
  await db.exec(biweeklyMigration);
+ await db.exec(pinMigration);
 
  const actingAs=(user,statement,values=[])=>db.transaction(async tx=>{
   await tx.exec(user?'set local role authenticated':'set local role anon');
@@ -119,6 +121,16 @@ try{
  await check({kind:'tasks',name:'Once'},false);
  for(const [item,event] of [[{kind:'tasks',name:'Trash',due:'2027-01-01',repeat:'hourly'},false],[{kind:'tasks',name:'No date',repeat:'biweekly'},false],[{title:'Soccer',date:'2027-01-01',endDate:'2027-01-02',allDay:true,repeat:'biweekly'},true]])
   await assert.rejects(check(item,event),{code:'PT400'});
+ // PIN attempts: five in five minutes, shared by every server, and only the ticket takes one back.
+ const sha=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ const attempt=async(user,ticket)=>rpc(user,'hearth_pin_attempt($1)',[await sha(ticket)]),takeBack=(user,ticket)=>rpc(user,'hearth_pin_attempt(null,$1)',[ticket]);
+ for(const ticket of ['a','b','c','d','e'])assert.equal(await attempt(owner,ticket),true);
+ assert.equal(await attempt(owner,'f'),false);assert.equal(await attempt(partner,'g'),true);
+ assert.equal(await takeBack(owner,await sha('a')),false);assert.equal(await takeBack(partner,'a'),false);assert.equal(await attempt(owner,'f'),false);
+ assert.equal(await takeBack(owner,'a'),true);assert.equal(await attempt(owner,'f'),true);assert.equal(await attempt(owner,'h'),false);
+ await db.exec("update hearth_private.pin_attempts set at = at - interval '6 minutes'");assert.equal(await attempt(owner,'h'),true);
+ await assert.rejects(attempt(null,'x'),{code:'42501'});await assert.rejects(rpc(owner,'hearth_pin_attempt($1)',['short']),{code:'PT400'});
+ await assert.rejects(actingAs(owner,'delete from hearth_private.pin_attempts'),{code:'42501'});
  // Notifications: only the holder of the schedule's key gets work, each thing once, and only for the right people.
  const phone=n=>({endpoint:'https://fcm.googleapis.com/fcm/send/phone-'+n,p256dh:'p'.repeat(87),auth:'a'.repeat(22),alarm:true,daily:true,zone:'America/Chicago'});
  const push=(user,request)=>rpc(user,'hearth_push_device($1::jsonb)',[JSON.stringify(request)]);

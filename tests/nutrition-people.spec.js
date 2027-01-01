@@ -134,3 +134,16 @@ test('Recipes show how a serving would affect each person picked',async({page})=
  await expect(page.locator('#macroPersonTabs').getByRole('button',{name:'Ellie'})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#macroTargetProtein')).toBeFocused();
 });
+
+test('Home shares planned meals out: one per slot each, and none for someone without targets',async({page})=>{
+ const plan=(id,mealSlot,servings,calories)=>({id,kind:'meals',name:id,recipeId:recipe.id,recipeSnapshot:{...recipe,name:id,macros:{protein:10,carbs:10,fat:10,calories}},servings,due:day,mealSlot,done:false});
+ await page.addInitScript(()=>{
+  localStorage.setItem('hearth-macro-targets-device',JSON.stringify({protein:140,carbs:110,fat:70}));
+  localStorage.setItem('hearth-people-targets-device',JSON.stringify({Emilee:{protein:140,carbs:140,fat:40}}));
+ });
+ await setup(page,{people:['Emilee','Ellie'],home:{meals:[plan('sandwich','lunch',1,400),plan('salmon','lunch',2,600),plan('pasta','dinner',2,500)]}});
+ await page.locator('[data-app=home]').first().click();
+ const people=page.locator('#homeMacroSummary .summary-people>section');await expect(people).toHaveCount(3);
+ await expect(people.nth(0)).toContainText('1,100 kcal still planned');await expect(people.nth(1)).toContainText('1,100 kcal still planned');
+ await expect(people.nth(2)).not.toContainText('still planned');
+});

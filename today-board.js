@@ -4,7 +4,7 @@ import {macroCalories,dayCalories,dayMacros} from './nutrition.js';
 import {listName,recipeFor,useSoon} from './household-model.js';
 import {buyingText,packFor} from './purchase-sizes.js';
 import {caloriesLeft,macroRings} from './macro-rings.js';
-import {dayNutrition} from './meal-week.js';
+import {dayNutrition,plannedPortions} from './meal-week.js';
 import {thawReminders} from './leftovers.js';
 
 export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipes,chip,cookingRows,mealActions,renderRegion,nutrition,mealSlot,slotLabel,button,icon,today,taskGroups}){
@@ -13,14 +13,16 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
  const clockText=minutes=>{const h=Math.floor(minutes/60),m=minutes%60;return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' am':' pm');};
  function dailyProgress(date){
   const people=nutrition();
-  const days=people.map(person=>personProgress(person,date));
+  // Meals planned for the day that have no food log entry yet, shared out so the card can say what is still coming.
+  const plans=plannedPortions({meals:homeItems('meals').filter(meal=>meal.due===date),slotOf:mealSlot,
+   people:people.map(({logs,targets},index)=>({eats:index===0||!!targets,logged:new Set(logs.map(entry=>entry.mealId).filter(Boolean))}))});
+  const days=people.map((person,index)=>personProgress(person,date,plans[index]));
   return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${people.length>1?`<div class="summary-people">${days.map((day,index)=>`<section aria-labelledby="summaryPerson${index}"><div class="summary-person"><h3 id="summaryPerson${index}">${esc(people[index].label)}</h3>${day.note}</div>${day.rings}</section>`).join('')}</div>`:days[0].rings+days[0].note}${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>`;
  }
- function personProgress({logs:all,targets},date){
+ function personProgress({logs:all,targets},date,planned){
   const logs=all.filter(entry=>entry.date===date),totals=dayMacros(logs,date);
   const calories=dayCalories(logs,date),goal=targets?macroCalories(targets):null;
-  // Meals planned for today that have no food log entry yet: one serving each, so the card can say what is still coming.
-  const recipes=allRecipes(),logged=new Set(all.map(entry=>entry.mealId).filter(Boolean)),upcoming=dayNutrition(homeItems('meals').filter(meal=>meal.due===date&&!logged.has(meal.id)),meal=>recipeFor(meal,recipes));
+  const recipes=allRecipes(),upcoming=dayNutrition(planned,meal=>recipeFor(meal,recipes));
   const note=upcoming.counted?`${upcoming.calories.toLocaleString()}${upcoming.counted<upcoming.total?'+':''} kcal still planned${goal?` · ${Math.max(0,goal-calories-upcoming.calories).toLocaleString()} left`:''}`:goal?caloriesLeft(calories,goal):'';
   return {rings:macroRings({calories,totals,targets}),note:note?`<p class="macro-note">${note}</p>`:''};
  }

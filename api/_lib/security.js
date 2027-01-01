@@ -1,4 +1,5 @@
-import {createHash,timingSafeEqual} from 'node:crypto';
+import {createHash,randomBytes,timingSafeEqual} from 'node:crypto';
+import {backendConfig} from '../backend-config.js';
 import {verifiedHearthUser} from './hosted-auth.js';
 
 // The Security page talks to Home Assistant from here, so its address and key never reach a browser. Only the
@@ -31,8 +32,7 @@ export function alarmState(value){
  return /^armed(_[a-z_]+)?$/.test(value||'')?'armed':'unknown';
 }
 
-// Wrong PINs are counted per account. Each running copy of the server keeps its own count, so this slows guessing
-// down rather than stopping it: a signed-in Hearth account is the first lock, and the PIN is the second.
+// Wrong PINs are counted per account, here and in the database (countPin). This copy's own count is the fallback.
 const misses=new Map();
 export function checkPin(account,given,pin,now=Date.now()){
  const seen=misses.get(account),recent=seen&&now-seen.since<lockFor?seen:{count:0,since:now};
@@ -41,6 +41,24 @@ export function checkPin(account,given,pin,now=Date.now()){
  if(timingSafeEqual(hash(given??''),hash(pin))){misses.delete(account);return;}
  misses.set(account,{count:recent.count+1,since:recent.since});
  throw failure('That PIN isn’t right.',403);
+}
+
+// The count every copy of the server shares. An attempt is written down before the PIN is looked at, under the hash of a
+// random ticket, and only the ticket takes it back after the right PIN: someone signed in who calls the database directly
+// can add attempts but never erase them. If the database can't be reached the alarm can still be turned off.
+async function countPin(authorization){
+ const backend=backendConfig(process.env),ticket=randomBytes(32).toString('hex');
+ const call=async request=>{
+  const response=await fetch(backend.url+'/rest/v1/rpc/hearth_pin_attempt',{method:'POST',redirect:'error',signal:AbortSignal.timeout(3000),
+   headers:{'Content-Type':'application/json',apikey:backend.publicKey,Authorization:authorization},body:JSON.stringify(request)});
+  if(!response.ok)throw Error('The PIN count refused.');
+  return response.json();
+ };
+ let allowed=true;
+ try{allowed=await call({p_ticket_hash:createHash('sha256').update(ticket).digest('hex')});}
+ catch(error){console.error('PIN count unavailable',error.name);return async()=>{};}
+ if(allowed!==true)throw failure('Too many wrong PINs. Wait five minutes, or use the UniFi Protect app.',429);
+ return ()=>call({p_ticket:ticket}).catch(()=>{});
 }
 
 const ask=(config,path,options={})=>fetch(config.root+'/api/'+path,{
@@ -111,7 +129,7 @@ async function live(config,{camera:id,offer}){
  }catch(error){throw error.status?error:failure('No live video from this camera.',502);}
 }
 
-async function change(config,user,body){
+async function change(config,user,body,authorization){
  const {action,alarm:id,pin}=body&&typeof body==='object'?body:{};
  const before=await readAlarms(config);
  if(action==='arm'){
@@ -121,7 +139,8 @@ async function change(config,user,body){
   if(before[id].state!=='disarmed')throw failure('Hearth can’t reach that alarm. Use the UniFi Protect app.',502);
   if(!(await ask(config,'services/alarm_control_panel/alarm_arm_away',{body:{entity_id:chosen.entity}})).ok)throw failure('The alarm didn’t arm. Use the UniFi Protect app.',502);
  }else if(action==='disarm'){
-  checkPin(user.id,pin,config.pin);
+  const right=await countPin(authorization);
+  checkPin(user.id,pin,config.pin);await right();
   // One press turns everything off, including an alarm whose state can't be read.
   const off=config.alarms.filter((_,index)=>before[index].state!=='disarmed').map(alarm=>alarm.entity);
   if(off.length&&!(await ask(config,'services/alarm_control_panel/alarm_disarm',{body:{entity_id:off}})).ok)throw failure('The alarm didn’t disarm. Use the UniFi Protect app.',502);
@@ -142,7 +161,7 @@ export default async function handler(req,res){
  try{
   if(req.method==='GET'&&req.query?.camera!=null)return await picture(config,String(req.query.camera),res);
   if(req.method==='POST'&&req.body?.action==='live')return res.status(200).json(await live(config,req.body));
-  const alarms=req.method==='POST'?await change(config,user,req.body):await readAlarms(config);
+  const alarms=req.method==='POST'?await change(config,user,req.body,req.headers.authorization):await readAlarms(config);
   return res.status(200).json({status:'ready',alarms,cameras:config.cameras.map(({name},id)=>({id,name}))});
  }catch(error){
   return res.status(error.status||502).json({error:error.status?error.message:'Hearth can’t reach Home Assistant. Use the UniFi Protect app.'});

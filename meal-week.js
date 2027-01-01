@@ -39,6 +39,22 @@ export function dayNutrition(meals,recipeOf){
  return {calories:Math.round(calories),protein:Math.round(protein),counted,total:meals.length};
 }
 
+// Who still has which of a day's planned meals to eat. Each person has one meal per slot (so two lunches aren't both
+// counted for everyone), a meal goes no further than its servings, and the biggest meals are shared out first. Logging
+// one of a slot's meals settles that slot. People who don't `eat` from the plan, like a toddler without targets, get none.
+export function plannedPortions({meals,people,slotOf}){
+ const plans=people.map(()=>[]);
+ for(const slot of new Set(meals.map(slotOf))){
+  const own=meals.filter(meal=>slotOf(meal)===slot),fed=people.map(({logged})=>own.some(meal=>logged.has(meal.id)));
+  const left=own.map(meal=>({meal,servings:(Number(meal.servings)>0?Number(meal.servings):Infinity)-people.filter(({logged})=>logged.has(meal.id)).length}));
+  for(const row of left.sort((a,b)=>b.servings-a.servings))people.forEach((person,index)=>{
+   if(!person.eats||fed[index]||row.servings<1)return;
+   fed[index]=true;row.servings--;plans[index].push(row.meal);
+  });
+ }
+ return plans;
+}
+
 // The week's planned nutrition: one serving of each planned meal, averaged over the days that
 // have meals with nutrition. Null when nothing in the week has nutrition.
 export function weekNutrition(weeks,recipeOf){

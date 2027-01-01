@@ -1,18 +1,20 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import media from '../api/media.js';
 import {alarmState,checkPin,namedEntities,securityConfig} from '../api/_lib/security.js';
 
 const project='https://hearth.example.test',house='https://house.example.test',owner='owner@example.test';
 const away='alarm_control_panel.nvr_away',night='alarm_control_panel.nvr_night';
 let person=0;
-function setup(t,{states={[away]:'disarmed',[night]:'disarmed'},email=owner,confirmed='2025-01-01',env={},broken=false,changed}={}){
+function setup(t,{states={[away]:'disarmed',[night]:'disarmed'},email=owner,confirmed='2025-01-01',env={},broken=false,changed,pins=()=>Response.json(true)}={}){
  const values={HEARTH_BACKEND:'supabase',SUPABASE_URL:project,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',HOME_ASSISTANT_URL:house+'/',HOME_ASSISTANT_TOKEN:'house-token',
   SECURITY_PIN:'4826',SECURITY_OWNER_EMAIL:owner,SECURITY_ALARMS:`Away=${away}, Night=${night}`,SECURITY_CAMERAS:'Front Doorbell=camera.front_door',...env};
  for(const [name,value] of Object.entries(values)){const previous=process.env[name];process.env[name]=value;t.after(()=>{if(previous===undefined)delete process.env[name];else process.env[name]=previous;});}
  const calls=[],id='person-'+(++person);
  t.mock.method(globalThis,'fetch',async(url,options={})=>{
   const target=new URL(url);assert.equal(options.redirect,'error');
+  if(target.pathname==='/rest/v1/rpc/hearth_pin_attempt'){assert.equal(options.headers.Authorization,'Bearer valid-session');return pins(JSON.parse(options.body));}
   if(target.origin===project)return options.headers.Authorization==='Bearer valid-session'?Response.json({id,email,email_confirmed_at:confirmed}):new Response('',{status:401});
   assert.equal(target.origin,house);assert.equal(options.headers.Authorization,'Bearer house-token');
   if(broken)throw Error('offline');
@@ -113,4 +115,21 @@ test('A countdown comes with how long it has been running',async t=>{
  setup(t,{states:{[away]:'pending',[night]:'disarmed'},changed:new Date(Date.now()-7000).toISOString()});
  const [first,second]=(await send()).body.alarms;
  assert.equal(first.state,'pending');assert(first.age>=7&&first.age<=8);assert.equal('age' in second,false);
+});
+test('Every server shares one count of PIN attempts, and the right PIN takes its own back',async t=>{
+ const asked=[];const calls=setup(t,{states:{[away]:'armed_away',[night]:'disarmed'},pins:request=>{asked.push(request);return Response.json(true);}});
+ assert.equal((await send({action:'disarm',pin:'1111'})).code,403);assert.deepEqual(asked.map(Object.keys),[['p_ticket_hash']]);
+ assert.equal((await send({action:'disarm',pin:'4826'})).code,200);assert.deepEqual(asked.map(Object.keys),[['p_ticket_hash'],['p_ticket_hash'],['p_ticket']]);
+ assert.equal(createHash('sha256').update(asked[2].p_ticket).digest('hex'),asked[1].p_ticket_hash);assert.equal(calls.length,1);
+});
+test('A full count refuses even the right PIN',async t=>{
+ const calls=setup(t,{states:{[away]:'armed_away',[night]:'disarmed'},pins:()=>Response.json(false)});
+ assert.equal((await send({action:'disarm',pin:'4826'})).code,429);assert.deepEqual(calls,[]);
+});
+test('The alarm can still be turned off when the count can’t be reached, and wrong PINs are still limited',async t=>{
+ t.mock.method(console,'error',()=>{});
+ setup(t,{states:{[away]:'armed_away',[night]:'disarmed'},pins:()=>new Response('',{status:500})});
+ assert.equal((await send({action:'disarm',pin:'4826'})).body.alarms[0].state,'disarmed');
+ for(let n=0;n<5;n++)assert.equal((await send({action:'disarm',pin:'1111'})).code,403);
+ assert.equal((await send({action:'disarm',pin:'4826'})).code,429);
 });
