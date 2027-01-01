@@ -582,7 +582,9 @@ dialog .pantry-transfer>.pantry-transfer-expiry{flex:0 0 auto;flex-direction:row
 .preview-group{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}
 .preview-group>summary{display:list-item;padding:12px 0;cursor:pointer;color:var(--muted);font-weight:600}
 dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size:12px;color:var(--muted)}
-.cooking-step>.step-timer{display:block;margin:-6px 0 8px 40px;min-height:36px;font-size:14px}
+/* A time inside a step reads as part of the sentence, and a tap sets the timer. */
+.step-time{display:inline;min-height:0;margin:0;padding:3px 7px;border:0;border-radius:8px;background:var(--brand-wash);color:var(--brand);font:inherit;font-weight:600;line-height:inherit;text-align:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.step-time.on{background:var(--brand);color:var(--on-action);text-decoration:none}
 .cooking-dialog .cooking-timer.running{position:sticky;top:-20px;z-index:2;background:var(--card);box-shadow:0 6px 12px -10px rgb(0 0 0/.35)}
 #eventInfo:empty{display:none}
 .meal-draft-refresh{display:flex;justify-content:flex-end;margin:4px 0 -4px}

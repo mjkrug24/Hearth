@@ -122,11 +122,16 @@ test('A cooking step that mentions a time starts that timer, which stays in view
  await page.locator('[data-app=meals]').first().click();
  await page.locator('#todayMealList [data-start-meal]').click();
  const step=page.locator('#cookingSteps .cooking-step').first();
- await expect(step.getByRole('checkbox')).toHaveAccessibleName(/^Step 1 .*roast 15 minutes\.$/);
- await step.getByRole('button',{name:'Start a 15 min timer for step 1'}).click();
+ await expect(step.getByRole('checkbox')).toHaveAccessibleName(/^Step 1 .*roast 15 minutes ?\.$/);
+ await expect(step.getByRole('button',{name:'15 minutes'})).toHaveAccessibleDescription('Start a 15 min timer');await step.getByRole('button',{name:'15 minutes'}).click();
+ await expect(step.getByRole('checkbox')).not.toBeChecked();await expect(page.locator('#timerStatus')).toHaveText('Step 1: 15 min');
  await expect(page.locator('#timerMinutes')).toHaveValue('15');
  await expect(page.locator('#timerDisplay')).toHaveText('15:00');
- await expect(page.locator('#cookingSteps .step-timer')).toHaveCount(1);
+ await expect(page.locator('#cookingSteps .step-time')).toHaveCount(1);await expect(page.locator('#cookingSteps .step-time')).toHaveText('15 minutes');
+ // Starting over while it runs takes a second tap.
+ await page.clock.runFor(60e3);await page.locator('.step-time').click();await expect(page.locator('#timerDisplay')).toHaveText('14:00');await expect(page.locator('#timerStatus')).toContainText('Tap 15 minutes again');
+ await page.locator('.step-time').click();await expect(page.locator('#timerDisplay')).toHaveText('15:00');
+ if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/t-phone.png'});
  await page.locator('#cookingSteps .cooking-step').last().scrollIntoViewIfNeeded();
  await expect(page.locator('#timerDisplay')).toBeInViewport();
  await page.locator('#stopTimer').click();

@@ -94,13 +94,16 @@ test('ingredientLine reads recipe amounts in plain English',async()=>{
 });
 
 test('cooking steps offer timers for the durations they mention, shorter end of a range first',async()=>{
- const {stepTimers,durationText}=await import('../cooking-mode.js');
- assert.deepEqual(stepTimers('Dice 2 potatoes, toss with oil, and roast 15 minutes.'),[15]);
- assert.deepEqual(stepTimers('Simmer 10–12 min, then rest 5 minutes.'),[10,5]);
- assert.deepEqual(stepTimers('Bake 1 hour 15 minutes.'),[75]);
- assert.deepEqual(stepTimers('Roast 1.5 hrs'),[90]);
- assert.deepEqual(stepTimers('Cook 3-4 minutes per side'),[3]);
- assert.deepEqual(stepTimers('Stir every 5 minutes for 20 minutes, then 30 minutes more'),[5,20]);
- for(const step of ['Add 2 cups broth','Divide into two servings.','Heat oven to 400°F / 200°C.','Cook 300 minutes'])assert.deepEqual(stepTimers(step),[],step);
- assert.deepEqual([5,60,75,120].map(durationText),['5 min','1 hr','1 hr 15 min','2 hr']);
+ const {stepTimes,durationText,clockText}=await import('../step-times.js');
+ const times=step=>stepTimes(step).map(({text,seconds})=>[text,seconds/60]);
+ for(const [step,...expected] of [
+  ['Dice 2 potatoes, toss with oil, and roast 15 minutes.',['15 minutes',15]],['Simmer 10–12 min, then rest 5 minutes.',['10–12 min',10],['5 minutes',5]],
+  ['Bake 1 hour 15 minutes.',['1 hour 15 minutes',75]],['Roast 1.5 hrs',['1.5 hrs',90]],['Cook 3-4 minutes per side',['3-4 minutes',3]],
+  ['Stir every 5 minutes for 20 minutes, then 30 minutes more',['5 minutes',5],['20 minutes',20],['30 minutes',30]],
+  ['Bake for 30 to 35 minutes, until bubbly.',['30 to 35 minutes',30]],['Chill 1 1/2 hours or 2½ hours',['1 1/2 hours',90],['2½ hours',150]],
+  ['Rest half an hour, then an hour and a half.',['half an hour',30],['an hour and a half',90]],['Simmer one and a half hours',['one and a half hours',90]],
+  ['Let stand ten minutes',['ten minutes',10]],['Give it a 30-minute rest',['30-minute',30]],['Cook 30 minutes to 1 hour',['30 minutes',30],['1 hour',60]],
+  ['Microwave 90 seconds',['90 seconds',1.5]],['Boil 2 minutes 30 seconds',['2 minutes 30 seconds',2.5]],['Slow cook 8 hours',['8 hours',480]]])assert.deepEqual(times(step),expected,step);
+ for(const step of ['Add 2 cups broth','Divide into two servings.','Heat oven to 400°F / 200°C.','Add a second layer','Cook 3000 minutes','Cut into 1 inch half moons'])assert.deepEqual(times(step),[],step);
+ assert.deepEqual([300,3600,4500,90].map(durationText),['5 min','1 hr','1 hr 15 min','1 min 30 sec']);assert.deepEqual([0,90,4500].map(clockText),['00:00','01:30','1:15:00']);
 });
