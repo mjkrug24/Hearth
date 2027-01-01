@@ -742,16 +742,16 @@ dialog .pantry-transfer>.expiry-estimate{flex:1 0 100%;margin-top:-4px;font-size
 #recipeForLabel{font-size:14px;color:var(--muted)}
 .recipe-heading-actions{margin-left:auto}
 /* One serving against a person's day, small enough for a recipe card. */
-.serving-rings{display:grid;grid-template-columns:repeat(4,minmax(0,54px));justify-content:space-between;gap:2px 8px;max-width:270px;margin:8px 0}
-.serving-rings b{grid-column:1/-1;font-size:13px;font-weight:600}
-.serving-ring{min-width:0;text-align:center;font-size:12px;line-height:1.3;color:var(--muted)}
-.serving-ring svg{display:block;width:100%;height:auto;margin-bottom:3px}
+.serving-rings{display:grid;grid-template-columns:repeat(4,minmax(0,40px));justify-content:space-between;gap:2px 8px;max-width:210px;margin:6px 0 0}
+.serving-rings b{grid-column:1/-1;font-size:12px;font-weight:600}
+.serving-ring{min-width:0;display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:1.25;color:var(--muted)}
+.serving-ring svg{display:block;width:100%;height:auto;margin-bottom:2px}
 .recipe-button .serving-ring svg{max-width:none}
 .serving-ring circle{fill:none;stroke-width:9}
 .serving-ring .ring-eaten{stroke:color-mix(in srgb,var(--brand) 45%,transparent)}
-.serving-ring text{fill:var(--text);text-anchor:middle;font:650 27px var(--system-ui)}
+.serving-ring text{fill:var(--text);text-anchor:middle;font:650 30px var(--system-ui)}
 .serving-ring.over .ring-fill{stroke:var(--danger)}
-.serving-ring em{display:block;font-size:11px;font-style:normal;font-weight:600;color:var(--danger);white-space:nowrap}
+.serving-ring em{font-size:10.5px;font-style:normal;font-weight:600;color:var(--danger);white-space:nowrap}
 .who-ate-each{margin:8px 0 0;font-size:13px}
 .people-list{list-style:none;margin:0 0 10px;padding:0}
 .people-list li{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line)}
