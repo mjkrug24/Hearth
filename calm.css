@@ -917,8 +917,7 @@ input[role=switch]:disabled{opacity:.5;cursor:default}
 .idle-grid .other{opacity:.45}
 .idle-grid i{display:flex;gap:4px;height:.28em}
 .idle-grid u{width:.28em;height:.28em;border-radius:50%;background:var(--event,var(--brand))}
-/* At night: dark whatever the theme, and dim. */
-.idle-screen.night{--page:#0d0e09;--text:#9a9684;--muted:#76735f;--heading:#a9ad8c;--brand:#6f7752;--on-action:#0d0e09}
-.idle-screen.night u{filter:brightness(.7)}
+/* At night it keeps the app's own colours, light or dark, and only dims. */
+.idle-screen.night{filter:brightness(.7)}
 @media(max-aspect-ratio:1/1){.idle-screen{grid-template-columns:minmax(0,1fr);align-content:space-evenly}.idle-time{font-size:min(28cqw,22vh)}}
 @media(max-height:560px){.idle-events li:nth-child(n+4){display:none}}

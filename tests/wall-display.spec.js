@@ -53,3 +53,21 @@ test('a wall display shows whole weeks, one-row filters and short forms',async({
  await expect(amount).toBeHidden();await page.fill('#groceryForm [name=name]','Rice');await expect(amount).toBeVisible();
  await page.fill('#pantryForm [name=name]','Rice');await expect(page.locator('#pantryForm [name=amount]')).toBeVisible();
 });
+
+test('a recipe opens with its button, ingredients and first steps in view',async({page})=>{
+ await page.setViewportSize({width:1280,height:672});await page.addInitScript(()=>localStorage.setItem('hearth-guest','1'));
+ await page.route('**/api/google/status',r=>r.fulfill({json:{configured:false,connected:false}}));
+ await page.goto('/');await openApp(page,'meals');await page.click('#mealTab-recipes');await page.locator('#recipeList [data-recipe]').first().click();
+ const dialog=page.locator('#recipeDialog');await expect(dialog).toBeVisible();await page.waitForTimeout(400);
+ const inView=async locator=>{const box=await locator.boundingBox(),edge=await dialog.boundingBox();return box.y>=edge.y&&box.y+box.height<=edge.y+edge.height+1;};
+ expect(await inView(page.locator('#planRecipe'))).toBe(true);
+ for(const item of await dialog.locator('.recipe-columns section').first().locator('li').all())expect(await inView(item)).toBe(true);
+ expect(await inView(dialog.locator('.recipe-columns ol>li').nth(1))).toBe(true);
+ // The tabs share the title's row without touching it or the close button.
+ const [title,tabs,close]=await Promise.all(['#recipeTitle','#recipeIntent','#recipeDialog .dialog-heading [data-close]'].map(s=>page.locator(s).boundingBox()));
+ expect(title.x+title.width).toBeLessThanOrEqual(tabs.x);expect(tabs.x+tabs.width).toBeLessThanOrEqual(close.x);
+ // With meal prep open the form is longer than the screen; its button stays at the bottom.
+ await page.locator('#recipePrep>summary').click();await page.waitForTimeout(200);expect(await inView(page.locator('#planRecipe'))).toBe(true);
+ if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/r-prep.png'});
+ await page.locator('#recipeIntent').getByText('Log eaten',{exact:true}).click();await page.locator('#logRecipeBtn').scrollIntoViewIfNeeded();expect(await inView(page.locator('#logRecipeBtn'))).toBe(true);
+});

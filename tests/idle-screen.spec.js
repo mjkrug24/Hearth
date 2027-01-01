@@ -46,3 +46,12 @@ for(const [name,width,height] of [['wall',1280,672],['wide',1920,1080],['tablet'
   if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/idle-${name}-${night?'night':'day'}.png`});
  }
 });
+for(const theme of ['light','dark'])test(`At night the clock keeps the ${theme} theme and only dims`,async({page})=>{
+ await page.addInitScript(theme=>localStorage.setItem('hearth-theme',JSON.stringify(theme)),theme);
+ await page.setViewportSize({width:1280,height:672});await start(page,{time:'2026-09-15T22:58:30-05:00'});
+ await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);await page.clock.runFor(6*60e3);
+ const screen=page.locator('#idleScreen');await expect(screen).toHaveClass(/night/);
+ const [clock,app]=await page.evaluate(()=>['#idleScreen','body'].map(s=>getComputedStyle(document.querySelector(s)).getPropertyValue('--page').trim()));
+ expect(clock).toBe(app);expect(await screen.evaluate(el=>getComputedStyle(el).filter)).toBe('brightness(0.7)');
+ if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/clock-night-${theme}.png`});
+});
