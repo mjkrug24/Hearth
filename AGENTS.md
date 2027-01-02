@@ -16,6 +16,7 @@ Vanilla JavaScript PWA. `index.html` owns the shell and static dialogs. `app.js`
 | Security (alarm, cameras) | `security-ui.js`, `live-video.js`, `alarm-voice.js` (spoken warnings), `api/_lib/security.js` (served by `api/media.js`) | `security.spec.js` |
 | Notifications | `notifications-ui.js`, `sw.js`, `api/_lib/notify.js` (served by `api/media.js`), `supabase/migrations/20261231*` | `notifications.spec.js` |
 | Clock screen on an idle device | `idle-screen.js` | `idle-screen.spec.js` |
+| Personal pages (camera sees someone) | `person-page.js`, `listenForFaces` in `supabase-client.js`, `api/_lib/seen.js` (served by `api/media.js`), `supabase/migrations/20270101000002*` | `person-page.spec.js` |
 | Media | `media-ui.js`, `api/media.js` | `media.spec.js` |
 
 `styles.css` covers the shell and Calendar. `warm.css` covers household screens and the shared theme. `calm.css` loads last and holds the current look: theme tokens, navigation, cards, and the Today page.

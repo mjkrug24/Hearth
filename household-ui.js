@@ -1175,5 +1175,5 @@ export function installHousehold(ctx){
   }}));
   return [...recipes,...foods];
  }
- return {addPerson,removePerson,navigate,render,renderMacros,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,scanFood:scanFood.open,saveGroceries,getShoppingScope:activityKey,openPlace,restoreItems:changes=>batch('Restore from backup',changes)};
+ return {peopleNames:todayBoard.names,personToday:todayBoard.person,completeTask:id=>complete('tasks',homeItems('tasks').find(task=>task.id===id),true),addPerson,removePerson,navigate,render,renderMacros,dashboard,renderWeek,prepareItem,itemFields,rememberPantryEdit:shoppingUI.rememberEdit,openPicker,openMeal,openRecipe,renderRecipe,shopping:shoppingUI.previewNeeds,transfer:shoppingUI.transfer,complete,migrateLocal,migrateShared,quickAddActions,scanFood:scanFood.open,saveGroceries,getShoppingScope:activityKey,openPlace,restoreItems:changes=>batch('Restore from backup',changes)};
 }

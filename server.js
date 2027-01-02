@@ -29,6 +29,7 @@ http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');req.query=Object.fromEntries(url.searchParams);
   if(url.pathname==='/api/household/batch')req.query.hearthBatch='1';
   let route=routes[url.pathname];if(/^\/api\/google\/events\/[^/]+$/.test(url.pathname)){route='./api/google/events/[id].js';req.query.id=decodeURIComponent(url.pathname.split('/').pop());}
+  if(/^\/api\/seen\/[^/]+$/.test(url.pathname)){route='./api/_lib/seen.js';req.query.to=url.pathname.split('/').pop();}
   if(route){
    const parts=[];let size=0;
    for await(const part of req){size+=part.length;if(size>100000){res.status(413).json({error:'Request too large'});return;}parts.push(part);}

@@ -11,12 +11,15 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
  const slotMinutes={breakfast:8*60,lunch:12*60,dinner:18*60};
  const eventMinutes=event=>event.allDay||!event.time?-1:Number(event.time.slice(0,2))*60+Number(event.time.slice(3,5));
  const clockText=minutes=>{const h=Math.floor(minutes/60),m=minutes%60;return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' am':' pm');};
- function dailyProgress(date){
+ function progress(date){
   const people=nutrition();
   // Meals planned for the day that have no food log entry yet, shared out so the card can say what is still coming.
   const plans=plannedPortions({meals:homeItems('meals').filter(meal=>meal.due===date),slotOf:mealSlot,
    people:people.map(({logs,targets},index)=>({eats:index===0||!!targets,logged:new Set(logs.map(entry=>entry.mealId).filter(Boolean))}))});
-  const days=people.map((person,index)=>personProgress(person,date,plans[index]));
+  return {people,days:people.map((person,index)=>personProgress(person,date,plans[index]))};
+ }
+ function dailyProgress(date){
+  const {people,days}=progress(date);
   return `<article class="summary-card" id="homeMacroSummary"><h2>Nutrition</h2>${people.length>1?`<div class="summary-people">${days.map((day,index)=>`<section aria-labelledby="summaryPerson${index}"><div class="summary-person"><h3 id="summaryPerson${index}">${esc(people[index].label)}</h3>${day.note}</div>${day.rings}</section>`).join('')}</div>`:days[0].rings+days[0].note}${button('Open food log','data-go="meals" data-go-section="today"','text-button')}</article>`;
  }
  function personProgress({logs:all,targets},date,planned){
@@ -116,5 +119,15 @@ export function createTodayBoard({state,$,read,homeItems,displayEvents,allRecipe
    ${weekAhead(day)}`,$('[data-app=home]'));
   fitCards();
  }
- return {render:dashboard};
+ // One person's tasks and nutrition for today, for the page the wall display shows when it sees them (person-page.js).
+ const names=()=>nutrition().map(person=>person.label);
+ function person(label){
+  const day=today(),{people,days}=progress(day),index=people.findIndex(row=>row.label===label);if(index<0)return null;
+  const open=homeItems('tasks').filter(task=>!task.done&&(!task.due||task.due<=day)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+  const groups=taskGroups(open),own=groups.find(group=>group.label.toLowerCase()===label.toLowerCase()),shared=groups.find(group=>group.label==='Household');
+  const row=task=>({id:task.id,name:task.name,late:task.due&&task.due<day?friendlyDay(task.due,day):''});
+  const eats=!!people[index].targets||people[index].logs.some(entry=>entry.date===day);
+  return {label,tasks:(own?.tasks||[]).map(row),household:(shared?.tasks||[]).map(row),nutrition:eats?days[index].rings+days[index].note:''};
+ }
+ return {render:dashboard,names,person};
 }

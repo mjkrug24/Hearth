@@ -12,6 +12,7 @@ const importMigration=await readFile(new URL('../supabase/migrations/20261204000
 const notifyMigration=await readFile(new URL('../supabase/migrations/20261231000000_notifications.sql',import.meta.url),'utf8');
 const biweeklyMigration=await readFile(new URL('../supabase/migrations/20270101000000_every_other_week.sql',import.meta.url),'utf8');
 const pinMigration=await readFile(new URL('../supabase/migrations/20270101000001_pin_attempts.sql',import.meta.url),'utf8');
+const faceMigration=await readFile(new URL('../supabase/migrations/20270101000002_face_pages.sql',import.meta.url),'utf8');
 const importTest=await readFile(new URL('../tests/supabase-import.sql',import.meta.url),'utf8');
 const users=['owner','partner','stranger','unverified'].map((name,index)=>({name,id:`00000000-0000-4000-8000-00000000000${index+1}`}));
 const [owner,partner,stranger,unverified]=users;
@@ -35,6 +36,14 @@ try{
  await db.exec(notifyMigration);
  await db.exec(biweeklyMigration);
  await db.exec(pinMigration);
+ // Only what Hearth uses of Supabase Realtime: messages sent from the database land in a table that decides who may listen.
+ await db.exec(`create schema realtime;grant usage on schema realtime,auth to authenticated,anon;
+  create table realtime.messages (topic text, extension text, event text, payload jsonb, private boolean);
+  alter table realtime.messages enable row level security;grant select,insert on realtime.messages to authenticated,anon;
+  create function realtime.topic() returns text language sql stable as $$ select current_setting('realtime.topic',true) $$;
+  create function realtime.send(payload jsonb, event text, topic text, private boolean) returns void language sql as
+   $$ insert into realtime.messages values (topic,'broadcast',event,payload,private) $$;`);
+ await db.exec(faceMigration);
 
  const actingAs=(user,statement,values=[])=>db.transaction(async tx=>{
   await tx.exec(user?'set local role authenticated':'set local role anon');
@@ -174,6 +183,28 @@ try{
  await alarm('disarmed');assert.deepEqual((await alarm('triggered')).started,['Away']);
  await notify({action:'gone',endpoints:[phone(2).endpoint]});assert.equal((await push(partner,{action:'status',endpoint:phone(2).endpoint})).device,null);
  console.log('PASS: Supabase PostgreSQL schema, membership, private records, atomic rollback, revision conflicts, save receipts, PocketBase import, and notifications.');
+
+ // A recognized face reaches only the household whose address was called, and only its own account can listen.
+ const address=await rpc(owner,'hearth_face_link()');assert.match(address,/^[a-f0-9]{32}$/);assert.equal(await rpc(owner,'hearth_face_link()'),address);
+ assert.notEqual(await rpc(stranger,'hearth_face_link()'),address);await assert.rejects(rpc(null,'hearth_face_link()'),{code:'42501'});
+ const seen=(link,names,user=null)=>rpc(user,'hearth_face_seen($1,$2::jsonb)',[link,JSON.stringify(names)]);
+ assert.equal(await seen(address,['Mike Krug']),true);
+ for(const [link,names] of [['0'.repeat(32),['Mike']],['short',['Mike']],[address,[]],[address,'Mike'],[address,[1]],[address,['x'.repeat(81)]],[address,Array(7).fill('a')]])assert.equal(await seen(link,names),false);
+ await assert.rejects(seen(address,['Mike'],owner),{code:'42501'});await assert.rejects(actingAs(owner,'select address from hearth_private.face_links'),{code:'42501'});
+ const heard=(user,topic)=>db.transaction(async tx=>{await tx.exec('set local role authenticated');await tx.query("select set_config('request.jwt.claim.sub',$1,true),set_config('realtime.topic',$2,true)",[user.id,topic]);return (await tx.query('select payload from realtime.messages')).rows.map(row=>row.payload);});
+ const channel='hearth-seen:'+owner.id;
+ assert.deepEqual(await heard(owner,channel),[{names:['Mike Krug']}]);assert.deepEqual(await heard(stranger,channel),[]);assert.deepEqual(await heard(owner,'hearth-seen:'+stranger.id),[]);
+ await assert.rejects(actingAs(owner,"insert into realtime.messages values ('"+channel+"','broadcast','seen','{}',true)"),{code:'42501'});
+
+ // Undoing personal pages leaves the database exactly as it was before them, and they can be added again.
+ const inventory=async()=>(await db.query(`select 'function '||p.oid::regprocedure||md5(pg_get_functiondef(p.oid))||coalesce(p.proacl::text,'') as item from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','hearth_private')
+  union all select 'table '||c.oid::regclass||coalesce(c.relacl::text,'') from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','hearth_private')
+  union all select 'policy '||schemaname||tablename||policyname from pg_policies order by 1`)).rows.map(row=>row.item);
+ const withPages=await inventory(),undo=await readFile(new URL('../supabase/undo/20270101000002_face_pages.sql',import.meta.url),'utf8');
+ await db.exec(undo);const without=await inventory();
+ assert.deepEqual(without,withPages.filter(item=>!/face_|hearth_seen_listen/.test(item)));assert.ok(withPages.length-without.length>=6);
+ await db.exec(undo);await db.exec(faceMigration);assert.deepEqual(await inventory(),withPages);
+
 }finally{
  await db.close();
 }

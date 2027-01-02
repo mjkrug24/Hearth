@@ -87,6 +87,15 @@ Each phone or computer turns notifications on for itself in **Settings → Notif
 
 **Settings → Clock screen** shows a clock and the month, with dots on days that have events, after a device has been left alone. Event names never show. It is off until chosen, separately on each device, keeps that device's screen on, dims from 10 PM to 6 AM, and gives way when the alarm needs attention on a device with Spoken alerts on.
 
+## Personal pages
+
+**Settings → Personal pages** makes the wall display show someone's own tasks and nutrition for 45 seconds when a UniFi Protect camera recognizes their face. It is off until chosen, on each device separately, and stays away while the display is in use, on Security, during an alarm, and from 10 PM to 6 AM.
+
+- Turning it on shows an address. In Protect, add a **Webhook → Custom Webhook** action with that address (POST, default content) to an automation for **Person → Known Face**.
+- Names in Protect are matched to the people in Settings, by full name or a first name only one person has.
+- `/api/seen/…` passes the names to `hearth_face_seen`, which sends them over a private Supabase Realtime channel that only the household's account can listen to. Who was seen, and when, is not stored. Needs hosted Supabase; `/api/seen` shares the `/api/media` function.
+- To go back to how Hearth was before this: remove the webhook action in Protect, redeploy the `before-personal-pages` branch, then run `supabase/undo/20270101000002_face_pages.sql`.
+
 ## Calendars
 
 - All accessible Google calendars are listed, grouped by ownership and colored using Google calendar metadata. Visibility persists on the device; hiding all calendars shows no events. Each calendar's color control appears on row hover or keyboard focus; it stays visible on touch devices.

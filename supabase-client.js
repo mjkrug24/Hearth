@@ -290,8 +290,49 @@ export class SupabaseClient{
  apply(operation,{signal}={}){return this.rpc('hearth_apply',{p_operation:operation},signal);}
  saveSettings(request,{signal}={}){return this.rpc('hearth_save_settings',{p_request:request},signal);}
  pushDevice(request){return this.rpc('hearth_push_device',{p_request:request});}
+ faceLink(){return this.rpc('hearth_face_link');}
  invite(){return this.rpc('hearth_invite');}
  join(code){return this.rpc('hearth_join',{p_code:code});}
+
+ // Calls back with the names whenever the kitchen camera recognizes someone, until the returned function is called.
+ // This is the one thing that can't wait for polling. It speaks just enough of Supabase Realtime for one channel.
+ listenForFaces(onNames){
+  const id=this.auth?.record.id,topic='realtime:hearth-seen:'+id,generation=this.generation;
+  let socket=null,beat=0,retry=0,waits=0,stopped=!id,ref=0,answered=true,sentToken='';
+  const send=(event,payload,to=topic)=>{if(socket?.readyState===1)socket.send(JSON.stringify({topic:to,event,payload,ref:String(++ref),...to===topic?{join_ref:'1'}:{}}));};
+  const again=()=>{
+   clearInterval(beat);const old=socket;socket=null;if(old){old.onclose=old.onmessage=old.onerror=null;old.close();}
+   if(!stopped){clearTimeout(retry);retry=setTimeout(open,Math.min(60e3,3000*2**waits++)*(.8+Math.random()*.4));}
+  };
+  const open=async()=>{
+   if(stopped)return;
+   if(generation!==this.generation){stopped=true;return;}
+   let token;try{token=(await this.session(null,generation)).token;}catch(error){if(error.status===401){stopped=true;return;}return again();}
+   if(stopped)return;
+   try{socket=new WebSocket(this.url.replace(/^http/,'ws')+'/realtime/v1/websocket?vsn=1.0.0&apikey='+encodeURIComponent(this.publicKey));}catch{return again();}
+   answered=true;ref=0;sentToken=token;
+   socket.onopen=()=>{
+    send('phx_join',{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:true},access_token:token});
+    beat=setInterval(async()=>{
+     // No answer to the last beat means the line is dead, even if nobody said so.
+     if(!answered)return again();
+     answered=false;send('heartbeat',{},'phoenix');
+     try{const fresh=(await this.session(null,generation)).token;if(fresh!==sentToken){sentToken=fresh;send('access_token',{access_token:fresh});}}catch{/* The next beat tries again. */}
+    },25e3);
+   };
+   socket.onclose=socket.onerror=again;
+   socket.onmessage=({data})=>{
+    let message;try{message=JSON.parse(data);}catch{return;}
+    if(message.topic==='phoenix'){answered=true;return;}
+    if(message.topic!==topic)return;
+    if(message.event==='phx_reply'&&message.payload?.status==='ok'){waits=0;return;}
+    if(['phx_close','phx_error'].includes(message.event)||message.event==='phx_reply'&&message.payload?.status==='error')return again();
+    if(message.event==='broadcast'&&message.payload?.event==='seen'){const names=message.payload.payload?.names;if(Array.isArray(names))onNames(names.filter(name=>typeof name==='string'));}
+   };
+  };
+  open();
+  return ()=>{stopped=true;clearTimeout(retry);again();};
+ }
 
  // The app's foreground polling handles Supabase sync.
  connectRealtime(){}
