@@ -204,3 +204,51 @@ test('Quick Add suggests Calendar for a time and Tasks for a day or chore verb, 
  for(const text of ['Recycling tomorrow','Pay rent','book flights','Return library books','text Sam'])assert.equal(suggestQuickType(text),'tasks',text);
  for(const text of ['2 cartons of milk','chicken thighs 2 lb','sparkling water','bananas','7up',''])assert.equal(suggestQuickType(text),'',text);
 });
+
+// A server that, like the real one, refuses any change made against an older copy of the household.
+function strictServer(rows){
+ const server={rows:structuredClone(rows),applied:[],edit(id,change){const row=server.rows.find(row=>row.id===id);if(row)Object.assign(row,change,{updated_at:'x'+(++server.n)});else server.rows.push({id,...change,updated_at:'x'+(++server.n)});},n:0};
+ const list=rows=>JSON.stringify(rows.map(row=>[row.id,row.updated_at||null]).sort());
+ server.client={...client(),snapshot:async()=>({household:{id:'home'},items:structuredClone(server.rows),events:[],settings:{}}),
+  apply:async op=>{
+   server.beforeApply?.();
+   if(list(op.expected)!==list(server.rows))throw Object.assign(Error('Your household changed. Refresh and review these changes.'),{status:409});
+   const items=[],removed=[];
+   for(const {item,remove} of op.changes){server.rows=server.rows.filter(row=>row.id!==item.id);if(remove)removed.push(item.id);else{const saved={...item,updated_at:'s'+(++server.n)};server.rows.push(saved);items.push(saved);}}
+   server.applied.push(op.label);return {items,removed};
+  }};
+ return server;
+}
+test('a change is saved when someone else changed something unrelated in the meantime',async()=>{
+ const server=strictServer([{id:'trash',name:'Trash',updated_at:'1'},{id:'rice',name:'Rice',amount:2,updated_at:'1'}]),store=new HouseholdStore(server.client,storage());
+ await store.refresh();
+ server.edit('trash',{done:true});server.edit('fish',{name:'Feed the fish'});
+ store.enqueue('items',[{item:{id:'sauce',name:'Worcestershire sauce'}}],'Add sauce');
+ store.enqueue('items',[{item:{id:'sauce',name:'Worcestershire sauce',amount:8}}],'Measure sauce');
+ store.enqueue('items',[{item:{id:'rice'},remove:true}],'Remove rice');
+ await store.flush();
+ assert.deepEqual(server.applied,['Add sauce','Measure sauce','Remove rice']);assert.equal(store.data.queue.length,0);assert.equal(store.error,'');
+ assert.deepEqual(store.view('items').map(row=>row.id).sort(),['fish','sauce','trash']);assert.equal(store.view('items').find(row=>row.id==='trash').done,true);
+});
+test('changes to the same thing still stop for review, and nobody\'s edit is overwritten',async()=>{
+ for(const [meanwhile,change] of [
+  [server=>server.edit('rice',{amount:1}),{item:{id:'rice',name:'Rice',amount:5}}],
+  [server=>{server.rows=server.rows.filter(row=>row.id!=='rice');},{item:{id:'rice',name:'Rice',amount:5}}],
+  [server=>server.edit('rice',{amount:1}),{item:{id:'rice'},remove:true}],
+  [server=>server.edit('new',{name:'Theirs'}),{item:{id:'new',name:'Mine'}}]
+ ]){
+  const server=strictServer([{id:'rice',name:'Rice',amount:2,updated_at:'1'}]),store=new HouseholdStore(server.client,storage());
+  await store.refresh();meanwhile(server);const before=structuredClone(server.rows);
+  const op=store.enqueue('items',[change],'Edit');await store.flush();
+  assert.equal(op.status,'failed');assert.equal(op.conflict,true);assert.deepEqual(server.rows,before);assert.deepEqual(server.applied,[]);
+ }
+});
+test('a household that never stops changing gives up after a few tries, and losing the connection keeps the change',async()=>{
+ const server=strictServer([{id:'rice',updated_at:'1'}]),store=new HouseholdStore(server.client,storage());await store.refresh();
+ let tries=0;server.beforeApply=()=>{tries++;server.edit('busy',{n:tries});};
+ const op=store.enqueue('items',[{item:{id:'a'}}],'A');await store.flush();assert.equal(tries,5);assert.equal(op.status,'failed');
+ const other=strictServer([{id:'rice',updated_at:'1'}]),offline=new HouseholdStore(other.client,storage());await offline.refresh();other.edit('x',{});
+ const snapshot=other.client.snapshot;other.client.snapshot=async()=>{throw Error('Failed to fetch');};
+ const kept=offline.enqueue('items',[{item:{id:'a'}}],'A');await offline.flush();assert.equal(kept.status,'pending');
+ other.client.snapshot=snapshot;await offline.flush();assert.deepEqual(other.applied,['A']);assert.equal(offline.data.queue.length,0);
+});

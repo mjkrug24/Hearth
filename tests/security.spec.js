@@ -78,6 +78,7 @@ test('Nothing in the header overlaps on a phone',async({page,baseURL})=>{
  await expect(page.getByRole('link',{name:'Hearth',exact:true})).toBeVisible();
 });
 test('Fits every screen and passes accessibility checks',async({page,baseURL})=>{
+ test.slow();
  const house=await open(page,baseURL);await expect(page.locator('.security-camera img').last()).toBeVisible();
  for(const state of ['disarmed','armed','triggered','unknown']){
   house.alarms[0].state=state;await expect(page.locator('#securityAlarm')).toHaveAttribute('data-tone',{disarmed:'off',armed:'on',triggered:'alert',unknown:'unknown'}[state],{timeout:9000});

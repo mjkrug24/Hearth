@@ -175,6 +175,21 @@ export class HouseholdStore {
   delete this.data.settingsConflicts;
   this.persist();
  }
+ // The server refuses a change made against an older copy of the household, whatever moved. When nobody else touched the
+ // rows this change is about, it still means the same thing, so it is set against the latest copy and can be sent again.
+ async catchUp(op){
+  const snapshot=await this.request(signal=>this.client.snapshot({signal}));
+  if(!this.current)return false;
+  const {household,items,events,members=[]}=checkSnapshot(snapshot);
+  if(household.id!==op.household)return false;
+  this.receiveSettings(snapshot);
+  Object.assign(this.data,{household,items,events,members});
+  const version=(rows,id)=>{const row=rows.find(row=>row.id===id);return row?row.updated_at||'':null;};
+  const latest=versions(this.data[op.collection]);
+  if(op.changes.some(({item})=>version(latest,item.id)!==version(op.expected,item.id)))return false;
+  op.expected=latest;
+  return true;
+ }
  canDiscard(op){return this.current&&!this.busy&&(!op.attempted||op.status==='failed');}
  dependents(id){
   const index=this.data.queue.findIndex(op=>op.operationId===id);
@@ -193,6 +208,7 @@ export class HouseholdStore {
   return discarded.length;
  }
  flush({operationId=null,settingsOnly=false}={}){return this.run(async()=>{
+  const catchUps=new Map();
   while(this.current&&!settingsOnly&&this.data.queue.length){
    const op=this.data.queue[0];
    if(op.status==='failed'||op.notBefore>Date.now()||operationId&&operationId!==op.operationId)break;
@@ -207,6 +223,14 @@ export class HouseholdStore {
      if(!Array.isArray(result?.items)||!Array.isArray(result?.removed))throw Error('The server did not confirm this change. Retry to check its status.');
     }catch(error){
      if(!this.current)return;
+     // Others can keep changing things meanwhile, so try a few times before asking anyone to look.
+     if(error.status===409&&(catchUps.get(op.operationId)||0)<4){
+      catchUps.set(op.operationId,(catchUps.get(op.operationId)||0)+1);
+      let again=false;
+      try{again=await this.catchUp(op);}catch(caught){error=caught;}
+      if(!this.current)return;
+      if(again){this.persist();continue;}
+     }
      op.error=error.message;
      op.status=rejected(error)?'failed':'pending';
      op.conflict=error.status===409;
